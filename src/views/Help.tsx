@@ -3,7 +3,7 @@ import type { App } from "../contracts.js";
 import { LIMITS, OURS, SHOWS } from "../firmware/index.js";
 import { labelOf, TRIALS, type Trial } from "../tried.js";
 import { Wordmark } from "../wordmark.js";
-import { FirmwareSource, Go, Notes, Out, PageSource, SquarpPage, Troubles } from "./bits.js";
+import { BugReport, FirmwareSource, Go, Notes, Out, PageSource, SquarpPage, Troubles } from "./bits.js";
 
 const GH = "https://github.com/";
 export function HelpView({ app }: { app: App }) {
@@ -65,6 +65,7 @@ export function HelpView({ app }: { app: App }) {
         <h2>Nothing happens?</h2>
         <p>Most often: Squarp's own firmware is on the Pyramid, and that doesn't answer this page; USB was OFF when it was switched on; or another program has the port.</p>
         <Troubles id="help-troubles" />
+        <p>Still stuck, or something is wrong? <BugReport app={app}>Report a bug</BugReport> on GitHub (it needs a free account there). The form opens with this page's version, the firmware and your browser filled in; please add the MIDI log.</p>
       </section>
       <section class="card" id="help-tried">
         <h2>What was tried</h2>
@@ -84,7 +85,7 @@ export function HelpView({ app }: { app: App }) {
         </section>
         <section class="card" id="help-privacy">
           <h2>Privacy</h2>
-          <p>The page sends nothing anywhere. It has no tracking and no cookies, and once it is loaded it fetches nothing more. Files you choose are read in this tab and stay on your computer.</p>
+          <p>The page sends nothing anywhere (Report a bug opens GitHub, where you see what you send). It has no tracking and no cookies, and once it is loaded it fetches nothing more. Files you choose are read in this tab and stay on your computer.</p>
           <p>In this browser it keeps the names of the two MIDI ports you chose, and, while a card job runs, what that job is, so that it can tell you if it was cut off. It never uses the microphone.</p>
         </section>
       </div>

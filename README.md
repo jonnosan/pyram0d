@@ -10,6 +10,7 @@ changes meet their file, the repo holds a place, a length and a SHA-256, and the
 
 - **Putting the firmware on, and going back:** [INSTALL.md](INSTALL.md), the steps of the page's Firmware tab
 - **Source code of the firmware:** [firmware/](firmware/), with the script that builds the same file as the page
+- **Something wrong?** [Report a bug](https://github.com/jonnosan/pyram0d/issues/new)
 - **How to use it:** the page's Help tab, which opens without a unit
 - **What each part of the page must do, and what is missing:** [docs/checklist.md](docs/checklist.md)
 - **Whose work is in it:** [THIRD-PARTY.md](THIRD-PARTY.md)

@@ -2,6 +2,7 @@
 import type { ComponentChildren } from "preact";
 import type { App } from "../contracts.js";
 import { SOURCE_WORDS, SQUARP_PAGE, TROUBLES, type Trouble, type TroubleId } from "../firmware/index.js";
+import { reportUrl } from "../report.js";
 import { labelOf, TRIALS, type TrialId } from "../tried.js";
 
 /** The label of one row of tried.ts; nothing once that part was done on a unit through the page. */
@@ -11,6 +12,8 @@ export function Untested({ id }: { id: TrialId }) {
 }
 export const Out = ({ to, children }: { to: string; children: ComponentChildren }) => <a href={to} target="_blank" rel="noopener noreferrer">{children}</a>;
 const GH = "https://github.com/jonnosan/";
+export const firmwareNow = ({ unit: u }: App) => u ? `${u.kind === "demo" ? "demo unit" : "own unit"}, ${u.info ? `PyraOS ${u.info.version}` : "no answer"}` : "not connected";
+export const BugReport = ({ app, children = "report a bug" }: { app: App; children?: ComponentChildren }) => <Out to={reportUrl(`pyram0d ${__VERSION__}`, firmwareNow(app))}>{children}</Out>;
 export const FirmwareSource = ({ children }: { children: ComponentChildren }) => <Out to={`${GH}pyram0d/tree/main/firmware`}>{children}</Out>;
 export const PageSource = ({ children }: { children: ComponentChildren }) => <Out to={`${GH}pyram0d`}>{children}</Out>;
 export const Notes = ({ children }: { children: ComponentChildren }) => <Out to={`${GH}jtx-undocumented-midi-details/tree/main/pyramid`}>{children}</Out>;

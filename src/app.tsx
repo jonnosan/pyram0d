@@ -8,7 +8,7 @@ import { hiddenJobs } from "./hidden.js";
 import { CardView } from "./views/Card.js";
 import { Connection } from "./views/Connection.js";
 import { FirmwareView } from "./views/Firmware.js";
-import { FirmwareSource, Notes, PageSource } from "./views/bits.js";
+import { BugReport, FirmwareSource, Notes, PageSource } from "./views/bits.js";
 import { HelpView } from "./views/Help.js";
 import { InstrumentsView } from "./views/Instruments.js";
 import { LogTab } from "./views/Log.js";
@@ -93,7 +93,7 @@ export function Page({ app }: { app: App }) {
         </div>
       </main>
       <footer>
-        Source code: <FirmwareSource>the firmware</FirmwareSource> · <PageSource>this page</PageSource> · <Notes>technical notes</Notes>
+        <b><BugReport app={app}>Report a bug</BugReport></b> · Source code: <FirmwareSource>the firmware</FirmwareSource> · <PageSource>this page</PageSource> · <Notes>technical notes</Notes>
       </footer>
     </>
   );
