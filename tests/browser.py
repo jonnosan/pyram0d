@@ -689,6 +689,30 @@ def own_unit(browser):
         v.wait("#file-state code")
         patch = json.loads((ROOT / "src/firmware/patch-4.03-M4.json").read_text())
         v.next()
+        # the card as a folder: Chrome's own private file system stands in for it
+        p.evaluate('''async () => { const root = await navigator.storage.getDirectory(), card = await root.getDirectoryHandle('CARD', { create: true });
+          const w = await (await card.getFileHandle('holiday.jpg', { create: true })).createWritable(); await w.write('x'); await w.close();
+          window.showDirectoryPicker = async (o) => { window.asked = o; return card } }''')
+        p.click("#card-choose")
+        v.wait("#card-state", "Is CARD the card itself")
+        check("a folder that may be only a copy: it asks first, and Next waits", p.locator("#step-next").is_disabled())
+        p.click("#card-sure")
+        v.wait("#card-state .good", ms=20000)
+        on = p.evaluate('''async () => { const card = await (await navigator.storage.getDirectory()).getDirectoryHandle('CARD'), out = {};
+          for await (const [n, h] of card.entries()) { const b = await (await h.getFile()).arrayBuffer(); out[n] = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('') } return out }''')
+        check(f"both files on the card, the right SHA-256 each: {sorted(on)}", on.get("PyraOs.bin") == patch["result"]["sha256"] and on.get("PyraOs-stock.bin") == patch["stock"]["sha256"] and len(on) == 3)
+        check(f"it asked for the right to write: {p.evaluate('asked.mode')}", p.evaluate("asked.mode") == "readwrite")
+        v.shot("fw-card")
+        p.check("#tick-cardback")
+        check("and Next goes on", p.locator("#step-next").is_enabled())
+        p.uncheck("#tick-cardback")
+        # by hand, as in a browser that can't
+        p.evaluate("window.showDirectoryPicker = undefined")
+        p.locator("#at-file button").click()
+        pick.set_input_files(STOCK)
+        v.wait("#file-state code")
+        v.next()
+        check("without that in the browser: the steps by hand are open", p.locator("#by-hand").get_attribute("open") is not None and p.locator("#card-choose").count() == 0)
         with p.expect_download() as d:
             p.click("#fw-save")
         made = Path(d.value.path()).read_bytes()

@@ -32,6 +32,7 @@ export interface Step {
   title: string;
   text: readonly string[];
   /** to be done one after the other */ list?: readonly string[];
+  /** the same by hand, where the page can't do it */ byHand?: readonly string[];
   mac?: string;
   windows?: string;
   /** every one is needed before going on */ ticks?: readonly Tick[];
@@ -148,10 +149,11 @@ const FILE_STOCK: Step = {
   title: "Get PyraOS 4.03 from Squarp",
   text: [`${FILE_WORDS} Then choose it here: the page checks that it is exactly Squarp's 4.03. If you kept it on the card as PyraOs-stock.bin, choose that.`],
 };
+const EJECT = "Eject the card, and put it in the Pyramid while that is switched off.";
 const PUT_LIST_END = [
   "It must be in the card itself, not in a folder, and be called exactly PyraOs.bin. PyraOs(1).bin, PyraOs.bin.bin or PyraOs.bin.txt are not found.",
   "Let the page look: choose the file on the card here once more. A download of that name you had before makes the browser call the new one PyraOs (1).bin, and the wrong one is easily copied.",
-  "Eject the card, and put it in the Pyramid while that is switched off.",
+  EJECT,
 ];
 const CARD_FORMAT = {
   mac: "The card must be FAT32. In Disk Utility this is MS-DOS (FAT), with Master Boot Record as the scheme. To see the whole file name, click the file and press Command I. Formatting erases the card: copy it first.",
@@ -161,8 +163,15 @@ const PUT_OURS: Step = {
   id: "put",
   rows: ["B5", "R3"],
   title: "Put the finished file on the card",
-  text: ["Two files go on the card: the finished one, and Squarp's own under another name."],
+  text: [
+    "Put the Pyramid's card in this computer, press Choose the card, and choose it. The page puts two files on it: PyraOs.bin, the finished one, and PyraOs-stock.bin, Squarp's own, which is your way back. It reads both back and says whether they are right. It deletes nothing: another PyraOs.bin that is there is kept as PyraOs-old.bin.",
+  ],
   list: [
+    "Choose the card itself and not a folder on it. The browser asks whether this page may change files there: allow it.",
+    "If you formatted the card, do this first. Then copy the rest back, but not the PyraOs.bin that is in your copy.",
+    EJECT,
+  ],
+  byHand: [
     "If there is a PyraOs.bin on the card, rename it to PyraOs-stock.bin.",
     "Save the finished file straight to the card, as PyraOs.bin. On a card you have formatted it is the first thing that goes on.",
     "If there is no PyraOs-stock.bin on the card, put a copy of Squarp's file there under that name. It is your way back. If you formatted the card, copy the rest back now, but not the PyraOs.bin that is in your copy.",
@@ -175,8 +184,8 @@ const PUT_STOCK: Step = {
   ...PUT_OURS,
   rows: ["W4", "R3"],
   title: "Put Squarp's file on the card",
-  text: ["This is the file you just chose, checked by the page."],
-  list: ["If there is a PyraOs.bin on the card, rename it to PyraOs-pyram0d.bin, or delete it.", "Save the checked file straight to the card, as PyraOs.bin. On a card you have formatted it is the first thing that goes on; copy the rest back after it, but not the PyraOs.bin that is in your copy.", ...PUT_LIST_END],
+  text: ["Put the Pyramid's card in this computer, press Choose the card, and choose it. The page puts the file you just chose on it as PyraOs.bin, reads it back and says whether it is right. It deletes nothing: another PyraOs.bin that is there is kept as PyraOs-pyram0d.bin."],
+  byHand: ["If there is a PyraOs.bin on the card, rename it to PyraOs-pyram0d.bin, or delete it.", "Save the checked file straight to the card, as PyraOs.bin. On a card you have formatted it is the first thing that goes on; copy the rest back after it, but not the PyraOs.bin that is in your copy.", ...PUT_LIST_END],
 };
 const PUT_USB: Step = {
   id: "put",

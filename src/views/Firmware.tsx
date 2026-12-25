@@ -4,6 +4,7 @@ import { useEffect, useRef } from "preact/hooks";
 import type { App } from "../contracts.js";
 import { bench, type Bench } from "../firmware/bench.js";
 import { demoStock, DEMO_WORDS, SHOWS, SQUARP_PAGE, TROUBLES, waysFor, type Journey, type Route, type Shows, type Step, type Via } from "../firmware/index.js";
+import { canPickFolder, pickFolder } from "../firmware/cardfolder.js";
 import { keepFile } from "../files/save.js";
 import { open, Pace } from "../files/work.js";
 import { shown } from "../files/text.js";
@@ -55,7 +56,29 @@ function FileStep({ b, j }: { b: Bench; j: Journey }) {
   );
 }
 
-function PutReader({ b, j }: { b: Bench; j: Journey }) {
+function PutReader({ b, j, s }: { b: Bench; j: Journey; s: Step }) {
+  const file = j.toSave(), c = j.onCard, can = canPickFolder();
+  if (b.demo) return <ByHand b={b} j={j} />;
+  return (
+    <>
+      {can && <>
+        <div class="row"><button class={`btn ${c.is === "done" ? "" : "main"}`} id="card-choose" disabled={!file || j.running} onClick={() => void pickFolder().then((d) => {
+          if (b.journey !== j || j.at !== "put") return; // somebody has gone elsewhere meanwhile
+          return d ? j.putInFolder(d) : j.noCard();
+        }, (e: unknown) => j.noFolder(e instanceof Error ? e.message : String(e)))}>{c.is === "running" ? "Writing…" : c.is === "done" ? "Choose it again…" : "Choose the card…"}</button></div>
+        <div role="status" id="card-state">
+          {c.is === "running" && <p>Writing the files and reading them back. Leave the card in.</p>}
+          {(c.is === "done" || c.is === "bad") && <p class={c.is === "done" ? "good" : "bad"}>{c.text}</p>}
+          {c.is === "ask" && <><p class="bad">{c.text}</p><div class="row"><button class="btn" id="card-sure" onClick={() => void j.putInFolder(undefined, true)}>Yes, this is the card</button></div></>}
+        </div>
+      </>}
+      {c.is !== "done" && c.is !== "running" && <details id="by-hand" open={!can}><summary>{can ? "Or put the files on by hand" : "This browser can't write to the card by itself. By hand:"}</summary>
+        {s.byHand && <ol class="todo">{s.byHand.map((t) => <li key={t}>{t}</li>)}</ol>}
+        <ByHand b={b} j={j} /></details>}
+    </>
+  );
+}
+function ByHand({ b, j }: { b: Bench; j: Journey }) {
   const file = j.toSave();
   return (
     <>
@@ -142,7 +165,7 @@ function StepBody({ app, b, j, s }: { app: App; b: Bench; j: Journey; s: Step })
   const special: ComponentChildren =
     s.id === "see" ? <Troubles only={[...TROUBLES].filter((t) => t.start).map((t) => t.id)} />
     : s.id === "file" ? <FileStep b={b} j={j} />
-    : s.id === "put" ? (j.via === "usb" ? <PutUsb app={app} j={j} /> : <PutReader b={b} j={j} />)
+    : s.id === "put" ? (j.via === "usb" ? <PutUsb app={app} j={j} /> : <PutReader b={b} j={j} s={s} />)
     : s.id === "flash" ? <Flash app={app} b={b} j={j} />
     : s.id === "ask" ? <Ask app={app} b={b} j={j} />
     : s.id === "play" ? <div class="row"><Go app={app} to="Panel" main id="to-panel">Open the panel</Go><Go app={app} to="Card" id="to-card">Open the card</Go></div>

@@ -83,7 +83,13 @@ On Windows: It lands in Downloads, maybe shown as PyraOs without .bin. If you ha
 
 ### 6. Put the finished file on the card
 
-Two files go on the card: the finished one, and Squarp's own under another name.
+Put the Pyramid's card in this computer, press Choose the card, and choose it. The page puts two files on it: PyraOs.bin, the finished one, and PyraOs-stock.bin, Squarp's own, which is your way back. It reads both back and says whether they are right. It deletes nothing: another PyraOs.bin that is there is kept as PyraOs-old.bin.
+
+1. Choose the card itself and not a folder on it. The browser asks whether this page may change files there: allow it.
+2. If you formatted the card, do this first. Then copy the rest back, but not the PyraOs.bin that is in your copy.
+3. Eject the card, and put it in the Pyramid while that is switched off.
+
+By hand, where the browser can't do it (Firefox, for one):
 
 1. If there is a PyraOs.bin on the card, rename it to PyraOs-stock.bin.
 2. Save the finished file straight to the card, as PyraOs.bin. On a card you have formatted it is the first thing that goes on.
@@ -243,7 +249,13 @@ Download PyraOs.bin 4.03 from Squarp's page. Take 4.03: the older versions there
 
 ### 3. Put Squarp's file on the card
 
-This is the file you just chose, checked by the page.
+Put the Pyramid's card in this computer, press Choose the card, and choose it. The page puts the file you just chose on it as PyraOs.bin, reads it back and says whether it is right. It deletes nothing: another PyraOs.bin that is there is kept as PyraOs-pyram0d.bin.
+
+1. Choose the card itself and not a folder on it. The browser asks whether this page may change files there: allow it.
+2. If you formatted the card, do this first. Then copy the rest back, but not the PyraOs.bin that is in your copy.
+3. Eject the card, and put it in the Pyramid while that is switched off.
+
+By hand, where the browser can't do it (Firefox, for one):
 
 1. If there is a PyraOs.bin on the card, rename it to PyraOs-pyram0d.bin, or delete it.
 2. Save the checked file straight to the card, as PyraOs.bin. On a card you have formatted it is the first thing that goes on; copy the rest back after it, but not the PyraOs.bin that is in your copy.
@@ -363,7 +375,13 @@ Download PyraOs.bin 4.03 from Squarp's page. Take 4.03: the older versions there
 
 ### 3. Put Squarp's file on the card
 
-This is the file you just chose, checked by the page.
+Put the Pyramid's card in this computer, press Choose the card, and choose it. The page puts the file you just chose on it as PyraOs.bin, reads it back and says whether it is right. It deletes nothing: another PyraOs.bin that is there is kept as PyraOs-pyram0d.bin.
+
+1. Choose the card itself and not a folder on it. The browser asks whether this page may change files there: allow it.
+2. If you formatted the card, do this first. Then copy the rest back, but not the PyraOs.bin that is in your copy.
+3. Eject the card, and put it in the Pyramid while that is switched off.
+
+By hand, where the browser can't do it (Firefox, for one):
 
 1. If there is a PyraOs.bin on the card, rename it to PyraOs-pyram0d.bin, or delete it.
 2. Save the checked file straight to the card, as PyraOs.bin. On a card you have formatted it is the first thing that goes on; copy the rest back after it, but not the PyraOs.bin that is in your copy.

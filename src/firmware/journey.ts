@@ -3,6 +3,7 @@
  *  everything before that step is done. */
 import { CardError, type CardJob, type CardProgress, type FirmwarePatch, type Installer, type Patcher, type UnitInfo } from "../contracts.js";
 import type { Given } from "../files/save.js";
+import { LIVE, putInFolder, type FolderLike, type OnCard } from "./cardfolder.js";
 import { keepName } from "./installer.js";
 import { FirmwareError } from "./patcher.js";
 import { labelOf, OF_THE_CARD, OURS, stepsOf, TRIED, type Route, type Step, type StepId, type TroubleId, type Via } from "./guide.js";
@@ -55,6 +56,11 @@ export class Journey {
   saved: Exclude<Given, "no"> | null = null;
   /** the owner can't let the page look, and has looked at the name and the length */
   unseen = false;
+  /** how putting the files on the card in this computer went */
+  onCard: OnCard | { is: "no" } | { is: "running" } = { is: "no" };
+  private folder: FolderLike | null = null;
+  /** Squarp's own file, when ours was made from it: it goes on the card beside ours */
+  private stock: Uint8Array | null = null;
   private ticks = new Set<string>();
   private image: Uint8Array | null = null;
   private turn = 0;
@@ -86,7 +92,7 @@ export class Journey {
   }
   /** While this is true the tab should warn before it is closed and keep the screen awake. */
   get running() {
-    return this.put.is === "running";
+    return this.put.is === "running" || this.onCard.is === "running";
   }
   /** The unit was connected or went. */
   useInstaller(installer: Installer | null) {
@@ -118,9 +124,9 @@ export class Journey {
     const out = (s.ticks ?? []).filter((t) => !this.ticks.has(t.id)).map((t) => t.text);
     if (s.oneOf && !s.oneOf.some((t) => this.ticks.has(t.id))) out.push(s.oneOf.map((t) => t.text).join(", or: "));
     if (id === "file" && this.file.is !== "ready") out.push("Choose Squarp's PyraOs.bin 4.03");
-    if (id === "put" && this.via === "reader" && !this.saved) out.push("Save the file");
+    if (id === "put" && this.via === "reader" && !this.saved) out.push("Put the files on the card");
     if (id === "put" && this.via === "reader" && this.looked && !this.looked.good) out.push("The file on the card isn't right yet");
-    if (id === "put" && this.via === "reader" && !this.looked && !this.unseen) out.push("Let the page look at the file on the card");
+    if (id === "put" && this.via === "reader" && this.saved && !this.looked && !this.unseen) out.push("Let the page look at the file on the card");
     if (id === "put" && this.via === "usb" && this.put.is !== "done") out.push("Put the file on the card");
     if (id === "flash" && !this.shows) out.push("Say what the display shows");
     if (id === "flash" && this.shows && this.shows !== this.wants) out.push("The display must show the new version");
@@ -166,6 +172,8 @@ export class Journey {
     this.looked = null;
     this.unseen = false;
     this.put = { is: "no" };
+    this.onCard = { is: "no" };
+    this.folder = null;
     this.shows = null;
     this.heard = { is: "not-asked" };
     this.ticks.delete("cardback");
@@ -174,11 +182,11 @@ export class Journey {
   async pick(bytes: Uint8Array) {
     if (this.running) return;
     const turn = ++this.turn;
-    this.image = null;
+    this.image = this.stock = null;
     this.forgetAfterFile();
     this.file = { is: "checking" };
     this.tell();
-    let file: FileState, image: Uint8Array | null = null;
+    let file: FileState, image: Uint8Array | null = null, stock: Uint8Array | null = null;
     try {
       const given = new Uint8Array(bytes), { patcher, patch } = this.parts;
       const kind = await patcher.identify(given);
@@ -186,6 +194,7 @@ export class Journey {
       else if (kind.is === "ours" && (this.wants === "stock" || kind.version !== patch.version)) file = { is: "bad", why: `This is our own ${kind.version}. Choose Squarp's PyraOs.bin 4.03, as you downloaded it.` };
       else {
         image = kind.is === "stock" && this.wants === "ours" ? await patcher.build(given, patch) : given;
+        if (kind.is === "stock" && this.wants === "ours") stock = given;
         file = { is: "ready", what: this.wants, length: image.length, sha256: (this.wants === "ours" ? patch.result : patch.stock).sha256 };
       }
     } catch (e) {
@@ -194,6 +203,7 @@ export class Journey {
     }
     if (turn !== this.turn) return; // another file was chosen meanwhile
     this.image = image;
+    this.stock = stock;
     this.file = file;
     this.tell();
   }
@@ -201,23 +211,63 @@ export class Journey {
   toSave(): { name: "PyraOs.bin"; bytes: Uint8Array } | null {
     return this.via === "reader" && this.image && this.open("put") ? { name: "PyraOs.bin", bytes: new Uint8Array(this.image) } : null;
   }
+  /** The card in this computer, as the folder the owner chose: PyraOs.bin goes on it, and Squarp's file beside ours. `sure`: it is the card,
+   *  the owner says (after `onCard` asked). */
+  async putInFolder(dir: FolderLike | null = this.folder, sure = false) {
+    const file = this.toSave();
+    if (!file || !dir || this.running) return;
+    this.folder = dir;
+    this.saved = this.looked = null;
+    this.unseen = false;
+    this.ticks.delete("cardback");
+    this.newOnCard();
+    this.onCard = { is: "running" };
+    this.tell();
+    const ours = this.wants === "ours";
+    this.onCard = await putInFolder(dir, [{ name: LIVE, bytes: file.bytes }, ...(ours && this.stock ? [{ name: "PyraOs-stock.bin", bytes: this.stock }] : [])], ours ? "PyraOs-old.bin" : "PyraOs-pyram0d.bin", sure);
+    if (this.onCard.is === "done") {
+      this.saved = "saved";
+      this.looked = { good: true, say: this.onCard.text };
+    }
+    this.tell();
+  }
+  /** What the display said belongs to the file before this one. */
+  private newOnCard() {
+    this.shows = null;
+    this.heard = { is: "not-asked" };
+  }
+  /** No folder was chosen, or the owner didn't allow it: the browser doesn't say which. */
+  noCard() {
+    if (this.running) return;
+    this.onCard = { is: "bad", text: "No card was chosen, or the browser wasn't allowed to write to it. Nothing was written." };
+    this.tell();
+  }
+  /** The browser gave no folder, and not because the owner changed their mind. */
+  noFolder(why: string) {
+    if (this.running) return;
+    this.onCard = { is: "bad", text: `The browser didn't open it: ${why}. Try again, or put the files on by hand.` };
+    this.tell();
+  }
   /** The browser has taken it. */
   didSave(how: Exclude<Given, "no"> = "given") {
-    if (!this.toSave()) return;
+    if (this.running || !this.toSave()) return;
+    this.newOnCard();
     this.saved = how;
+    this.onCard = { is: "no" };
     this.looked = null;
     this.unseen = false;
     this.tell();
   }
   /** Where the page can't open the card: the owner looks at the name and the length. After a look that found something wrong it doesn't count. */
   sawMyself(on: boolean) {
+    if (this.running) return;
     this.unseen = on;
     this.tell();
   }
   /** The owner chose the file on the card once more: is it the right one, under the right name? */
   look(name: string, bytes: Uint8Array) {
     const image = this.image;
-    if (!image) return;
+    if (!image || this.running) return;
     const whole = bytes.length === image.length && bytes.every((v, i) => v === image[i]);
     this.looked = !whole
       ? { good: false, say: bytes.length < image.length ? "The file on the card isn't whole, or is another one. Save it again, and eject the card before you pull it out." : "This is another file. Save the finished one again." }

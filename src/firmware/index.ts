@@ -13,6 +13,7 @@ export const makeInstaller: MakeInstaller = makeInstallerWith(patcher);
 export const makeDemoInstaller: MakeInstaller = makeInstallerWith(demoPatcher);
 export { demoPatch, demoPatcher, demoPatches, demoStock } from "./demo.js";
 export * from "./guide.js";
+export { putInFolder, type FolderLike, type OnCard } from "./cardfolder.js";
 export { Journey, waysFor, type FileState, type Heard, type LookedAt, type PutState, type Shows, type Verdict } from "./journey.js";
 
 /** `demo`: the files are the demo's (`demoStock()` is what "Choose PyraOs.bin" gives there), else the real ones. */
