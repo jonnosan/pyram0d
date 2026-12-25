@@ -4,7 +4,7 @@
   "private": true,
   "description": "A web front panel for the Squarp Pyramid sequencer. Not made or endorsed by Squarp Instruments.",
   "license": "MIT",
-  "author": "Jonno",
+  "author": "Jonno Downes",
   "type": "module",
   "scripts": {
     "dev": "vite",

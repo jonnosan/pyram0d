@@ -97,7 +97,7 @@ export const VOLUME_LEN = 0x34;
  *  first cluster (a file's is 0 while it is empty, the root's always), and the one a file was last read or written in. */
 export const FILE_SIZE = 0x0c, FILE_FIRST = 0x10, FILE_NOW = 0x14, DIR_FIRST = 0x08;
 
-/** 106 bytes of our own (jtx-studio, lab/pyramid/usbfs/helper.s), put in borrowed memory: at +0 run(block), at +0x40 crc(ptr, len),
+/** 106 bytes of our own (firmware/card-helper.s), put in borrowed memory: at +0 run(block), at +0x40 crc(ptr, len),
  *  which is zlib's CRC-32. The block: routine, four arguments, top of a stack of its own, result. */
 export const HELPER = Uint8Array.from(
   "70b5044647f26d03c0f6060398476d466669b546d4f800c06068a168e26823694cf0010ce047ad46a06147f2ad03c0f606039847a06970bd00bf00bf00bf00bf10b548f22034cef6b8546ff0000351b110f8012b534008225b0828bf6340013afad10139f3e7d84310bd"

@@ -422,6 +422,7 @@ def help_page(v):
     if v.p.url.startswith("http"):
         r = v.p.request.get(v.p.url.rsplit("/", 1)[0] + "/THIRD-PARTY.txt")
         check("the licences are beside the page", r.ok and "Permission is hereby" in r.text() and v.p.locator('a[href="./THIRD-PARTY.txt"]').count() == 1)
+        check("the firmware's source is one click away on every tab", v.p.locator('footer a[href$="/pyram0d/tree/main/firmware"]').is_visible())
     else:
         check("the licences are in the file", "Permission is hereby" in (ROOT / "dist/pyram0d-demo.html").read_text()[:9000])
     check("help: all sections, and not made by Squarp", "Not made, checked or endorsed by Squarp" in v.text("#help-credits"))

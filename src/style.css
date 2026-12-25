@@ -16,6 +16,7 @@ nav button { flex: none; background: none; border: 0; border-bottom: 3px solid t
 nav button[aria-selected="true"] { color: var(--text); border-color: var(--accent); }
 nav button:focus-visible { outline-offset: -4px; }
 main { max-width: 1180px; margin: 0 auto; padding: 16px; }
+footer { max-width: 1180px; margin: 0 auto; padding: 4px 16px 24px; color: var(--mute); }
 .notice { background: #3a2f00; color: #ffe9a8; margin: 0; padding: 10px 18px; }
 
 /* the name: its zero is drawn, with a clear line through it */

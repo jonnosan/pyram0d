@@ -9,6 +9,7 @@ Not made, checked or endorsed by Squarp Instruments; Squarp, Pyramid and PyraOS 
 changes meet their file, the repo holds a place, a length and a SHA-256, and the owner brings the file. At your own risk.
 
 - **Putting the firmware on, and going back:** [INSTALL.md](INSTALL.md), the steps of the page's Firmware tab
+- **Source code of the firmware:** [firmware/](firmware/), with the script that builds the same file as the page
 - **How to use it:** the page's Help tab, which opens without a unit
 - **What each part of the page must do, and what is missing:** [docs/checklist.md](docs/checklist.md)
 - **Whose work is in it:** [THIRD-PARTY.md](THIRD-PARTY.md)
@@ -65,6 +66,7 @@ The labels on the page come from the same list, `src/tried.ts`. The demo unit do
 | F7 | `src/demo/` | the demo unit |
 | F8 | `src/card/`, `src/files/` | the card, definition and SysEx files; `src/card/place.ts`: where on the card a file will lie, or lies |
 | F9 | `src/firmware/` | making the firmware file, installing, going back; `tools/make_patch.py` writes the patch data |
+| F12 | `firmware/` | the firmware's own source, and its build |
 | F10 | `src/tried.ts` | the one table of labels |
 | F11 | `kit/` | a copy of jtx-panel-kit from one commit; changed only there, then `tools/take-kit.sh` |
 

@@ -10,6 +10,10 @@ export function Untested({ id }: { id: TrialId }) {
   return l ? <span class="untested" title={`${TRIALS[id].part}. So far: ${TRIALS[id].how}.`}>{l}</span> : null;
 }
 export const Out = ({ to, children }: { to: string; children: ComponentChildren }) => <a href={to} target="_blank" rel="noopener noreferrer">{children}</a>;
+const GH = "https://github.com/jonnosan/";
+export const FirmwareSource = ({ children }: { children: ComponentChildren }) => <Out to={`${GH}pyram0d/tree/main/firmware`}>{children}</Out>;
+export const PageSource = ({ children }: { children: ComponentChildren }) => <Out to={`${GH}pyram0d`}>{children}</Out>;
+export const Notes = ({ children }: { children: ComponentChildren }) => <Out to={`${GH}jtx-undocumented-midi-details/tree/main/pyramid`}>{children}</Out>;
 export const SquarpPage = () => <Out to={SQUARP_PAGE}>Squarp's firmware page</Out>;
 
 /** What you see, what to try. `only`: these, in this order. */

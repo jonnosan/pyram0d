@@ -3,7 +3,7 @@ import type { App } from "../contracts.js";
 import { LIMITS, OURS, SHOWS } from "../firmware/index.js";
 import { labelOf, TRIALS, type Trial } from "../tried.js";
 import { Wordmark } from "../wordmark.js";
-import { Go, Out, SquarpPage, Troubles } from "./bits.js";
+import { FirmwareSource, Go, Notes, Out, PageSource, SquarpPage, Troubles } from "./bits.js";
 
 const GH = "https://github.com/";
 export function HelpView({ app }: { app: App }) {
@@ -44,7 +44,7 @@ export function HelpView({ app }: { app: App }) {
             <li>a card that is pulled out no longer hangs it for ever.</li>
           </ul>
           <p>The newest is {OURS}. SETTINGS, INFO says which one is on, and the top of this page too. This page is version {__VERSION__}.</p>
-          <div class="row"><Go app={app} to="Firmware">Put it on, update it, or go back</Go></div>
+          <div class="row"><Go app={app} to="Firmware">Put it on, update it, or go back</Go> <FirmwareSource>Its source code</FirmwareSource></div>
         </section>
         <section class="card" id="help-limits">
           <h2>Limits</h2>
@@ -77,8 +77,9 @@ export function HelpView({ app }: { app: App }) {
           <h2>More</h2>
           <ul>
             <li><Out to="https://squarp.net/legacy/pyramid/">Squarp's Pyramid page</Out>, with the manual, and <SquarpPage /></li>
-            <li><Out to={`${GH}jonnosan/pyram0d`}>The source of this page</Out>, with its install guide</li>
-            <li><Out to={`${GH}jonnosan/jtx-undocumented-midi-details`}>Our technical notes on the Pyramid</Out></li>
+            <li><FirmwareSource>The source code of the firmware</FirmwareSource>, and how to build it</li>
+            <li><PageSource>The source code of this page</PageSource>, with its install guide</li>
+            <li><Notes>Our technical notes on the Pyramid</Notes></li>
           </ul>
         </section>
         <section class="card" id="help-privacy">
@@ -89,12 +90,12 @@ export function HelpView({ app }: { app: App }) {
       </div>
       <section class="card" id="help-credits">
         <h2>Credits</h2>
-        <p><Wordmark /> is made by Jonno. Licence: MIT.</p>
+        <p><Wordmark /> is made by Jonno Downes. Licence: MIT.</p>
         <p><b>Not made, checked or endorsed by Squarp Instruments.</b> Squarp, Pyramid and PyraOS are theirs, and are named here only to say what this page works with. None of their firmware, pictures or texts is in it. They no longer support the Pyramid: please don't ask them about this page.</p>
         <ul>
           <li><Out to="https://preactjs.com/">Preact</Out>, by Jason Miller and contributors (MIT), draws the page</li>
-          <li><Out to={`${GH}jonnosan/jtx-panel-kit`}>jtx-panel-kit</Out>, by Jonno (MIT): the panel drawing, the MIDI session and the log</li>
-          <li><Out to={`${GH}jonnosan/jtx-remote`}>jtx-remote</Out>, by Jonno: the messages and the firmware this page speaks to</li>
+          <li><Out to={`${GH}jonnosan/jtx-panel-kit`}>jtx-panel-kit</Out>, by Jonno Downes (MIT): the panel drawing, the MIDI session and the log</li>
+          <li><Out to={`${GH}jonnosan/jtx-remote`}>jtx-remote</Out>, by Jonno Downes: the messages this page speaks, first written there</li>
           <li>Made with <Out to="https://vite.dev/">Vite</Out>, <Out to="https://www.typescriptlang.org/">TypeScript</Out> and <Out to="https://vitest.dev/">Vitest</Out></li>
           <li>The owner on <Out to="https://squarp.community/t/10230">squarp.community</Out> who found the cure for READY TO JUMP</li>
           <li><Out to={`${GH}desolationjones/PaxDAT`}>PaxDAT</Out>, which does something near this for the Hapax and lets its users bring Squarp's file. An example; no code of it is here</li>

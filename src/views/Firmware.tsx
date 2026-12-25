@@ -9,7 +9,7 @@ import { keepFile } from "../files/save.js";
 import { open, Pace } from "../files/work.js";
 import { shown } from "../files/text.js";
 import { labelOf, TRIALS } from "../tried.js";
-import { Go, Troubles, Untested } from "./bits.js";
+import { FirmwareSource, Go, Troubles, Untested } from "./bits.js";
 import { Ports } from "./Connection.js";
 import { DemoSwitch } from "./DemoBox.js";
 import { PickFiles, useWork } from "./files-common.js";
@@ -247,7 +247,7 @@ export function FirmwareView({ app }: { app: App }) {
           <button class="btn" id="practise-update" onClick={() => { app.startDemo({ firmware: "4.03-M3" }); app.go("Firmware"); }}>A demo unit with 4.03-M3</button>
         </div>
       </div>
-      <p class="mute">Nothing of Squarp's is on this page: you bring their file, and the page adds our changes to it on your computer. We use it on an MK1; on an MK2 or MK3: <Untested id="models" /></p>
+      <p class="mute">Nothing of Squarp's is on this page: you bring their file, and the page adds our changes to it on your computer. <FirmwareSource>The source code of our changes</FirmwareSource> is open, with a script that builds the same file. We use it on an MK1; on an MK2 or MK3: <Untested id="models" /></p>
     </>
   );
 }
