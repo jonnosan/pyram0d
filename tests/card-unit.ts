@@ -67,6 +67,8 @@ export class CardUnit implements Port {
   dead = false;
   /** in clusters' worth of bytes: what still fits */ room = Infinity;
   playing = 0;
+  syncStop = 0;
+  clocks = [0, 0, 0];
   screen = 0;
   /** the card is out: routines that touch it say disk error (M4) */ out = false;
   /** a rename or removal of what the page couldn't know to be its own or copied would show here */
@@ -218,6 +220,8 @@ export class CardUnit implements Port {
   }
   private get(at: number, n: number): Uint8Array {
     if (at === this.stateAt + STATE.playing) return Uint8Array.of(this.playing);
+    if (at === this.stateAt + STATE.syncStop) return Uint8Array.of(this.syncStop);
+    if (at === this.stateAt + STATE.clockOut) return Uint8Array.from(this.clocks);
     if (at === this.stateAt + STATE.screen) return Uint8Array.of(this.screen);
     if (at >= 0x20000000 && at + n <= 0x20030000) return this.ram.slice(at - 0x20000000, at - 0x20000000 + n);
     return Uint8Array.from({ length: n }, (_, i) => this.flash.get(at + i) ?? 0);

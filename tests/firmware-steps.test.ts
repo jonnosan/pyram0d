@@ -57,6 +57,7 @@ describe("which ways", () => {
     expect(ways(null)).toEqual(["install reader", "back reader", "recover reader"]);
     expect(ways(info("4.03-M3"))).toEqual(["update usb", "back usb", "back reader", "recover reader"]);
     expect(ways(info("4.03-M4"))).toEqual(["back usb", "back reader", "recover reader"]);
+    expect(ways(info("4.03-M5"))).toEqual(["back usb", "back reader", "recover reader"]); // never "update" to an older one
     expect(ways(info("4.03-M9"))).toEqual(["back reader", "recover reader"]);
     for (const i of [null, info("4.03-M3"), info("4.03-M4"), info("x")]) for (const w of waysFor(i)) expect(stepsOf(w.route, w.via)).not.toBeNull();
     expect(() => newJourney("install", "usb", true)).toThrow();

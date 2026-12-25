@@ -174,6 +174,21 @@ describe("refusals", () => {
     await none(b, "project-screen");
     await none(new CardUnit("4.03-M2"), "no-features");
   });
+  it("clock goes out though it is stopped: refused, whichever output; either of the two alone is no reason", async () => {
+    for (const out of [0, 1, 2]) {
+      const u = song();
+      u.syncStop = 1;
+      u.clocks[out] = 1;
+      const e = await failed(cardRig(u).card.projects());
+      expect([e.fault, u.calls]).toEqual(["playing", []]);
+      expect(e.message).toContain("SYNC STOP");
+      u.syncStop = 0;
+      expect(await cardRig(u).card.projects()).toBeTruthy();
+      u.syncStop = 1;
+      u.clocks = [0, 0, 0];
+      expect(await cardRig(u).card.projects()).toBeTruthy();
+    }
+  });
   it("no card", async () => {
     const u = song();
     u.out = true;

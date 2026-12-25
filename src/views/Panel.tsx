@@ -100,6 +100,7 @@ export function PanelView({ app }: { app: App }) {
       </div>
       <p class="mute" id="panel-words">Drag an encoder or use the mouse wheel; a click presses it. Everything lit on the unit is lit here. Keys: arrows = DATA, Enter = its click, Space = PLAY, 1–8 and Q–I = pads, Shift = 2ND. <Untested id="panel" /></p>
       <p class="mute">The touchpad sends X and Y slides. Slides in STEP mode and drawing automation don't go this way: use the encoders for those. <Untested id="touchpad" /></p>
+      <p class="mute" id="clock-note">If the Pyramid is your MIDI clock: while this page is connected its clock can be slightly uneven, by up to about 0.15 ms in an emulator (not measured on a real unit). The tempo stays right. Disconnect for a clock as steady as without this page.</p>
       <DemoBox app={app} />
     </>
   );

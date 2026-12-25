@@ -94,7 +94,7 @@ export interface Memory {
 
 // ---------------------------------------------------------------- what a version has
 
-export type Version = "4.03-M3" | "4.03-M4";
+export type Version = "4.03-M3" | "4.03-M4" | "4.03-M5";
 export interface Features {
   version: Version;
   /** screen, lights, keys, encoders */ panel: boolean;
@@ -107,6 +107,8 @@ export interface Features {
 const FEATURES: Readonly<Record<Version, Features>> = {
   "4.03-M3": { version: "4.03-M3", panel: true, card: true, safeCard: false, sendsSysex: false, catchesSysex: false },
   "4.03-M4": { version: "4.03-M4", panel: true, card: true, safeCard: true, sendsSysex: false, catchesSysex: false },
+  // It sends .syx files from its own panel; `sendsSysex` waits for this page's part of that
+  "4.03-M5": { version: "4.03-M5", panel: true, card: true, safeCard: true, sendsSysex: false, catchesSysex: false },
 };
 /** null for a version this page doesn't know: say so, offer nothing, guess nothing. */
 export const featuresOf = (version: string): Features | null => (Object.hasOwn(FEATURES, version) ? FEATURES[version as Version] : null);

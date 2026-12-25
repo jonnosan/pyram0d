@@ -73,6 +73,7 @@ it("hands on the drawing reach the unit as words: a click is down and up with no
 
 it("features go by version, and an unknown one gets none", () => {
   expect(featuresOf("4.03-M4")?.safeCard).toBe(true);
+  expect(featuresOf("4.03-M5")).toMatchObject({ panel: true, card: true, safeCard: true });
   expect(featuresOf("4.03-M3")?.safeCard).toBe(false);
   for (const v of ["4.03-M9", "", "toString", "__proto__"]) expect(featuresOf(v)).toBeNull();
 });

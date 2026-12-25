@@ -38,7 +38,7 @@ export function waysFor(info: UnitInfo | null): readonly { route: Route; via: Vi
   const always = [{ route: "back", via: "reader" }, { route: "recover", via: "reader" }] as const;
   if (!info) return [{ route: "install", via: "reader" }, ...always];
   if (!info.features?.card) return always; // a version this page doesn't know: only the ways that ask nothing of it
-  return [...(info.version === OURS ? [] : [{ route: "update", via: "usb" } as const]), { route: "back", via: "usb" }, ...always];
+  return [...(info.version !== "4.03-M3" ? [] : [{ route: "update", via: "usb" } as const]), { route: "back", via: "usb" }, ...always];
 }
 
 export class Journey {

@@ -71,6 +71,9 @@ export function tooMuch(bytes: number): CardError | null {
 export async function idle(m: Memory, x: Exchange, state: number) {
   if ((await m.peek(x, state + STATE.playing, 1))[0]) throw new CardError("playing", "The Pyramid is playing: stop it first");
   if ((await m.peek(x, state + STATE.screen, 1))[0] === PROJECT_SCREEN) throw new CardError("project-screen", "The Pyramid's project screen is open: leave it first");
+  // Each file call holds the unit's clock timer up: a clock that goes out all the time would skip
+  if ((await m.peek(x, state + STATE.syncStop, 1))[0] && (await m.peek(x, state + STATE.clockOut, 3)).some(Boolean))
+    throw new CardError("playing", "The Pyramid sends MIDI clock while it is stopped, and card work would make that clock skip: set SYNC STOP to OFF first (SETTINGS > MIDI OUT)");
 }
 export async function stateOf(m: Memory, x: Exchange) {
   const s = await m.pointer(x, "state", STATE_PTR);

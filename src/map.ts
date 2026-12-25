@@ -40,9 +40,11 @@ export const STATE = {
   /** BPM x 10, 2 bytes (unit) */ bpm: 0x1b9,
   /** 0 LIVE, 1 STEP, 2 TRACK, 3 SEQ (unit) */ mode: 0x1cb,
   /** not 0 while the transport runs (unit) */ playing: 0x1d6,
+  /** MIDI clock goes out on A, B, USB: a byte each (unit) */ clockOut: 0x1dc,
+  /** SYNC STOP: clock goes on while the transport is stopped (unit) */ syncStop: 0x341,
   /** pointer to the track; its number is at +0x7F (emulator) */ trackPtr: 0x21c,
 } as const;
-export const STATE_LEN = 0x220;
+export const STATE_LEN = 0x342;
 export const TRACK_NUMBER = 0x7f;
 export const PROJECT_SCREEN = 4;
 
