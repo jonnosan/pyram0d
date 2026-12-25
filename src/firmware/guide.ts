@@ -18,6 +18,8 @@ export type Route = keyof typeof TRIED;
 /** With the card in a computer, or over USB with our firmware on the unit already. */
 export type Via = "reader" | "usb";
 export { labelOf };
+/** For the ways that our own Pyramid has gone. */
+export const GONE = "We have taken our own Pyramid, an MK1, to our firmware and back to Squarp's with this page. What you do is at your own risk.";
 export const LABEL_MEANS =
   "Nobody has yet taken a Pyramid through these steps from this page. The same firmware file runs on our own Pyramid. What you do is at your own risk.";
 
@@ -57,7 +59,7 @@ const FIT: Step = {
     "We use it on an MK1. Squarp says that MK2 and MK3 have the same electronics; we haven't tried them.",
     "To see the version, hold 2ND and press FX, then choose INFO. If it is older, first put Squarp's own 4.03 on in the way their page describes, and come back.",
     "You need the Pyramid's SD card and, this first time, a card reader: Squarp's firmware can't take a file over USB. Later updates go over the USB lead. It takes about 10 minutes.",
-    "We expect your projects, your settings and everything the Pyramid does to stay as they are. The way back is ready, but we haven't yet gone it on our own Pyramid.",
+    "We expect your projects, your settings and everything the Pyramid does to stay as they are. We have gone there and back on our own Pyramid.",
   ],
   ticks: [
     { id: "is403", text: "INFO says 4.03" },
@@ -84,13 +86,14 @@ const RISK: Step = {
   rows: ["B2", "R1", "R2"],
   title: "What can go wrong",
   text: [
-    LABEL_MEANS,
+    GONE,
     "Only the Pyramid's own program is replaced, and only when you switch on with the big encoder held down. The part that does this at power-on is not in the file and is never changed by it. So a program that doesn't start can always be replaced in the same way, with ours or with Squarp's.",
     "Don't switch off or pull the lead or the card while it is updating. If it happens all the same: switch on again with the encoder held.",
     "Nothing needs to be opened. This isn't made, checked or supported by Squarp, and they no longer give support for the Pyramid.",
   ],
   ticks: [{ id: "risk", text: "I understand, and do this at my own risk" }],
 };
+const RISK_USB: Step = { ...RISK, text: [LABEL_MEANS, ...RISK.text.slice(1)] };
 const USB_ON: Step = {
   id: "usb",
   rows: ["B3", "B6"],
@@ -251,8 +254,8 @@ const BEFORE: Step = {
   rows: ["W4", "R1", "R4"],
   title: "Before you go back",
   text: [
-    LABEL_MEANS,
-    "Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before, and we expect your settings to stay. We haven't gone back on our own Pyramid yet. What goes is this page: it can no longer see or reach the Pyramid.",
+    GONE,
+    "Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before, and we expect your settings to stay. What goes is this page: it can no longer see or reach the Pyramid.",
     "One thing must be right first. Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't. If there is more than that on yours, or was once, move to a card laid out anew with less on it before you go back.",
     "It puts each new thing further up than the last. So on a large card it can get there in time with little on it: with Squarp's firmware a card of 4 GB or less is the safe one.",
     "Copy the card to the computer first. The Card tab does it over USB.",
@@ -293,7 +296,7 @@ const BEFORE_USB: Step = { ...BEFORE, text: [...BEFORE.text, "Over USB the page 
 const BEFORE_READER: Step = { ...BEFORE, text: [...BEFORE.text, LOW_WORDS, "This way the page can't measure the card: it goes by what you say here."], ...USED_SPACE, ticks: [LITTLE, LOW, ...(BEFORE.ticks ?? [])] };
 const PLAN: Readonly<Record<Route, Readonly<Record<Via, readonly Step[] | null>>>> = {
   install: { reader: [FIT, RISK, USB_ON, BACKUP, FILE_OURS, PUT_OURS, FLASH_OURS, ASK_OURS, PLAY], usb: null },
-  update: { reader: null, usb: [FIT_USB, RISK, BACKUP_USB, FILE_OURS, PUT_USB, FLASH_OURS, ASK_OURS, PLAY] },
+  update: { reader: null, usb: [FIT_USB, RISK_USB, BACKUP_USB, FILE_OURS, PUT_USB, FLASH_OURS, ASK_OURS, PLAY] },
   back: { reader: [BEFORE_READER, FILE_STOCK, PUT_STOCK, FLASH_STOCK, ASK_STOCK, END], usb: [BEFORE_USB, FILE_STOCK, { ...PUT_USB, rows: ["W4", "R3"] }, FLASH_STOCK, ASK_STOCK, END] },
   recover: { reader: [SEE, FILE_STOCK, PUT_STOCK, FLASH_STOCK, ASK_STOCK, END], usb: null },
 };

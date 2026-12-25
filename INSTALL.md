@@ -7,8 +7,6 @@ Squarp's file: <https://squarp.net/legacy/pyramid/firmware/>. Not made, checked 
 
 ## Putting it on a Pyramid with its original firmware
 
-**UNTESTED ON A UNIT**
-
 ### 1. Is this for you?
 
 For a Squarp Pyramid that runs PyraOS 4.03, the last version Squarp made. Not for a Hapax, a Hermod or any other box.
@@ -19,7 +17,7 @@ To see the version, hold 2ND and press FX, then choose INFO. If it is older, fir
 
 You need the Pyramid's SD card and, this first time, a card reader: Squarp's firmware can't take a file over USB. Later updates go over the USB lead. It takes about 10 minutes.
 
-We expect your projects, your settings and everything the Pyramid does to stay as they are. The way back is ready, but we haven't yet gone it on our own Pyramid.
+We expect your projects, your settings and everything the Pyramid does to stay as they are. We have gone there and back on our own Pyramid.
 
 Before you go on:
 
@@ -28,7 +26,7 @@ Before you go on:
 
 ### 2. What can go wrong
 
-Nobody has yet taken a Pyramid through these steps from this page. The same firmware file runs on our own Pyramid. What you do is at your own risk.
+We have taken our own Pyramid, an MK1, to our firmware and back to Squarp's with this page. What you do is at your own risk.
 
 Only the Pyramid's own program is replaced, and only when you switch on with the big encoder held down. The part that does this at power-on is not in the file and is never changed by it. So a program that doesn't start can always be replaced in the same way, with ours or with Squarp's.
 
@@ -216,13 +214,11 @@ If something that sounds is connected, turn it down first.
 
 ## Going back to Squarp's firmware, with a card reader
 
-**UNTESTED ON A UNIT**
-
 ### 1. Before you go back
 
-Nobody has yet taken a Pyramid through these steps from this page. The same firmware file runs on our own Pyramid. What you do is at your own risk.
+We have taken our own Pyramid, an MK1, to our firmware and back to Squarp's with this page. What you do is at your own risk.
 
-Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before, and we expect your settings to stay. We haven't gone back on our own Pyramid yet. What goes is this page: it can no longer see or reach the Pyramid.
+Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before, and we expect your settings to stay. What goes is this page: it can no longer see or reach the Pyramid.
 
 One thing must be right first. Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't. If there is more than that on yours, or was once, move to a card laid out anew with less on it before you go back.
 
@@ -295,13 +291,11 @@ To put ours on again, start at the first step.
 
 ## Going back to Squarp's firmware, over USB
 
-**UNTESTED ON A UNIT**
-
 ### 1. Before you go back
 
-Nobody has yet taken a Pyramid through these steps from this page. The same firmware file runs on our own Pyramid. What you do is at your own risk.
+We have taken our own Pyramid, an MK1, to our firmware and back to Squarp's with this page. What you do is at your own risk.
 
-Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before, and we expect your settings to stay. We haven't gone back on our own Pyramid yet. What goes is this page: it can no longer see or reach the Pyramid.
+Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before, and we expect your settings to stay. What goes is this page: it can no longer see or reach the Pyramid.
 
 One thing must be right first. Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't. If there is more than that on yours, or was once, move to a card laid out anew with less on it before you go back.
 

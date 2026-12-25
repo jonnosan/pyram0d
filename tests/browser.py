@@ -461,7 +461,7 @@ def install(v):
     p.click("#step-back")
     for t in p.locator(".step-body > .tick input").all():
         t.uncheck()
-    check("the steps are marked untested", "UNTESTED ON A UNIT" in v.text("#way"))
+    check("the steps, gone on our own unit, have no label", "UNTESTED" not in v.text("#way") and "there and back" in v.text("#way"))
     v.shot("fw-1")
     to_put(v)
     p.click("#demo-put-wrong")

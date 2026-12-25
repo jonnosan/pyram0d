@@ -3,7 +3,7 @@
 Work a Squarp Pyramid from the browser: its screen, lights, buttons, encoders and SD card, over one USB lead. It needs our free add-on to
 PyraOS 4.03 on the unit, and the page puts that on, updates it, and takes it off again. Everything can be tried first on a demo unit, with no Pyramid.
 
-**On our own Pyramid the panel and the card work through this page; putting the firmware on and going back have not been done with it yet.** The firmware file it makes is, byte for byte, the one that runs on our own Pyramid.
+**Tried on our own Pyramid, an MK1:** the panel, the card, putting the firmware on and going back, all with this page. Not yet: updating over USB, one that doesn't start any more, an MK2 or MK3. The firmware file it makes is, byte for byte, the one that runs on our own Pyramid.
 
 Not made, checked or endorsed by Squarp Instruments; Squarp, Pyramid and PyraOS are theirs. None of their firmware, pictures or texts is here: where our
 changes meet their file, the repo holds a place, a length and a SHA-256, and the owner brings the file. At your own risk.
@@ -32,17 +32,17 @@ The labels on the page come from the same list, `src/tried.ts`. The demo unit do
 
 | ID | Part | On a Pyramid, through this page | How it was tried so far |
 |---|---|---|---|
-| T1 | Connecting over USB, losing the unit and finding it again | no | On our Pyramid through a studio network: found, lost and found again; not yet with a lead from the computer, and the browser's own MIDI not at all |
+| T1 | Connecting over USB, losing the unit and finding it again | yes | On our Pyramid with a lead straight to a Windows computer, in the browser; losing it and finding it again through a MIDI interface and a studio network |
 | T2 | Screen, lights, buttons, pads and encoders | yes | On our Pyramid, through a MIDI interface and a studio network: every pad and encoder, most keys |
 | T3 | Touchpad | yes | On our Pyramid, through a MIDI interface and a studio network: a slide sent the two controllers assigned to X and Y |
 | T4 | Reading files and projects off the card, and the backup | yes | On our Pyramid, through a MIDI interface and a studio network: projects, the same byte for byte as our own tool reads them; the backup of a whole card was not run to its end |
 | T5 | Putting files and projects on the card, replacing and removing them | yes | On our Pyramid, through a MIDI interface and a studio network: also stopped, and cut off in the middle |
 | T6 | Instrument names | yes | On our Pyramid, through a MIDI interface and a studio network: a file read, changed, put back and read again; the changed name was not looked at on its display |
 | T7 | The SYX folder | yes | On our Pyramid, through a MIDI interface and a studio network: a file put on and read; more than 200 real .syx files looked into |
-| T8 | Making the firmware file from Squarp's | no | Byte for byte the file that runs on our own Pyramid |
-| T9 | Putting the firmware on with a card reader | no | Every step, with failures, on the demo unit |
+| T8 | Making the firmware file from Squarp's | yes | Made in the browser, put on our Pyramid and running; byte for byte the file we built ourselves |
+| T9 | Putting the firmware on with a card reader | yes | On our MK1, from a Windows computer: Squarp's 4.03 on it, a freshly formatted card, both files put on by the page |
 | T10 | Updating over USB | no | Every step, with failures, on the demo unit; where the file comes to lie on the card, against our firmware running in an emulator |
-| T11 | Going back to Squarp's firmware | no | Every step, with failures, on the demo unit; over USB on our Pyramid up to the file on the card, but not switched over |
+| T11 | Going back to Squarp's firmware | yes | On our MK1: Squarp's file put on over USB by the page, then switched over. With a card reader: every step on the demo unit |
 | T12 | When it doesn't start any more | no | Every step, with failures, on the demo unit |
 | T13 | MK2 and MK3 | no | Not at all. Squarp says that their electronics are those of the MK1 |
 

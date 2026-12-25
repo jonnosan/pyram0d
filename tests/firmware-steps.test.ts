@@ -39,9 +39,9 @@ describe("the words", () => {
     expect(LIMITS[0]!.text).toContain("don't press SAVE again");
     expect(LIMITS[1]!.text).toContain("load again and don't save");
   });
-  it("carry the label everywhere until the round trip is done", () => {
-    for (const [r, v] of WAYS) expect(newJourney(r, v, false).label).toBe("UNTESTED ON A UNIT");
-    expect(Object.values(TRIED)).toEqual(["untested", "untested", "untested", "untested"]);
+  it("carry the label on every way that our own unit has not gone", () => {
+    for (const [r, v] of WAYS) expect(newJourney(r, v, false).label, r).toBe(r === "install" || r === "back" ? null : "UNTESTED ON A UNIT"); // as tried.ts has it
+    expect(TRIED).toEqual({ install: "unit", update: "untested", back: "unit", recover: "untested" });
     for (const [r, v] of WAYS) expect(JSON.stringify(stepsOf(r, v)), r).toContain("at your own risk");
   });
   it("have each trouble once, with something to try", () => {

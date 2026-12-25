@@ -1,7 +1,7 @@
 # The checklist
 
 What a complete page for a device with our own firmware must have, and how far this one is. "Demo" means: gone through on the demo unit, by `tests/browser.py`
-in headless Chrome at 1280 and 390 px. **On our Pyramid** (25 Dec 2026, through a MIDI interface and a studio network, not Chrome's own MIDI) W6, W7, W10 and most of A1 to A4 were gone through as well; installing and going back were not, so no row is finished. A gap is named in its row.
+in headless Chrome at 1280 and 390 px. **On our Pyramid** (25 Dec 2026) W6, W7, W10 and most of A1 to A4 were gone through as well, through a MIDI interface and a studio network; and by its owner, from the public address, on Windows with a direct lead: back to Squarp's 4.03 (the file put on over USB), and from there to 4.03-M4 with a card reader (W3, W4, B1 to B8). Not done on a unit: updating over USB, going back with a card reader, recovery. A gap is named in its row.
 
 | State | Means |
 |---|---|
