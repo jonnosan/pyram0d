@@ -1,0 +1,94 @@
+# The checklist
+
+What a complete page for a device with our own firmware must have, and how far this one is. "Demo" means: gone through on the demo unit, by `tests/browser.py`
+in headless Chrome at 1280 and 390 px. **On our Pyramid** (25 Dec 2026, through a MIDI interface and a studio network, not Chrome's own MIDI) W6, W7, W10 and most of A1 to A4 were gone through as well; installing and going back were not, so no row is finished. A gap is named in its row.
+
+| State | Means |
+|---|---|
+| demo | built, and gone through on the demo unit |
+| built | built; the last column says what was not gone through |
+| part | something of the row is missing |
+| open | not there |
+
+## The page (W)
+
+| ID | Part | State | How it is, and what is missing |
+|---|---|---|---|
+| W1 | Start screen | demo | one line and three ways in. Without MIDI in the browser the demo comes first |
+| W2 | Demo unit | demo | keys, screen, lights, card, faults; starts with 4.03-M4, 4.03-M3 or the original firmware; always labelled; its firmware files and projects are refused on a real unit. **Gap:** it is our own model and not the real firmware: assigning an encoder, custom chords and the drawing screen are missing, and some step modes are only shown; its box on the Panel tab and Help say so |
+| W3 | Getting the firmware on | demo | rows B1 to B8 |
+| W4 | Going back, and recovery | demo | with a card reader and over USB (there the page measures the card first); recovery begins with what the owner sees. **Gap:** no Pyramid has gone back yet |
+| W5 | Every feature of the firmware | part | panel, card, instrument names, SYX folder. **Gap:** sending and catching SysEx wait for firmware 4.03-M5 and M6, which aren't made; the page says so |
+| W6 | The front panel, live | part | screen, 35 lights, all keys and encoders; a press on the unit is seen within a second. **Gaps:** the panel is on its own tab and not on top of every view, as in the agreed mock-up; REC's own light colour isn't known; the touchpad's effect was never seen on a unit |
+| W7 | Your data as files | part | projects and the whole card as zips, a project back, definition and .syx files both ways. **Gaps:** the unit's settings and CV tuning can't be read; a whole backup goes back only with a card reader. **Gap:** a file in the SYX folder can't be removed from the page |
+| W8 | Help, with credits | demo | rows H1 to H9 |
+| W9 | MIDI log | demo | rows L1 to L5 |
+| W10 | Connection | demo | in the header at all times; the causes when nothing answers; goes on by itself after a lost lead or a restart. Tried on made-up MIDI ports: silent, taken, unplugged, refused, a second tab. **Gap:** USB OFF is named, but no button can put it right, since the page reaches the unit only through USB |
+| W11 | "Untested" labels | demo | one table, `src/tried.ts`; the page, the README and INSTALL.md are held to it by a test |
+| W12 | Offers only what the unit has | demo | by version, for M3 and M4. An unknown version gets a notice on every tab and the way on (back to Squarp's with a card reader, then ours); the page goes on asking whether it is there, and calls and writes nothing |
+
+## Getting the firmware on (B)
+
+| ID | Step | State | How it is, and what is missing |
+|---|---|---|---|
+| B1 | Is this for me? | demo | models, version, what is needed, how long. MK2 and MK3 are untested and said to be |
+| B2 | Risks, plainly | demo | with a tick before going on |
+| B3 | Back up first | demo | the card in a computer; with our firmware on, also over USB. The settings can't be saved: the page says so and asks for photos |
+| B4 | Get the image legally | demo | link to Squarp's page, SHA-256 before and after, all in the tab. With Squarp's real file the browser made the right file, by SHA-256. With a card reader, Next waits until the page has looked at the file on the card or the owner says that it can't |
+| B5 | Install | demo | with a card reader; updates over USB with progress, time left and Stop. Over USB nobody is asked about 4 GB: before anything is changed the page works out from the card's own records where the new file will lie, and it says that it is done only when every cluster of the file lies in the first 4 GB, which is as far as the start-up updater reads right. Gone through on the demo and on the emulated 4.03-M3 and M4 with a made-up 16 GB card. **Gap:** what the display shows while it updates, and for how long, isn't known: the words say to wait for the start screen. **Gap:** on a FAT16 card whose first folder is nearly full, the old file's name (PyraOs-old.bin) needs three free entries side by side; taking files with short names off one by one may not make them |
+| B6 | Check it took | demo | what the display shows and what the unit answers, both |
+| B7 | Nothing happens | demo | a table, each row with where we know it from. Gone through: wrong name, damaged file, no encoder held, no second restart, stopped, lead pulled |
+| B8 | First use | demo | on to the panel, then the backup |
+
+## Before our own unit has been there and back (R)
+
+| ID | Condition | State | |
+|---|---|---|---|
+| R1 | Labelled UNTESTED ON A UNIT, at the owner's own risk | demo | on every way, and in INSTALL.md |
+| R2 | The way back can't be damaged | built | the start-up updater isn't in the file, and the fence refuses every address but the fixed list and borrowed memory. From reading the firmware, not from a trial |
+| R3 | What is sent is checked | demo | SHA-256 of both files; over USB each block by CRC and the whole file read back |
+| R4 | What the original can't undo is put right first | part | a card with more than 4 GB on it, or an update file that lies past the first 4 GB. Over USB the page measures: it looks where the file will lie and lies, and going back it also adds up the files (it stops above 3.5 GB) and asks the card's table whether anything at all lies past 4 GB. On a FAT16 card it looks first whether the root takes the new names. With a card reader it can't: there the owner ticks two things, less than 4 GB on the card, and a card of 4 GB or less or freshly formatted with PyraOs.bin on it first. The ticks can be taken back, and are asked again when another unit is connected. **Gaps:** with a card reader it trusts the owner. Later on Squarp's firmware can still get past 4 GB on a larger card, since it puts each new thing further up: the page says so and can't prevent it. That a freshly formatted card takes the first file low is what we expect of a computer, not tried |
+| R5 | The demo runs every step first, failures included | demo | install, update, back and recovery. **Gap:** the demo can't be made to not start: recovery is gone through on one that does |
+
+## The help page (H)
+
+| ID | Section | State | What is missing |
+|---|---|---|---|
+| H1 | Start | demo | Firefox is said to be untested, and is |
+| H2 | Controls | demo | |
+| H3 | The Pyramid with our firmware | demo | |
+| H4 | Firmware | demo | in one section with H3 |
+| H5 | Limits | demo | |
+| H6 | Nothing happens? | demo | |
+| H7 | More | built | **Gap:** the link to this page's source leads nowhere until the repository is public. No link was opened in a test |
+| H8 | Credits | demo | |
+| H9 | Privacy | demo | the test fails if the page asks for anything outside itself |
+
+## The MIDI log (L)
+
+| ID | Must | State | What is missing |
+|---|---|---|---|
+| L1 | Both directions, time, hex, meaning in words | demo | |
+| L2 | Regular reading and card work as counting lines, a switch shows all | part | **Gap:** card work stays one line with the switch on too |
+| L3 | Size limit, Clear, Copy as text | demo | |
+| L4 | Taken at the port | built | in the one place where every message passes; by reading the code |
+| L5 | File blocks by size, not contents; no serial numbers | built | port names aren't copied either |
+
+## Behaviour
+
+| ID | What | State | What is missing |
+|---|---|---|---|
+| A1 | Nothing destroyed without asking | demo | a project or a definition file is removed only after its copy was saved or the owner says that it is there; a removal that was cut off goes on with the copy that was kept, and what is left of a project never gets that copy's name; a replaced definition file stays on the card as `NAME.old`, and that is said also when the change was stopped. 4.03-M3 writes only where the card's records show that it stays in the first 4 GB |
+| A2 | Only a ping before our firmware has answered | demo | seen on made-up ports |
+| A3 | Long jobs survive accidents | part | screen kept awake, a warning before closing, a notice at the next connection. a hidden tab says so in its title and on the page, and the job goes on. A unit switched off and on in a job is found out before anything more is called or written: after every missed answer and every pause of more than 2 s the borrowed memory is first proved to be ours still. Tried with the restart at every message of six jobs. **Gaps:** hidden was only told to the page, not tried with a tab really in the background; the test doesn't close the tab in a job |
+| A4 | Held keys are let go | built | what stays held is named in the header on every tab, with a button to let go. A release that couldn't go out is sent when the unit answers again, however often it falls silent (demo unit). On closing the tab, also the keys whose release is still on its way: the code is there, not tried in a browser. **Gap:** closed in the moment after a longer silence, before the page has read the version again, it sends nothing. **Gap:** 2ND latched while the link is already silent shows as held though nothing was sent, until it is pressed again (the drawn panel takes no pointer then). **Gap:** 2ND latched at the moment the tab goes, in a browser that keeps the page to come back to: it may go down after its release |
+| A5 | One tab at a time, no change of port by itself | demo | |
+| A6 | No raw poke or call | built | `src/fence.ts` and its tests |
+| A7 | 390 px, a low window, the keyboard, a clean console | demo | the focus goes with the firmware steps; the smallest print on the panel is 10.5 px. Of the drawn controls only one key was worked by keyboard alone |
+| A8 | Works on a phone | open | touch is only Chrome's imitation of it |
+
+## Before a real unit
+
+1. The review of all code that writes to a unit: `src/memory.ts`, `src/fence.ts`, `src/unit/`, `src/card/`, `src/firmware/installer.ts`, `src/files/desk.ts`, `editor.ts`, `shelf.ts`. Since the last one: the rule for borrowed memory (`src/memory.ts`), `src/card/place.ts` with one more routine of the firmware (it reads a sector of the card) and one more pointer.
+2. Somebody who didn't build it goes from W1 to B8 on the demo, with only the page's words.
+3. Then on our own Pyramid: connect and read, keys, card (first of all `low` on a file that is there, which only reads: FatFs's records were seen in the emulator and not yet on a unit), and there and back from the public address. Labels go one by one.

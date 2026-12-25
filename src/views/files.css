@@ -1,0 +1,36 @@
+/* The SysEx and Instruments tabs. */
+.two.wide-right { grid-template-columns: 2fr 3fr; }
+tr.sel td { background: #2b2816; }
+.files td:last-child, .files th:last-child { text-align: right; }
+.pick { background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 6px 0; min-height: 32px; cursor: pointer; overflow-wrap: anywhere; }
+.pick:hover:not(:disabled) { text-decoration: underline; }
+.pick small { display: block; color: var(--mute); font-size: 12px; }
+.drop { outline: 2px dashed var(--accent); outline-offset: -6px; }
+.files-hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+.field { background: #2a2d35; border: 1px solid #3d414c; color: var(--text); border-radius: 9px; min-height: 40px; padding: 8px 10px; font: inherit; max-width: 100%; }
+.field.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.names { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 7px; margin: 12px 0; max-height: max(320px, 62vh); overflow-y: auto; }
+.names label { display: flex; align-items: center; gap: 6px; }
+.names span { width: 30px; color: var(--mute); font-size: 13px; text-align: right; }
+.names input { width: 100%; min-width: 0; background: #0f1013; border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 7px; font: 600 14px ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.warns { margin: 10px 0 0; padding: 0 0 0 18px; font-size: 14px; color: #ffe08a; overflow-wrap: anywhere; }
+.warns .stops { color: var(--bad); }
+.btn[aria-pressed="true"] { background: var(--accent); color: var(--onaccent); border-color: var(--accent); font-weight: 600; }
+.files-said { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); overflow-wrap: anywhere; }
+.files-said.bad { font-weight: 400; }
+.files-said progress { width: 100%; accent-color: var(--accent); }
+.files .size { white-space: nowrap; }
+.report td:first-child { overflow-wrap: normal; width: 34%; }
+@media (max-width: 820px) {
+  .two.wide-right { grid-template-columns: minmax(0, 1fr); }
+  .files { font-size: 13px; }
+  .files td, .files th { padding: 8px 3px; }
+  .files th { overflow-wrap: normal; }
+  .files td:first-child { min-width: 88px; }
+  /* the buttons on a line of their own, so that no name is broken for them */
+  .files.stack thead { display: none; }
+  .files.stack tr { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; border-bottom: 1px solid var(--line); }
+  .files.stack td { border: 0; } .files.stack td:last-child { grid-column: 1 / -1; text-align: left; padding-top: 0; }
+  .files td:last-child .btn { width: 100%; max-width: 104px; margin: 2px 0; padding: 4px 6px; font-size: 13px; }
+  .files.stack td:last-child .btn { width: auto; max-width: none; }
+}

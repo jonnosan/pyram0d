@@ -1,0 +1,292 @@
+/** The model with made-up MIDI ports: a demo unit behind them stands for the owner's own Pyramid. And the browser's keys. */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { MidiAccessLike } from "../kit/src/core/midi.js";
+import { sleep } from "../kit/src/core/timer.js";
+import type { App, Demo } from "../src/contracts.js";
+import { makeDemo } from "../src/demo/index.js";
+import { Desk } from "../src/files/desk.js";
+import { heldKeys } from "../src/held.js";
+import { hiddenJobs, TITLES } from "../src/hidden.js";
+import { keyCode } from "../src/keys.js";
+import { Busy } from "../kit/src/core/busy.js";
+import { bench, Bench } from "../src/firmware/bench.js";
+import { demoStock, OF_THE_CARD } from "../src/firmware/index.js";
+import { KEEPS, Model, type ModelOptions } from "../src/model.js";
+import { labelOf, TRIALS, type Trial } from "../src/tried.js";
+import { listen } from "../src/views/keyboard.js";
+
+/** The demo as something the browser calls a MIDI port, or two of them. */
+function cable(unit: Demo, name = "Port") {
+  unit.start();
+  const states = new Set<(e: unknown) => void>(), offs = new Map<unknown, () => void>();
+  const input = {
+    id: "i", name, state: "connected",
+    addEventListener: (_: string, fn: (e: { data: Uint8Array | null }) => void) => void offs.set(fn, unit.listen((m) => fn({ data: m }))),
+    removeEventListener: (_: string, fn: unknown) => offs.get(fn)?.(),
+  };
+  const output = { id: "o", name, state: "connected", send: (d: number[] | Uint8Array) => (sent.push([...d]), unit.send(Uint8Array.from(d))) };
+  const sent: number[][] = [];
+  const access = { inputs: new Map([["i", input]]), outputs: new Map([["o", output]]), addEventListener: (_: string, f: (e: unknown) => void) => states.add(f), removeEventListener: (_: string, f: (e: unknown) => void) => states.delete(f) };
+  return { access: access as unknown as MidiAccessLike, sent, gone: (gone: boolean) => {
+    input.state = output.state = gone ? "disconnected" : "connected";
+    for (const f of [...states]) f({});
+  } };
+}
+const box = () => {
+  const m = new Map<string, string>();
+  return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+};
+const models: Model[] = [];
+const model = (o: ModelOptions) => {
+  const m = new Model({ support: { ok: true }, locks: null, store: null, ...o });
+  models.push(m);
+  return m;
+};
+const until = async (ok: () => unknown, ms = 4000) => {
+  for (const end = performance.now() + ms; !ok(); await sleep(10)) if (performance.now() > end) throw new Error(`not in time: ${ok}`);
+};
+afterEach(async () => {
+  for (const m of models.splice(0)) await m.disconnect();
+});
+
+describe("an own unit", () => {
+  it("asks for MIDI only when told to, sends nothing before the owner has chosen, then opens the panel", async () => {
+    const demo = makeDemo({ instant: true }), c = cable(demo), store = box();
+    const request = vi.fn(async () => c.access);
+    const m = model({ request, store });
+    expect(request).not.toHaveBeenCalled();
+    await m.connect();
+    expect([m.unit, c.sent.length, m.ports?.link]).toEqual([null, 0, "none"]);
+    await m.ports?.choose("output", "o");
+    expect(c.sent.length).toBe(0);
+    await m.ports?.choose("input", "i");
+    await until(() => m.unit?.info);
+    expect([m.unit?.kind, m.unit?.info?.version, m.tab, m.answered]).toEqual(["real", "4.03-M4", "Panel", true]);
+    expect([store.m.get(KEEPS.input), store.m.get(KEEPS.output)]).toEqual(["Port", "Port"]);
+    c.gone(true);
+    await until(() => m.unit?.session.status.phase === "unplugged");
+    const n = c.sent.length;
+    await sleep(60);
+    expect(c.sent.length).toBe(n);
+    c.gone(false);
+    await until(() => m.unit?.session.status.phase === "ready" && m.unit.info);
+    await m.disconnect();
+    expect([m.unit, m.card, m.ports, m.log !== null]).toEqual([null, null, null, true]);
+    expect(demo.mistakes).toEqual([]);
+  });
+  it("another tab has the unit: nothing is asked for and nothing sent; free again after disconnecting", async () => {
+    const c = cable(makeDemo({ instant: true }));
+    let held = false;
+    const locks = { request: async (_n: string, _o: unknown, fn: (l: unknown) => Promise<unknown>) => {
+      if (held) return fn(null);
+      held = true;
+      await fn({});
+      held = false;
+    } };
+    const a = model({ request: async () => c.access, locks }), request = vi.fn(async () => c.access), b = model({ request, locks });
+    await a.connect();
+    await b.connect();
+    expect(request).not.toHaveBeenCalled();
+    expect(b.message).toContain("Another tab");
+    await a.disconnect();
+    await sleep(0);
+    await b.connect();
+    expect(request).toHaveBeenCalledOnce();
+  });
+  it("a card job cut off by closing the tab is told at the next connection, one that ended isn't", async () => {
+    const c = cable(makeDemo({ instant: true })), store = box();
+    const start = async () => {
+      const m = model({ request: async () => c.access, store });
+      await m.connect();
+      await m.ports?.choose("output", "o");
+      await m.ports?.choose("input", "i");
+      await until(() => m.unit?.info?.features);
+      return m;
+    };
+    const m = await start();
+    const seen: (string | undefined)[] = [];
+    await m.card?.projects({ progress: () => void seen.push(store.m.get(KEEPS.job)) });
+    expect(seen[0]).toBe("Reading the list of projects");
+    expect([store.m.has(KEEPS.job), m.unfinished]).toEqual([false, null]);
+    await m.disconnect();
+    store.setItem(KEEPS.job, "Writing the project X"); // as a tab that went leaves it
+    const n = await start();
+    expect(n.unfinished).toBe("Writing the project X");
+    n.seenUnfinished();
+    expect([n.unfinished, store.m.has(KEEPS.job)]).toEqual([null, false]);
+  });
+  it("says why there is no MIDI, and when the browser refuses", async () => {
+    const m = model({ support: { ok: false, reason: "safari" } });
+    await m.connect();
+    expect(m.message).toContain("Safari");
+    const n = model({ request: async () => { throw new Error("no"); } });
+    await n.connect();
+    expect([n.message.includes("didn't give"), n.ports]).toEqual([true, null]);
+    const d = model({ demoOnly: true });
+    await d.connect();
+    expect(d.message).toContain("only the demo");
+  });
+  it("a project of the demo unit can't go on it", async () => {
+    const d = model({});
+    d.startDemo({ instant: true });
+    await until(() => d.unit?.info);
+    const files = await d.card!.getProject("NIGHTBUS");
+    await d.disconnect();
+    const demo = makeDemo({ instant: true }), c = cable(demo), m = model({ request: async () => c.access });
+    await m.connect();
+    await m.ports?.choose("output", "o");
+    await m.ports?.choose("input", "i");
+    await until(() => m.unit?.info);
+    const desk = new Desk(m, () => undefined);
+    desk.waiting = [{ name: "NEW ONE", files }];
+    await desk.put(desk.waiting[0]!);
+    expect(desk.said?.text).toContain("demo unit");
+    expect([...demo.card.keys()].some((k) => k.includes("NEW ONE"))).toBe(false);
+  });
+});
+
+describe("the demo unit", () => {
+  it("starts at once, can be asked again after it was switched off, and says when nothing answers", async () => {
+    const m = model({});
+    m.startDemo({ instant: true });
+    expect([m.tab, m.unit?.kind]).toEqual(["Panel", "demo"]);
+    expect(await m.ask()).toBe("4.03-M4");
+    m.startDemo({ firmware: "original", instant: true });
+    expect(m.unit?.info).toBe(null);
+    expect(await m.ask()).toBe(null);
+  }, 15_000);
+});
+
+it("since when a unit is silent is known to the page, not to the tab that is open", async () => {
+  const m = model({});
+  m.startDemo({ instant: true });
+  await until(() => m.unit?.info);
+  expect(m.silentSince).toBeNull();
+  m.demo!.faults.silent = true;
+  await until(() => m.silentSince !== null);
+  const since = m.silentSince!;
+  m.go("Help");
+  await sleep(700); // it goes on asking
+  expect(m.silentSince).toBe(since);
+  m.demo!.faults.silent = false;
+  await until(() => m.silentSince === null, 6000);
+  await m.disconnect();
+  expect(m.silentSince).toBeNull();
+}, 15_000);
+
+it("over USB nobody is asked about 4 GB: the page measures, on the Card tab as in the firmware steps", async () => {
+  const m = model({});
+  m.startDemo({ firmware: "4.03-M3", instant: true });
+  await until(() => m.unit?.info);
+  const b = bench(m);
+  b.start("update", "usb");
+  expect(b.journey!.steps.flatMap((s) => s.ticks ?? []).filter((t) => OF_THE_CARD.includes(t.id))).toEqual([]);
+  m.demo!.faults.wasFull = true;
+  const put = () => m.card!.use("t", (c) => c.put("/a.txt", new Uint8Array(3)));
+  await expect(put()).rejects.toMatchObject({ fault: "large-card" });
+  expect(m.demo!.card.has("/a.txt")).toBe(false);
+  expect((await m.card!.projects()).length).toBe(3); // it still reads
+  m.demo!.faults.wasFull = false;
+  await put();
+  expect(m.demo!.card.has("/a.txt")).toBe(true);
+  expect(m.demo!.mistakes).toEqual([]);
+});
+it("the owner's word about a card can be taken back, and goes with the unit it was said of", async () => {
+  const ears = new Set<() => void>(), app = { card: {} as unknown, demo: null, demoOnly: true, subscribe: (f: () => void) => (ears.add(f), () => void ears.delete(f)) };
+  const b = new Bench(app as unknown as App), another = () => ((app.card = {}), ears.forEach((f) => f()));
+  b.start("back", "reader");
+  const j = b.journey!;
+  const all = () => { for (const t of j.step.ticks ?? []) j.tick(t.id, true); };
+  const word = () => OF_THE_CARD.map((id) => j.ticked(id));
+  all();
+  expect(word()).toEqual([true, true]);
+  j.tick("low", false);
+  expect([word(), j.next()]).toEqual([[true, false], false]);
+  all();
+  expect(j.next()).toBe(true);
+  ears.forEach((f) => f()); // something else changed in the page
+  expect(word()).toEqual([true, true]);
+  another();
+  expect([word(), j.at, j.ticked("copied")]).toEqual([[false, false], "before", true]);
+  // from the step where it is flashed the unit comes and goes, and nobody is asked again, unless they go back
+  all();
+  j.next();
+  await j.pick(demoStock());
+  j.next();
+  j.didSave();
+  j.look("PyraOs.bin", j.toSave()!.bytes);
+  j.tick("cardback", true);
+  expect(j.next()).toBe(true);
+  another();
+  expect([word(), j.at]).toEqual([[true, true], "flash"]);
+  j.back();
+  expect([word(), j.at]).toEqual([[false, false], "before"]);
+});
+
+it("a key that stays held is named wherever one is in the page", async () => {
+  const m = model({});
+  m.startDemo({ instant: true });
+  await until(() => m.unit?.info);
+  const k = m.unit!.keys, now = (panel: boolean) => heldKeys(k.state(), panel);
+  k.down(keyCode("second"), { latch: true });
+  await until(() => k.state().latched.size);
+  expect([now(true), now(false)]).toEqual([["2ND"], ["2ND"]]);
+  m.go("Card");
+  expect(now(false)).toEqual(["2ND"]);
+  k.releaseAll();
+  await until(() => !now(false).length); // named until the unit has let go
+});
+
+it("a hidden tab says that the job goes on, and that it has ended", () => {
+  const busy = new Busy(), ears = new Set<() => void>(), said: boolean[] = [];
+  const doc = { title: "the page", visibilityState: "visible", addEventListener: (_: string, f: () => void) => void ears.add(f), removeEventListener: (_: string, f: () => void) => void ears.delete(f) };
+  const to = (v: string) => ((doc.visibilityState = v), ears.forEach((f) => f()));
+  const stop = hiddenJobs(busy, (on) => said.push(on), doc);
+  to("hidden");
+  expect([doc.title, said]).toEqual(["the page", []]); // no job: nothing to say
+  const end = busy.begin("Backing up the card", { job: true });
+  expect([doc.title, said]).toEqual([TITLES.working, [true]]);
+  to("visible");
+  expect(doc.title).toBe("the page");
+  to("hidden");
+  end();
+  expect([doc.title, said]).toEqual([TITLES.ended, [true, false]]);
+  to("visible");
+  expect(doc.title).toBe("the page");
+  stop();
+  expect(ears.size).toBe(0);
+});
+
+it("the computer's keys: held once, let go when the window loses them, and out of the way of fields and the Tab key", () => {
+  const ears = new Map<string, (e: unknown) => void>(), did: string[] = [], doc = { activeElement: null as unknown, body: {} };
+  const win = { document: doc, addEventListener: (t: string, f: (e: unknown) => void) => ears.set(t, f), removeEventListener: (t: string) => ears.delete(t) } as unknown as Window;
+  const stop = listen({ down: (k) => did.push(`+${k}`), up: (k) => did.push(`-${k}`), turn: (n) => did.push(`turn ${n}`) }, win);
+  const key = (t: string, code: string, o = {}) => ears.get(t)?.({ code, key: code, preventDefault() {}, stopPropagation() {}, ...o });
+  key("keydown", "ShiftLeft");
+  key("keydown", "Digit3");
+  key("keydown", "Digit3", { repeat: true });
+  key("keyup", "Digit3");
+  key("keydown", "KeyI");
+  key("keydown", "ArrowLeft");
+  key("keydown", "KeyR", { metaKey: true });
+  ears.get("blur")?.({});
+  expect(did).toEqual(["+second", "+pad3", "-pad3", "+pad16", "turn -1", "-second", "-pad16"]);
+  did.length = 0;
+  doc.activeElement = { tagName: "INPUT" };
+  key("keydown", "Space");
+  doc.activeElement = { tagName: "g" };
+  key("keydown", "Tab");
+  key("keydown", "Space"); // the drawn key that has the focus takes it
+  expect(did).toEqual([]);
+  ears.get("pointerdown")?.({});
+  key("keydown", "Space");
+  stop();
+  expect(did).toEqual(["+play", "-play"]);
+});
+
+it("no label is gone before its part was done on a unit, and every row says how it was tried", () => {
+  for (const t of Object.values<Trial>(TRIALS)) {
+    expect(t.how.length, t.part).toBeGreaterThan(5);
+    expect(labelOf(t.state) === null).toBe(t.state === "unit");
+  }
+});

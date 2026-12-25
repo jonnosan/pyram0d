@@ -1,0 +1,773 @@
+"""Goes through the built page in headless Chrome, on the demo unit, at 1280 and 390 px and in a low window, and through the single demo file.
+Fails on anything wrong in the console, on sideways scroll, and on whatever would have crashed a real unit.
+
+No MIDI device can be reached: every page gets a made-up `requestMIDIAccess` before its own code runs.
+
+    npm run build && uv run --no-project --with playwright python tests/browser.py
+    PYRAOS_STOCK=/path/to/PyraOs.bin ...     also makes the real firmware file in the browser (skipped without)
+    ONLY=site-390 ...                        one of the runs
+"""
+import functools
+import hashlib
+import http.server
+import io
+import json
+import os
+import threading
+import time
+import zipfile
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+SHOTS = ROOT / "shots"
+SHOTS.mkdir(exist_ok=True)
+ONLY = os.environ.get("ONLY")
+STOCK = os.environ.get("PYRAOS_STOCK")
+bad = 0
+
+# Two ports. `window.fakeMidi`: "silent" answers nothing; anything else is the version a unit with our add-on says it has.
+FAKE_MIDI = """
+window.fakeMidi = window.fakeMidi ?? 'silent'; window.midiSent = [];
+delete window.showSaveFilePicker; Window.prototype.showSaveFilePicker && delete Window.prototype.showSaveFilePicker;
+(() => {
+  const ears = new Set(), states = new Set();
+  const input = { id: 'i1', name: 'Made-up port', state: 'connected', open: async () => {}, addEventListener: (_, f) => ears.add(f), removeEventListener: (_, f) => ears.delete(f) };
+  const output = { id: 'o1', name: 'Made-up port', state: 'connected', open: async () => { if (window.fakeMidi === 'taken') throw new Error('taken') }, send: (d) => {
+    const m = [...d]; window.midiSent.push(m);
+    if (['silent', 'taken'].includes(window.fakeMidi) || m[2] !== 0x50) return;
+    const num = (a, n) => m.slice(a, a + n).reduce((v, b) => v * 128 + b, 0), at = num(3, 5) - 0x0809b000, n = num(8, 2);
+    const mem = [0xc0, 0xb2, 1, 0xb5, 0, 0, ...[...window.fakeMidi].map((c) => c.charCodeAt(0)), 0, 0, 0, 0, 0, 0, 0];
+    const out = [0xf0, 0x7d, 0x51]; for (let i = 0; i < n; i++) out.push((mem[at + i] ?? 0) >> 4, (mem[at + i] ?? 0) & 15);
+    setTimeout(() => ears.forEach((f) => f({ data: Uint8Array.from([...out, 0xf7]) })), 2);
+  } };
+  window.portGone = (gone) => { input.state = output.state = gone ? 'disconnected' : 'connected'; states.forEach((f) => f({})) };
+  const access = { inputs: new Map([['i1', input]]), outputs: new Map([['o1', output]]), addEventListener: (_, f) => states.add(f), removeEventListener: (_, f) => states.delete(f) };
+  Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => { if (window.fakeMidi === 'refused') throw new DOMException('no', 'NotAllowedError'); return access } });
+})();
+"""
+
+
+def check(what, ok):
+    global bad
+    bad += not ok
+    print("  ok  " if ok else "  FAIL", what, flush=True)
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT / "dist")))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+SITE = f"http://127.0.0.1:{srv.server_port}/index.html"
+
+
+class Visit:
+    """One visitor: a fresh browser profile, and what every step of the walk needs."""
+
+    def __init__(self, browser, url, width, height, name):
+        print(name, flush=True)
+        self.name, self.width, self.height, self.n = name, width, height, 0
+        self.ctx = browser.new_context(viewport={"width": width, "height": height}, has_touch=width < 500, accept_downloads=True)
+        self.ctx.add_init_script(FAKE_MIDI)
+        if url.startswith("http"):
+            self.ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=url.rsplit("/", 1)[0])
+        self.errors, self.p = [], self.ctx.new_page()
+        self.p.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.p.on("console", lambda m: m.type in ("error", "warning") and self.errors.append(m.text))
+        self.p.on("request", lambda r: None if r.url.startswith(("http://127.0.0.1", "file:", "blob:", "data:")) else self.errors.append(f"asked for {r.url}"))
+        self.p.set_default_timeout(15000)
+        self.p.goto(url)
+
+    def shot(self, what, full=True):
+        self.n += 1
+        self.p.screenshot(path=str(SHOTS / f"{self.name}-{self.n:02d}-{what}.png"), full_page=full)
+        wide = self.p.evaluate("document.documentElement.scrollWidth - innerWidth")
+        if wide > 0:
+            check(f"{what}: no sideways scroll ({wide} px too wide)", False)
+
+    def tab(self, t):
+        self.p.click(f"#tab-{t}")
+
+    def text(self, sel):
+        return self.p.locator(sel).inner_text()
+
+    def wait(self, sel, has=None, ms=15000):
+        l = self.p.locator(sel, has_text=has) if has else self.p.locator(sel)
+        l.first.wait_for(timeout=ms)
+        return l
+
+    def until(self, js, ms=8000):
+        # not wait_for_function: it needs eval, which the page's content policy rightly refuses
+        end = time.monotonic() + ms / 1000
+        while not self.p.evaluate(js):
+            if time.monotonic() > end:
+                return False
+            self.p.wait_for_timeout(50)
+        return True
+
+    def tick_all(self):
+        for t in self.p.locator(".step-body > .tick input").all():
+            if t.get_attribute("type") == "checkbox" or not self.p.locator(".step-body > .tick input[type=radio]:checked").count():
+                t.check()
+
+    def next(self):
+        self.p.click("#step-next")
+
+    def clean(self):
+        m = self.p.locator("#demo-mistakes")
+        check("nothing that would have crashed a real unit" + (f": {m.inner_text()}" if m.count() else ""), m.count() == 0)
+
+    def end(self):
+        wide = self.p.evaluate("document.documentElement.scrollWidth - innerWidth")
+        check(f"no sideways scroll at the end ({wide})", wide <= 0)
+        check(f"nothing in the console {self.errors[:3]}", not self.errors)
+        self.ctx.close()
+
+
+def panel(v):
+    p = v.p
+    now = lambda has, ms=6000: v.until(f"document.querySelector('#now')?.textContent.includes({json.dumps(has)})", ms)
+    key = lambda c: p.locator(f'.panel [data-code="{c}"]')
+    check(f"connected, state in words: {v.text('#now')}", now("mode"))
+    check("the lights are there", v.until("document.querySelectorAll('.panel .glow').length > 1"))
+    picture = lambda: p.evaluate("document.querySelector('.panel .pixels')?.innerHTML ?? ''")
+    check("the screen shows something", v.until("(document.querySelector('.panel .pixels')?.innerHTML.length ?? 0) > 200"))
+    before = picture()
+    key(0xF1 << 8).click()
+    check("STEP by mouse: the mode follows", now("STEP mode"))
+    p.wait_for_timeout(600)
+    check("and the screen with it", picture() != before)
+    lit = lambda c: "lit" in (key(c).get_attribute("aria-label") or "")
+    p.wait_for_timeout(300)
+    check("its light too", lit(0xF1 << 8))
+    if v.width > 500:
+        p.mouse.move(2, 2)
+        p.locator("body").click(position={"x": 3, "y": 3})
+        p.keyboard.press("Space")
+        check("Space is PLAY", now("Playing"))
+        p.wait_for_timeout(1200)
+        v.shot("playing", False)
+        key(0xB3 << 8).click()
+        check("STOP by mouse", now("Stopped"))
+        p.keyboard.press("Space")
+        check("Space is PLAY also right after a click on another key", now("Playing"))
+        key(0xB3 << 8).click()
+        now("Stopped")
+        # by the keyboard alone: the drawn key that has the focus is pressed, not PLAY
+        p.keyboard.press("Tab")
+        key(0xF3 << 8).focus()
+        p.keyboard.press("Space")
+        check("SEQ by the keyboard alone", now("SEQ mode") and "Stopped" in v.text("#now"))
+        p.mouse.click(3, 3)
+        # 2ND held by Shift, FX by mouse: the settings
+        p.keyboard.down("Shift")
+        p.wait_for_timeout(350)
+        check("Shift holds 2ND", "down" in (key(0xB0 << 8).get_attribute("class") or ""))
+        p.keyboard.up("Shift")
+    else:
+        key(0xB4 << 8).tap()
+        check("PLAY by touch", now("Playing"))
+        key(0xB3 << 8).tap()
+        check("STOP by touch", now("Stopped"))
+    key(0xF0 << 8).click()
+    now("LIVE mode")
+    p.click("#stay")
+    key(0xB0 << 8).click()
+    p.wait_for_timeout(400)
+    check("2ND stays held", key(0xB0 << 8).get_attribute("aria-pressed") == "true")
+    was = picture()
+    key(0xF4 << 8).click()
+    p.wait_for_timeout(900)
+    check("2ND and FX: another picture", picture() != was)
+    v.shot("settings")
+    v.tab("card")
+    check(f"2ND held is said on another tab too: {v.text('#held')}", "2ND" in v.text("#held"))
+    v.tab("panel")
+    check("still held", key(0xB0 << 8).get_attribute("aria-pressed") == "true")
+    p.click("#held")
+    check("let go from the header", v.until("!document.querySelector('#held')"))
+    p.click("#stay")
+    key(0xB0 << 8).click()
+    p.wait_for_timeout(400)
+    p.click("#release")
+    p.wait_for_timeout(300)
+    check("let go of everything", key(0xB0 << 8).get_attribute("aria-pressed") == "false")
+    p.click("#stay")
+    key(0xF0 << 8).click()
+    p.wait_for_timeout(500)
+    key(0xF0 << 8).click()
+    # the encoders: a drag turns, a click presses, the arrow keys turn DATA
+    big = p.locator(".panel .encoder").first
+    big.scroll_into_view_if_needed()
+    b = big.bounding_box()
+    was = picture()
+    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    p.mouse.move(x, y)
+    p.mouse.down()
+    for i in range(8):
+        p.mouse.move(x, y - 6 * i)
+        p.wait_for_timeout(15)
+    p.mouse.up()
+    p.wait_for_timeout(900)
+    turned = picture()
+    big.click()
+    p.wait_for_timeout(900)
+    check("an encoder turned and clicked: the screen changed", picture() != was or turned != was)
+    t = p.locator(".panel .touch")
+    t.scroll_into_view_if_needed()
+    b = t.bounding_box()
+    p.mouse.move(b["x"] + 20, b["y"] + 20)
+    p.mouse.down()
+    p.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, steps=6)
+    p.mouse.up()
+    p.wait_for_timeout(400)
+    check("the touchpad, tried on a unit, has no label any more", "UNTESTED" not in p.locator("text=The touchpad sends").inner_text())
+    with p.expect_download() as d:
+        p.click("#picture")
+    check(f"the screen as a picture: {d.value.suggested_filename}", Path(d.value.path()).read_bytes()[:4] == b"\x89PNG")
+    # somebody at the unit itself
+    p.locator("#demo-box summary").click()
+    p.click("#demo-hand-play")
+    check("PLAY pressed on the unit, seen here within a second", now("Playing", 1000))
+    key(0xB3 << 8).click()
+    now("Stopped")
+    p.check("#fault-lead")
+    v.wait("#silent")
+    check("lead out: it says so", "doesn't answer" in v.text("#silent"))
+    v.tab("help")
+    p.wait_for_timeout(300)
+    p.click("#tab-card")
+    check("and at once on a tab opened later", p.locator("#silent").count() == 1)
+    v.tab("panel")
+    p.evaluate("document.querySelector('#demo-box').open = true")
+    v.shot("silent")
+    p.uncheck("#fault-lead")
+    check("lead in: it goes on by itself", v.until("!document.querySelector('#silent')") and now("mode"))
+    p.click("#demo-off")
+    check("switched off: it says so", v.until("document.querySelector('#silent')?.textContent.includes('switched off')"))
+    p.click("#demo-on")
+    check("switched on: it goes on by itself", now("mode", 12000))
+    p.check("#fault-lose")
+    for c in (0xF1, 0xF2, 0xF3, 0xF0):
+        key(c << 8).click()
+        p.wait_for_timeout(250)
+    check("one answer in 25 lost: still there", now("LIVE mode", 8000))
+    p.uncheck("#fault-lose")
+    p.wait_for_timeout(700)
+    v.clean()
+    v.shot("panel")
+    if v.width > 1000:
+        p.evaluate("scrollTo(0, 0)")
+        b = p.locator(".unit").bounding_box()
+        check(f"the whole panel fits the window ({b['y'] + b['height']:.0f} of {v.height})", b["y"] + b["height"] <= v.height)
+    letters = p.evaluate("""[...document.querySelectorAll('.panel text')].filter((t) => t.textContent.trim()).map((t) => {
+      const s = t.ownerSVGElement, m = s.getScreenCTM(); return [Math.round(10 * parseFloat(getComputedStyle(t).fontSize) * m.a) / 10, t.textContent] }).sort((a, b) => a[0] - b[0])[0]""")
+    check(f"smallest print on the panel: {letters}", letters[0] >= 10.4)
+    out = p.evaluate("""(() => { const s = document.querySelector('.panel').getBoundingClientRect();
+      return [...document.querySelectorAll('.panel text')].filter((t) => { const r = t.getBoundingClientRect(); return r.width && (r.left < s.left - 1 || r.right > s.right + 1) }).map((t) => t.textContent) })()""")
+    check(f"no print beyond the drawing {out}", not out)
+    small = min(min(e.bounding_box()[k] for k in ("width", "height")) for e in p.locator(".panel .key").all())
+    check(f"smallest key {small:.0f} px", small >= 28)
+
+
+def card(v):
+    p = v.p
+    v.tab("card")
+    p.click("#card-read")
+    v.wait("#projects")
+    check(f"projects read: {v.text('#projects tbody').split()[0]}", "NIGHTBUS" in v.text("#projects"))
+    with p.expect_download() as d:
+        p.get_by_role("button", name="Save NIGHTBUS to the computer").click()
+    z = Path(d.value.path()).read_bytes()
+    names = zipfile.ZipFile(io.BytesIO(z)).namelist()
+    check(f"a project as {d.value.suggested_filename}: {len(names)} files", d.value.suggested_filename == "demo-NIGHTBUS.zip" and "PYRA_NIGHTBUS/core.pyr" in names)
+    with p.expect_download(timeout=40000) as d:
+        p.click("#card-backup")
+    whole = zipfile.ZipFile(io.BytesIO(Path(d.value.path()).read_bytes()))
+    check(f"the whole card as {d.value.suggested_filename}: {len(whole.namelist())} files, all whole", whole.testzip() is None and "PyraOs.bin" in whole.namelist())
+    pick = p.locator("#card-pick + input")
+    pick.set_input_files({"name": "a.zip", "mimeType": "application/zip", "buffer": z})
+    p.click("#wait-put-0")
+    v.wait(".files-said.bad", "There is a project NIGHTBUS")
+    check("a name that is taken is refused, nothing changed", True)
+    p.fill("#wait-name-0", "SECOND")
+    p.click("#wait-put-0")
+    v.wait(".files-said", "SECOND is on the card")
+    check("under another name it goes on", "SECOND" in v.text("#projects"))
+    v.shot("card")
+    check(f"how long it takes: {v.text('#card-time')[:70]}", "about" in v.text("#card-time"))
+    # a tab in the background: the browser can't be made to hide one here, so the page is told that it is hidden
+    hide = lambda how: p.evaluate(f"Object.defineProperty(document, 'visibilityState', {{ configurable: true, get: () => '{how}' }}); document.dispatchEvent(new Event('visibilitychange'))")
+    with p.expect_download(timeout=60000) as d:
+        p.click("#card-backup")
+        v.wait(".files-said progress")
+        hide("hidden")
+        check(f"hidden while it works: {p.title()}", "Still working" in p.title() and p.locator("#hidden-job").count() == 1)
+    check("the job went on to its end", zipfile.ZipFile(d.value.path()).testzip() is None and v.until("document.title.includes('ended')"))
+    hide("visible")
+    check("and the title is its own again", v.until("document.title.startsWith('pyram0d')"))
+    pick.set_input_files({"name": "b.zip", "mimeType": "application/zip", "buffer": z[:200]})
+    v.wait(".files-said.bad", "zip")
+    check(f"a broken zip: {v.text('.files-said.bad')[:70]}", True)
+    p.get_by_role("button", name="Remove SECOND").click()
+    v.wait("#card-asking")
+    p.click("#card-copy")
+    v.wait("#card-keep")
+    check("no removing before a copy was given", p.locator("#card-remove-yes").count() == 0)
+    with p.expect_download() as d:
+        p.click("#card-keep")
+    v.wait("#card-remove-yes", "It is there")
+    check("then it asks whether the copy is there, with the project still on the card", "SECOND" in v.text("#projects"))
+    v.shot("card-remove")
+    p.click("#card-remove-yes")
+    v.wait(".files-said", "SECOND was removed")
+    check("removed after a copy was given", "SECOND" not in v.text("#projects") and zipfile.ZipFile(d.value.path()).testzip() is None)
+    # refusals and a pulled card
+    v.tab("panel")
+    if not p.locator("#demo-box").get_attribute("open"):
+        p.evaluate("document.querySelector('#demo-box').open = true")
+    p.click("#demo-hand-play")
+    v.until("document.querySelector('#now')?.textContent.includes('Playing')")
+    v.tab("card")
+    p.click("#card-read")
+    v.wait(".files-said.bad")
+    check(f"while it plays: {v.text('.files-said.bad')[:80]}", "stop" in v.text(".files-said.bad").lower())
+    v.tab("panel")
+    p.locator(f'.panel [data-code="{0xB3 << 8}"]').click()
+    v.until("document.querySelector('#now')?.textContent.includes('Stopped')")
+    p.evaluate("document.querySelector('#demo-box').open = true")
+    p.check("#fault-card")
+    v.tab("card")
+    p.click("#card-read")
+    v.wait(".files-said.bad", ms=30000)
+    check(f"card out: {v.text('.files-said.bad')[:80]}", "card" in v.text(".files-said.bad").lower())
+    v.shot("card-out")
+    v.tab("panel")
+    p.evaluate("document.querySelector('#demo-box').open = true")
+    p.uncheck("#fault-card")
+    v.clean()
+
+
+def sysex(v):
+    p = v.p
+    v.tab("sysex")
+    p.click("#syx-read")
+    p.locator(".pick", has_text="TUNING.SYX").click()
+    v.wait("#syx-report")
+    check(f"SysEx: {v.text('#syx-report').splitlines()[0]}", "all whole" in v.text("#syx-report"))
+    p.locator("#syx-pick + input").set_input_files({"name": "mine.syx", "mimeType": "application/octet-stream", "buffer": bytes([0xF0, 0x7E, 0x7F, 6, 1, 0xF7])})
+    v.wait(".files-said", "put on the card")
+    check("a .syx file put on the card", p.locator(".pick", has_text="MINE.SYX").count() == 1 or p.locator(".pick", has_text="mine").count() == 1)
+    check("sending and listening wait for later firmware", p.locator("#syx-send").is_disabled() and p.locator("#syx-listen").is_disabled())
+    v.shot("sysex")
+    if v.width < 500:
+        tall = p.evaluate("[...document.querySelectorAll('.files.stack .btn, .files.stack .pick')].filter((b) => b.getBoundingClientRect().height > 50 && !b.querySelector('small')).map((b) => b.textContent)")
+        check(f"no word broken in the list of files {tall}", not tall)
+
+
+def instruments(v):
+    p = v.p
+    v.tab("instruments")
+    p.click("#def-read")
+    p.locator(".pick", has_text="DEMOSYNT").click()
+    p.fill("#def-name", "BASS")
+    p.locator('[aria-label="Controller 74"]').fill("BRIGHT")
+    with p.expect_download() as d:
+        p.click("#def-put")
+    check(f"instrument: the old file to the computer first ({d.value.suggested_filename})", b"DEMOSYNT" in Path(d.value.path()).read_bytes())
+    v.wait(".files-said", "stays on the card as demosynth.old")
+    p.click("#def-read")
+    p.locator(".pick", has_text="BASS").click()
+    check("read again from the card: the new names", p.locator('[aria-label="Controller 74"]').input_value().strip() == "BRIGHT")
+    p.click("#def-new")
+    p.fill("#def-name", "<b>x</b>")
+    check("odd names are only text", p.locator("table b").count() == 0)
+    v.shot("instruments")
+
+
+def log(v):
+    p = v.p
+    v.tab("panel")
+    p.locator(f'.panel [data-code="{0xF0 << 8}"]').click()
+    p.wait_for_timeout(300)
+    v.tab("midi-log")
+    v.wait(".log li")
+    t = v.text(".log")
+    check(f"log: {p.locator('.log li').count()} lines, all in words, keys by name, card work counted", "LIVE down" in t and "unknown" not in t and "Card work:" in t)
+    n = int(v.text("#poll-count b").replace(",", ""))
+    check(f"regular reading counted ({n}), not listed", n > 100 and "read the screen" not in t)
+    p.check("#polls")
+    p.wait_for_timeout(700)
+    check("and listed when asked", p.locator(".log li", has_text="read the lights").count() > 2)
+    v.shot("log", False)
+    if p.url.startswith("http"):
+        p.click("#log-copy")
+        v.wait("text=Copied")
+        clip = p.evaluate("navigator.clipboard.readText()")
+        check(f"copied: {clip.splitlines()[0]}", clip.startswith("pyram0d 0.") and "4.03-M" in clip and "Mozilla" in clip)
+    p.uncheck("#polls")
+    p.click("#log-clear")
+    check("cleared", p.locator(".log li", has_text="Card work").count() == 0)
+
+
+def help_page(v):
+    v.tab("help")
+    for h in ("Start", "Controls", "The Pyramid with our firmware", "Limits", "Nothing happens?", "What was tried", "More", "Privacy", "Credits"):
+        if not v.p.locator(f"h2:text-is('{h}')").is_visible():
+            check(f"help has {h}", False)
+    if v.p.url.startswith("http"):
+        r = v.p.request.get(v.p.url.rsplit("/", 1)[0] + "/THIRD-PARTY.txt")
+        check("the licences are beside the page", r.ok and "Permission is hereby" in r.text() and v.p.locator('a[href="./THIRD-PARTY.txt"]').count() == 1)
+    else:
+        check("the licences are in the file", "Permission is hereby" in (ROOT / "dist/pyram0d-demo.html").read_text()[:9000])
+    check("help: all sections, and not made by Squarp", "Not made, checked or endorsed by Squarp" in v.text("#help-credits"))
+    v.shot("help")
+
+
+def to_put(v, stock=False):
+    """From the first step to the one that puts the file on the card, with a damaged file first."""
+    p = v.p
+    while not p.locator("#at-file.here").count():
+        check(f"{v.text('.here > b')}: Next waits for the ticks", p.locator("#step-next").is_disabled()) if p.locator(".step-body > .tick").count() else None
+        v.tick_all()
+        v.next()
+    p.click("#demo-file-bad")
+    v.wait("#file-state.bad")
+    check(f"a damaged file: {v.text('#file-state')[:70]}", p.locator("#step-next").is_disabled())
+    p.click("#demo-file")
+    v.wait("#file-state code")
+    v.next()
+
+
+def install(v):
+    """A demo unit with its original firmware: ours on with a card reader, two things going wrong on the way."""
+    p = v.p
+    v.tab("firmware")
+    p.click("#practise-install")
+    check("original firmware: nothing answers, and it says why", v.until("document.querySelector('header')?.textContent.includes('no answer')"))
+    v.shot("fw-ways")
+    p.locator("#way-install-reader").focus()
+    p.keyboard.press("Enter")
+    v.wait("#way")
+    check("by keyboard the new step's title has the focus", v.until("document.activeElement.closest('#at-fit') !== null", 1500))
+    v.tick_all()
+    p.locator("#step-next").focus()
+    p.keyboard.press("Enter")
+    check("and at the next step too", v.until("document.activeElement.closest('#at-risk') !== null", 1500))
+    p.click("#step-back")
+    for t in p.locator(".step-body > .tick input").all():
+        t.uncheck()
+    check("the steps are marked untested", "UNTESTED ON A UNIT" in v.text("#way"))
+    v.shot("fw-1")
+    to_put(v)
+    p.click("#demo-put-wrong")
+    v.wait("#looked.bad")
+    v.tick_all()
+    check(f"wrong name: {v.text('#looked')[:80]}", p.locator("#step-next").is_disabled())
+    p.click("#demo-put")
+    v.wait("#looked.good")
+    v.shot("fw-put")
+    v.tick_all()
+    v.next()
+    p.click("#demo-on")  # without the encoder: nothing happens
+    p.check("#shows-stock")
+    v.wait("#flash-trouble")
+    check("switched on without the encoder: still the old one, with what to try", "didn't start" in v.text("#flash-trouble") and p.locator("#step-next").is_disabled())
+    v.shot("fw-old")
+    p.check("#shows-dark")
+    check(f"dark: {v.text('#flash-trouble p')[:60]}", "doesn't start" in v.text("#flash-trouble") and p.locator("#to-recover").count() == 1)
+    p.click("#demo-off")
+    p.click("#demo-on-held")
+    check(f"encoder held: {v.text('#demo-display').split()}", "PYRAM0D M4" in v.text("#demo-display"))
+    p.check("#shows-ours")
+    v.next()
+    p.click("#ask")
+    v.wait("#verdict .bad", ms=12000)
+    check(f"asked too soon: {v.text('#verdict p')}", "can't reach it" in v.text("#verdict"))
+    v.shot("fw-ask")
+    p.click("#demo-off")
+    p.click("#demo-on")
+    p.click("#ask")
+    v.wait("#verdict .good", ms=12000)
+    check(f"after off and on once more: {v.text('#verdict')}", "4.03-M4" in v.text("#verdict"))
+    v.next()
+    v.shot("fw-first-light")
+    p.click("#to-panel")
+    check("first light: the panel is live", v.until("document.querySelector('#now')?.textContent.includes('mode')"))
+    v.clean()
+
+
+def demo_fault(v, box, on):
+    v.tab("panel")
+    v.p.evaluate("document.querySelector('#demo-box').open = true")
+    v.p.set_checked(box, on)
+    v.tab("firmware")
+
+
+def there_over_usb(v):
+    """From M3 to M4 over USB: stopped once, its card pulled once, then finished."""
+    p = v.p
+    v.tab("firmware")
+    if p.locator("#way-leave").count():
+        p.click("#way-leave")
+    p.click("#practise-update")
+    v.wait("#way-update-usb").click()
+    check("over USB the update asks nothing about 4 GB, and says that the page looks", p.locator("#tick-under4gb, #tick-low").count() == 0 and "looks for itself" in v.text("#way"))
+    to_put(v)
+    # a large card that was full once: a new file would lie past the first 4 GB
+    demo_fault(v, "#fault-was-full", True)
+    p.click("#put-start")
+    v.wait("#put-state .bad", "first 4 GB")
+    check(f"a file that would lie too far up: {v.text('#put-state')[:90]}", "Nothing was changed" in v.text("#put-state") and "format the card" in v.text("#put-state") and p.locator("#step-next").is_disabled())
+    v.shot("fw-usb-far")
+    demo_fault(v, "#fault-was-full", False)
+    p.click("#put-start")
+    v.wait("#put-state progress")
+    check("while it runs: Disconnect is shut", p.locator("#disconnect").is_disabled())
+    p.click("#put-stop")
+    v.wait("#put-start:text-is('Go on')", ms=30000)
+    check(f"stopped: {v.text('#put-state')[:110]}", "PyraOs.bin" in v.text("#put-state") or "topped" in v.text("#put-state"))
+    v.shot("fw-usb-stopped")
+    p.click("#put-start")
+    v.wait("#put-state .good", ms=60000)
+    v.next()
+    p.click("#demo-off")
+    p.click("#demo-on-held")
+    p.check("#shows-ours")
+    v.next()
+    p.click("#demo-off")
+    p.click("#demo-on")
+    p.click("#ask")
+    v.wait("#verdict .good", ms=12000)
+    check(f"updated: {v.text('#verdict')}", "4.03-M4" in v.text("#verdict"))
+    v.next()
+    p.click("#step-end")
+
+
+def back(v):
+    """Back to Squarp's over USB, the lead pulled on the way; then recovery with a card reader."""
+    p = v.p
+    v.wait("#way-back-usb").click()
+    check("before going back over USB: the page measures the card, and asks nothing about it", "measures the card itself" in v.text("#way") and p.locator("#tick-under4gb, #tick-low").count() == 0)
+    to_put(v)
+    p.click("#put-start")
+    v.wait("#put-state progress")
+    v.tab("panel")
+    check("the panel waits while the card is worked on", p.locator("#panel-busy").count() == 1)
+    p.evaluate("document.querySelector('#demo-box').open = true")
+    p.check("#fault-lead")
+    v.wait("#silent")
+    v.tab("firmware")
+    v.wait("#put-start:text-is('Go on')", ms=100000)
+    check(f"lead pulled: {v.text('#put-state')[:160]}", "stopped answering" in v.text("#put-state"))
+    v.shot("fw-back-broken")
+    check("no going on without the unit", v.until("document.querySelector('#put-start').disabled"))
+    v.tab("panel")
+    p.evaluate("document.querySelector('#demo-box').open = true")
+    p.uncheck("#fault-lead")
+    v.tab("firmware")
+    v.until("!document.querySelector('#put-start').disabled", 20000)
+    p.click("#put-start")
+    v.wait("#put-state .good", ms=100000)
+    check("the file is on the card after all", True)
+    v.next()
+    p.click("#demo-off")
+    p.click("#demo-on-held")
+    p.check("#shows-stock")
+    v.next()
+    p.click("#ask")
+    v.wait("#verdict .good", ms=12000)
+    check(f"back: {v.text('#verdict')}", "Squarp's 4.03 is back" in v.text("#verdict"))
+    v.next()
+    p.click("#step-end")
+    p.click("#way-recover-reader")
+    check("recovery starts from what is seen", "READY TO JUMP" in v.text("#way .troubles"))
+    v.tick_all()
+    p.uncheck("#tick-low")
+    check("with a card reader the owner says where the file will lie, and can take it back", p.locator("#tick-under4gb").is_checked() and p.locator("#step-next").is_disabled())
+    v.shot("fw-recover")
+    to_put(v)
+    p.click("#demo-put")
+    v.tick_all()
+    v.next()
+    p.click("#demo-on")
+    p.check("#shows-ready-to-jump")
+    v.wait("#flash-trouble")
+    check("stuck at READY TO JUMP: format the card", "format it (FAT32)" in v.text("#flash-trouble"))
+    p.click("#demo-off")
+    p.click("#demo-on-held")
+    p.check("#shows-stock")
+    v.next()
+    check("without a lead the display is enough", p.locator("#step-next").is_enabled())
+    v.next()
+    p.click("#step-end")
+
+
+def own_unit(browser):
+    """The way in with a Pyramid of one's own, on made-up ports."""
+    v = Visit(browser, SITE, 1280, 860, "own")
+    p = v.p
+    p.evaluate("window.fakeMidi = 'refused'")
+    p.click("#mine")
+    v.wait(".notice", "didn't give this page MIDI")
+    p.evaluate("window.fakeMidi = 'silent'")
+    p.click("#mine")
+    v.wait("#port-output")
+    check("nothing is chosen for the owner, and nothing was sent", p.locator("#port-output").input_value() == "" and not p.evaluate("midiSent.length"))
+    v.shot("ports")
+    p.select_option("#port-output", "o1")
+    p.select_option("#port-input", "i1")
+    v.wait("#silent")
+    check("one choice of ports, not two", p.locator("#ports").count() == 1)
+    sent = p.evaluate("[...new Set(midiSent.map((m) => m.join(' ')))]")
+    check(f"nothing answers: the causes, and only a ping went out ({len(sent)} kind)", "USB was OFF" in v.text("#silent") and len(sent) == 1)
+    v.shot("nothing-answers")
+    p.evaluate("window.fakeMidi = '4.99-X9'")
+    v.wait("#unknown-version")
+    check("a version it doesn't know: says so", "4.99-X9" in v.text("#unknown-version"))
+    v.tab("panel")
+    check(f"and on the panel: {v.text('#now')}", "doesn't know this firmware" in v.text("#now"))
+    v.tab("firmware")
+    check("and the Firmware tab names a way on", "first go back to Squarp's" in v.text("#view"))
+    v.tab("start")
+    p.wait_for_timeout(1500)
+    calls = p.evaluate("midiSent.filter((m) => m[2] !== 0x50).length")
+    check("and calls and writes nothing", calls == 0)
+    v.shot("unknown-version")
+    p.evaluate("portGone(true)")
+    v.wait("#unplugged")
+    n = p.evaluate("midiSent.length")
+    p.wait_for_timeout(1500)
+    check("unplugged: sends nothing", p.evaluate("midiSent.length") == n)
+    p.evaluate("portGone(false)")
+    v.wait("#unknown-version")
+    check("the same port back: found again", True)
+    two = v.ctx.new_page()
+    two.goto(SITE)
+    two.click("#mine")
+    two.locator(".notice", has_text="Another tab").wait_for()
+    check("a second tab is refused, and sends nothing", two.evaluate("midiSent.length") == 0)
+    two.close()
+    p.click("#disconnect")
+    p.reload()
+    p.evaluate("window.fakeMidi = 'taken'")
+    p.click("#mine")
+    v.wait("#ports")
+    check("a port that another program has", v.until("document.querySelector('#ports')?.textContent.includes('Another program')"))
+    # a card job that was cut off when the tab closed
+    p.evaluate("localStorage.setItem('pyram0d.job', 'Putting the firmware file on the card')")
+    p.reload()
+    p.evaluate("window.fakeMidi = '4.99-X9'")
+    p.click("#mine")
+    v.wait("#port-output")
+    if p.locator("#port-output").count() and not p.locator("#unknown-version").count():
+        p.select_option("#port-output", "o1")
+        p.select_option("#port-input", "i1")
+    v.wait("#unfinished")
+    check("a card job that was cut off is told", "Putting the firmware file on the card" in v.text("#unfinished"))
+    v.shot("unfinished")
+    p.click("#unfinished-ok")
+    check("and gone once seen to", v.until("!document.querySelector('#unfinished') && !localStorage.getItem('pyram0d.job')"))
+    p.click("#disconnect")
+    # the owner's way through the firmware steps, with Squarp's own file if this machine has it
+    v.tab("start")
+    p.click("#original")
+    check("Show me how goes to the first step", p.locator("#at-fit.here").count() == 1 and p.locator("#practise-here").count() == 1)
+    while not p.locator("#at-file.here").count():
+        v.tick_all()
+        v.next()
+    pick = p.locator("#fw-pick + input")
+    pick.set_input_files({"name": "PyraOs.bin", "mimeType": "application/octet-stream", "buffer": b"PK\x03\x04" + bytes(99)})
+    v.wait("#file-state.bad")
+    check(f"a zip instead of the file: {v.text('#file-state')[:60]}", "zip" in v.text("#file-state"))
+    if STOCK:
+        pick.set_input_files(STOCK)
+        v.wait("#file-state code")
+        patch = json.loads((ROOT / "src/firmware/patch-4.03-M4.json").read_text())
+        v.next()
+        with p.expect_download() as d:
+            p.click("#fw-save")
+        made = Path(d.value.path()).read_bytes()
+        check(f"it says where the file went: {v.text('#fw-saved')[:60]}", "among your downloads" in v.text("#fw-saved"))
+        p.check("#tick-cardback")
+        check("Next waits until the page has looked", p.locator("#step-next").is_disabled())
+        check(f"the real file made in the browser: {d.value.suggested_filename}, {len(made)} bytes, the right SHA-256", hashlib.sha256(made).hexdigest() == patch["result"]["sha256"])
+        look = p.locator("#fw-look + input")
+        look.set_input_files({"name": "PyraOs.bin.txt", "mimeType": "", "buffer": made})
+        v.wait("#looked.bad")
+        look.set_input_files({"name": "PyraOs.bin", "mimeType": "", "buffer": made})
+        v.wait("#looked.good")
+        check("the page looks at the file on the card, its name too", p.locator("#step-next").is_enabled())
+        v.shot("fw-real")
+    else:
+        print("  --   the real firmware file: skipped, PYRAOS_STOCK isn't set")
+    p.click("text=All ways")
+    v.end()
+
+
+def no_midi(browser):
+    v = Visit(browser, "about:blank", 390, 844, "no-midi")
+    v.ctx.add_init_script("delete Navigator.prototype.requestMIDIAccess; delete navigator.requestMIDIAccess")
+    v.p.goto(SITE)
+    check(f"no MIDI in the browser: {v.text('#no-midi')[:60]}", v.p.locator("#mine").count() == 0)
+    first = v.p.locator(".three .card h2").first.inner_text()
+    check(f"the demo comes first ({first})", "without a Pyramid" in first)
+    v.shot("start")
+    v.end()
+
+
+def walk(browser, url, width, height, name, whole=True):
+    v = Visit(browser, url, width, height, name)
+    p = v.p
+    check("three ways in", all(p.locator(s).count() for s in ("#demo", "#original")) and "three" in (p.locator(".three").get_attribute("class") or ""))
+    v.shot("start")
+    help_page(v)
+    v.tab("panel")
+    v.shot("nothing-connected")
+    v.tab("start")
+    p.click("#demo")
+    v.wait("#now", "mode")
+    check("the header says that it is the demo", "Demo unit" in v.text("header"))
+    panel(v)
+    if whole:
+        card(v)
+        sysex(v)
+        instruments(v)
+        log(v)
+        install(v)
+        there_over_usb(v)
+        back(v)
+    p.click("#disconnect")
+    v.tab("start")
+    check("disconnected", "Not connected" in v.text("header"))
+    v.end()
+
+
+RUNS = {
+    "site-1280": lambda b: walk(b, SITE, 1280, 860, "site-1280"),
+    "site-390": lambda b: walk(b, SITE, 390, 844, "site-390"),
+    "site-768": lambda b: walk(b, SITE, 1366, 768, "site-768", whole=False),
+    "single-1280": lambda b: walk(b, (ROOT / "dist/pyram0d-demo.html").as_uri(), 1280, 860, "single-1280"),
+    "own": own_unit,
+    "no-midi": no_midi,
+}
+with sync_playwright() as pw:
+    chrome = pw.chromium.launch(channel="chrome", headless=True)
+    for name, run in RUNS.items():
+        if ONLY and ONLY != name:
+            continue
+        try:
+            run(chrome)
+        except Exception as e:  # the walk stopped: that is a failure of its own, and the other runs still go
+            check(f"{name} went to its end: {type(e).__name__}: {str(e)[:700]}", False)
+            for i, c in enumerate(chrome.contexts):
+                for q in c.pages:
+                    q.screenshot(path=str(SHOTS / f"{name}-stopped-{i}.png"), full_page=True)
+                c.close()
+    chrome.close()
+print("all ok" if not bad else f"{bad} FAILED")
+raise SystemExit(bool(bad))

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+shots/
+*.log
+.DS_Store
+.vite/
+__pycache__/
+# the maker's firmware and anybody's own card never go in this repo
+*.bin
+*.pyr
+*.syx
+*.mid

@@ -1,0 +1,106 @@
+/** The help page (rows H1 to H9). It needs no connection. */
+import type { App } from "../contracts.js";
+import { LIMITS, OURS, SHOWS } from "../firmware/index.js";
+import { labelOf, TRIALS, type Trial } from "../tried.js";
+import { Wordmark } from "../wordmark.js";
+import { Go, Out, SquarpPage, Troubles } from "./bits.js";
+
+const GH = "https://github.com/";
+export function HelpView({ app }: { app: App }) {
+  return (
+    <div class="help">
+      <div class="two">
+        <section class="card" id="help-start">
+          <h2>Start</h2>
+          <p><b>Without a Pyramid:</b> choose the demo unit on the start page. It works in every browser.</p>
+          <p><b>With one:</b></p>
+          <ol>
+            <li>Our firmware must be on it. Its start screen says {SHOWS.ours.name}, or 4.03-M3. If not, see <button class="link" onClick={() => app.go("Firmware")}>Firmware</button>.</li>
+            <li>On the Pyramid hold 2ND, press FX, choose MISC and set USB to ON; then SAVE, SAVE SETTINGS. It looks at this only when it is switched on.</li>
+            <li>Connect its USB socket to the computer, with a lead that carries data. No driver is needed.</li>
+            <li>Open this page in Chrome or Edge, on a computer or on Android, choose Connect, and allow MIDI. Then choose the Pyramid for both directions. Firefox may work and is untested.</li>
+          </ol>
+          <p><b>First things to do:</b> press LIVE and look at the screen; press PLAY and watch the lights; on the Card tab save the whole card to your computer.</p>
+        </section>
+        <section class="card" id="help-controls">
+          <h2>Controls</h2>
+          <ul>
+            <li><b>Buttons and pads:</b> click or touch. Keep it down and it is held; on a touch screen you can hold one and press another.</li>
+            <li><b>2ND with a mouse:</b> switch on "2ND stays held" and click 2ND: it stays down until you click it again. Or hold Shift on the keyboard.</li>
+            <li><b>Encoders:</b> drag up or right, or down or left. Click one to press it. After a click the mouse wheel and the arrow keys turn it too.</li>
+            <li><b>Touchpad:</b> slide on the dotted field, X to the right and Y up.</li>
+            <li><b>Computer keys, on the Panel tab:</b> arrows turn DATA, Enter clicks it, Space is PLAY, 1 to 8 and Q to I are the pads, Shift is 2ND.</li>
+            <li><b>Without a mouse:</b> the Tab key goes from control to control; Enter or Space presses, the arrows turn.</li>
+            <li><b>Dimmed</b> means: it can't be used just now, and the reason is beside it. A light on the drawing that is dim is dim on the Pyramid.</li>
+          </ul>
+        </section>
+        <section class="card" id="help-firmware">
+          <h2>The Pyramid with our firmware</h2>
+          <p>It plays, records and saves as with Squarp's 4.03. New are:</p>
+          <ul>
+            <li>this page can see its screen and lights, press its buttons and reach its card;</li>
+            <li>SAVE FAILED and LOAD FAILED appear when the card fails; Squarp's 4.03 hangs, or says nothing;</li>
+            <li>projects on a card with more than 4 GB on it are safe (an update file must still lie in its first 4 GB);</li>
+            <li>a card that is pulled out no longer hangs it for ever.</li>
+          </ul>
+          <p>The newest is {OURS}. The start screen and SETTINGS, INFO say which one is on, and the top of this page too. This page is version {__VERSION__}.</p>
+          <div class="row"><Go app={app} to="Firmware">Put it on, update it, or go back</Go></div>
+        </section>
+        <section class="card" id="help-limits">
+          <h2>Limits</h2>
+          <ul>
+            <li>The page plays no sound, and neither does a Pyramid.</li>
+            <li>Card work waits until the Pyramid is stopped, and while it runs the panel waits.</li>
+            <li>The page can't send or catch SysEx yet: that needs firmware that isn't made.</li>
+            <li>It can't read the Pyramid's settings or the tuning of its CV outputs, so it can't save them.</li>
+            <li>It can't know whether your browser really kept a file it was given. Look before you delete anything.</li>
+            <li>It sees where on the card a file comes to lie only when it goes over USB. With a card reader it goes by what you say.</li>
+            <li>The demo unit has no encoder assignment, no custom chords and no drawing screen.</li>
+            <li>It can't tell a button held on the Pyramid itself from one that isn't.</li>
+            {LIMITS.map((l) => <li key={l.text}>{l.text}</li>)}
+          </ul>
+        </section>
+      </div>
+      <section class="card" id="help-nothing">
+        <h2>Nothing happens?</h2>
+        <p>Most often: Squarp's own firmware is on the Pyramid, and that doesn't answer this page; USB was OFF when it was switched on; or another program has the port.</p>
+        <Troubles id="help-troubles" />
+      </section>
+      <section class="card" id="help-tried">
+        <h2>What was tried</h2>
+        <p>Our firmware runs on our own Pyramid, an MK1. This page is new: {Object.values<Trial>(TRIALS).some((t) => t.state === "unit") ? "what is not marked was done through it on a real one." : "nothing of it has been tried on a real one through the page yet."} What you do with it is at your own risk.</p>
+        <table class="tried"><thead><tr><th>Part</th><th>On a Pyramid</th><th>How it was tried so far</th></tr></thead>
+          <tbody>{Object.values(TRIALS).map((t) => <tr key={t.part}><td>{t.part}</td><td>{labelOf(t.state) ? "no" : "yes"}</td><td>{t.how}</td></tr>)}</tbody></table>
+      </section>
+      <div class="two">
+        <section class="card" id="help-more">
+          <h2>More</h2>
+          <ul>
+            <li><Out to="https://squarp.net/legacy/pyramid/">Squarp's Pyramid page</Out>, with the manual, and <SquarpPage /></li>
+            <li><Out to={`${GH}jonnosan/pyram0d`}>The source of this page</Out>, with its install guide</li>
+            <li><Out to={`${GH}jonnosan/jtx-undocumented-midi-details`}>Our technical notes on the Pyramid</Out></li>
+          </ul>
+        </section>
+        <section class="card" id="help-privacy">
+          <h2>Privacy</h2>
+          <p>The page sends nothing anywhere. It has no tracking and no cookies, and once it is loaded it fetches nothing more. Files you choose are read in this tab and stay on your computer.</p>
+          <p>In this browser it keeps the names of the two MIDI ports you chose, and, while a card job runs, what that job is, so that it can tell you if it was cut off. It never uses the microphone.</p>
+        </section>
+      </div>
+      <section class="card" id="help-credits">
+        <h2>Credits</h2>
+        <p><Wordmark /> is made by Jonno. Licence: MIT.</p>
+        <p><b>Not made, checked or endorsed by Squarp Instruments.</b> Squarp, Pyramid and PyraOS are theirs, and are named here only to say what this page works with. None of their firmware, pictures or texts is in it. They no longer support the Pyramid: please don't ask them about this page.</p>
+        <ul>
+          <li><Out to="https://preactjs.com/">Preact</Out>, by Jason Miller and contributors (MIT), draws the page</li>
+          <li><Out to={`${GH}jonnosan/jtx-panel-kit`}>jtx-panel-kit</Out>, by Jonno (MIT): the panel drawing, the MIDI session and the log</li>
+          <li><Out to={`${GH}jonnosan/jtx-remote`}>jtx-remote</Out>, by Jonno: the messages and the firmware this page speaks to</li>
+          <li>Made with <Out to="https://vite.dev/">Vite</Out>, <Out to="https://www.typescriptlang.org/">TypeScript</Out> and <Out to="https://vitest.dev/">Vitest</Out></li>
+          <li>The owner on <Out to="https://squarp.community/t/10230">squarp.community</Out> who found the cure for READY TO JUMP</li>
+          <li><Out to={`${GH}desolationjones/PaxDAT`}>PaxDAT</Out>, which does something near this for the Hapax and lets its users bring Squarp's file. An example; no code of it is here</li>
+        </ul>
+        <p>{app.demoOnly ? "The licences of what is in this file stand at its beginning." : <><Out to="./THIRD-PARTY.txt">The licences of what is in this page</Out></>}</p>
+      </section>
+    </div>
+  );
+}

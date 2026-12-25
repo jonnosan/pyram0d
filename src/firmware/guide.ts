@@ -1,0 +1,412 @@
+/** The words of getting the firmware on, going back and what to do when nothing happens. Data only: `journey.ts` is the order and what each
+ *  step waits for, and the Firmware and Help tabs draw both. Rows B1 to B8, W4 and R1 to R5 are those every page of this kind must have.
+ *  Write the name with the drawn crossed zero (wordmark.tsx) where the page can; NAME is for plain text. */
+import { TRIALS, labelOf } from "../tried.js";
+
+export const NAME = "pyram0d";
+export const SQUARP_PAGE = "https://squarp.net/legacy/pyramid/firmware/";
+export const OURS = "4.03-M4";
+/** What the unit's own display must say: the answer over MIDI alone doesn't show that this update went in. */
+export const SHOWS = {
+  ours: { name: "PYRAM0D M4", version: "4.03", where: "on the start screen, and in SETTINGS > INFO", note: "Its zero has a line through it." },
+  stock: { version: "4.03", where: "on the start screen, without the name PYRAM0D and without M3 or M4", note: "" },
+} as const;
+
+/** From the page's one table of labels (tried.ts). */
+export const TRIED = { install: TRIALS.install.state, update: TRIALS.update.state, back: TRIALS.back.state, recover: TRIALS.recover.state };
+export type Route = keyof typeof TRIED;
+/** With the card in a computer, or over USB with our firmware on the unit already. */
+export type Via = "reader" | "usb";
+export { labelOf };
+export const LABEL_MEANS =
+  "Nobody has yet taken a Pyramid through these steps from this page. The same firmware file runs on our own Pyramid. What you do is at your own risk.";
+
+export interface Tick {
+  id: string;
+  text: string;
+}
+export type StepId = "fit" | "risk" | "usb" | "before" | "see" | "backup" | "file" | "put" | "flash" | "ask" | "play" | "end";
+export interface Step {
+  id: StepId;
+  /** rows of the checklist this answers */ rows: readonly string[];
+  title: string;
+  text: readonly string[];
+  /** to be done one after the other */ list?: readonly string[];
+  mac?: string;
+  windows?: string;
+  /** every one is needed before going on */ ticks?: readonly Tick[];
+  /** one of these is needed */ oneOf?: readonly Tick[];
+}
+
+// ---------------------------------------------------------------- the steps
+
+// Two things to be said of a card that only a card reader sees. Over USB the page measures both and asks nothing (installer.ts).
+const LITTLE: Tick = { id: "under4gb", text: "There is less than 4 GB on the card" };
+const LOW: Tick = { id: "low", text: "The card is 4 GB or smaller, or it is freshly formatted and PyraOs.bin goes on it before anything else" };
+/** They are about one card, in one Pyramid: asked again when another is connected. */
+export const OF_THE_CARD: readonly string[] = [LITTLE.id, LOW.id];
+const LOW_WORDS =
+  "Then make sure that the update can be read. The part of the Pyramid that takes PyraOs.bin at power-on reads right only in the first 4 GB of a card, whatever firmware is on. What counts is where on the card the file comes to lie, not how much there is: on a card that was fuller once, a small file can land far up. On a card of 4 GB or less it can't. A larger one: copy it, format it (FAT32), and put PyraOs.bin on it first, before the rest goes back.";
+const FIT: Step = {
+  id: "fit",
+  rows: ["B1"],
+  title: "Is this for you?",
+  text: [
+    "For a Squarp Pyramid that runs PyraOS 4.03, the last version Squarp made. Not for a Hapax, a Hermod or any other box.",
+    "We use it on an MK1. Squarp says that MK2 and MK3 have the same electronics; we haven't tried them.",
+    "To see the version, hold 2ND and press FX, then choose INFO. If it is older, first put Squarp's own 4.03 on in the way their page describes, and come back.",
+    "You need the Pyramid's SD card and, this first time, a card reader: Squarp's firmware can't take a file over USB. Later updates go over the USB lead. It takes about 10 minutes.",
+    "We expect your projects, your settings and everything the Pyramid does to stay as they are. The way back is ready, but we haven't yet gone it on our own Pyramid.",
+  ],
+  ticks: [
+    { id: "is403", text: "INFO says 4.03" },
+    { id: "reader", text: "I have its SD card and a card reader" },
+  ],
+};
+const FIT_USB: Step = {
+  id: "fit",
+  rows: ["B1"],
+  title: "Is this for you?",
+  text: [
+    `For a Pyramid that already has our firmware 4.03-M3 and is connected to this page. This puts ${OURS} on.`,
+    "What it mends: on a failing card SAVE and LOAD now say so where the Pyramid used to hang, and projects on a card with more than 4 GB on it are safe.",
+    "The page looks for itself whether there is room for the file in the first 4 GB of the card, and stops before anything is changed if there isn't. 4.03-M3 would write it in the wrong place, and what takes the file at power-on couldn't read it. Then it says what to do. If there are more than about 3 GB on the card, that is mostly this: format it, do the update with little on it, and copy the rest back afterwards.",
+    "No card reader is needed: the page puts the file on the card over USB. Reckon on a few minutes. You will need Squarp's PyraOs.bin 4.03 again, since the page can't keep a copy of it.",
+  ],
+  ticks: [
+    { id: "stopped", text: "The Pyramid is stopped, and no SAVE/LOAD page is open" },
+    { id: "cardin", text: "The card is in, and it stays in until the page says so" },
+  ],
+};
+const RISK: Step = {
+  id: "risk",
+  rows: ["B2", "R1", "R2"],
+  title: "What can go wrong",
+  text: [
+    LABEL_MEANS,
+    "Only the Pyramid's own program is replaced, and only when you switch on with the big encoder held down. The part that does this at power-on is not in the file and is never changed by it. So a program that doesn't start can always be replaced in the same way, with ours or with Squarp's.",
+    "Don't switch off or pull the lead or the card while it is updating. If it happens all the same: switch on again with the encoder held.",
+    "Nothing needs to be opened. This isn't made, checked or supported by Squarp, and they no longer give support for the Pyramid.",
+  ],
+  ticks: [{ id: "risk", text: "I understand, and do this at my own risk" }],
+};
+const USB_ON: Step = {
+  id: "usb",
+  rows: ["B3", "B6"],
+  title: "Switch USB on, and note your settings",
+  text: [
+    "The Pyramid looks at its USB setting only when it is switched on. With USB off, this page can't reach it.",
+    "Your settings can't be copied to a computer. We expect them to stay: they are kept apart from the program. Take photos of the SETTINGS pages all the same.",
+  ],
+  list: [
+    "Hold 2ND and press FX to open SETTINGS, choose MISC, and set USB to ON.",
+    "In SETTINGS > SAVE choose SAVE TRACKS, then SAVE SETTINGS. Without that the setting is lost at power-off.",
+    "Take care not to choose RESET SETTINGS there: it doesn't ask, and it erases the tuning of the CV outputs.",
+  ],
+  ticks: [{ id: "usbon", text: "USB is ON and the settings are saved" }],
+};
+const BACKUP: Step = {
+  id: "backup",
+  rows: ["B3"],
+  title: "Copy your card first",
+  text: [
+    "Switch the Pyramid off, put its card in the computer and copy everything on it to a new folder, the BACKUP folder too. This is everything you made on it.",
+    "The update doesn't touch your projects. The copy is for a card that fails, and for the case that it has to be formatted.",
+    LOW_WORDS,
+  ],
+  ticks: [LOW],
+  oneOf: [
+    { id: "copied", text: "I copied the whole card, and opened the copy to look" },
+    { id: "nothing", text: "There is nothing on the card that I want to keep" },
+  ],
+};
+const BACKUP_USB: Step = {
+  id: "backup",
+  rows: ["B3"],
+  title: BACKUP.title,
+  text: [
+    "Save the whole card to this computer: the Card tab does it over USB, or use a card reader.",
+    "The update doesn't touch your projects. The copy is for a card that fails, and for the case that it has to be formatted.",
+  ],
+  oneOf: BACKUP.oneOf ?? [],
+};
+const FILE_WORDS = "Download PyraOs.bin 4.03 from Squarp's page. Take 4.03: the older versions there have the same file name. It is one file and not a zip.";
+const FILE_OURS: Step = {
+  id: "file",
+  rows: ["B4", "R3"],
+  title: "Get PyraOS 4.03 from Squarp",
+  text: [
+    `${FILE_WORDS} Then choose it here.`,
+    "We may not give you Squarp's firmware, so the page makes ours from your copy: it checks that the file is exactly 4.03, adds our changes and checks that the result is exactly ours. All of it happens in this tab. Nothing is uploaded.",
+  ],
+  mac: "It lands in Downloads. If you have downloaded it before, the new one is called PyraOs (1).bin or similar: here that does no harm.",
+  windows: "It lands in Downloads, maybe shown as PyraOs without .bin. If you have downloaded it before, the new one is called PyraOs (1).bin: here that does no harm.",
+};
+const FILE_STOCK: Step = {
+  id: "file",
+  rows: ["W4", "R3"],
+  title: "Get PyraOS 4.03 from Squarp",
+  text: [`${FILE_WORDS} Then choose it here: the page checks that it is exactly Squarp's 4.03. If you kept it on the card as PyraOs-stock.bin, choose that.`],
+};
+const PUT_LIST_END = [
+  "It must be in the card itself, not in a folder, and be called exactly PyraOs.bin. PyraOs(1).bin, PyraOs.bin.bin or PyraOs.bin.txt are not found.",
+  "Let the page look: choose the file on the card here once more. A download of that name you had before makes the browser call the new one PyraOs (1).bin, and the wrong one is easily copied.",
+  "Eject the card, and put it in the Pyramid while that is switched off.",
+];
+const CARD_FORMAT = {
+  mac: "The card must be FAT32. In Disk Utility this is MS-DOS (FAT), with Master Boot Record as the scheme. To see the whole file name, click the file and press Command I. Formatting erases the card: copy it first.",
+  windows: "The card must be FAT32, not exFAT: right-click the card, Properties. To see whole file names, switch on File name extensions in the View menu. Formatting erases the card: copy it first.",
+};
+const PUT_OURS: Step = {
+  id: "put",
+  rows: ["B5", "R3"],
+  title: "Put the finished file on the card",
+  text: ["Two files go on the card: the finished one, and Squarp's own under another name."],
+  list: [
+    "If there is a PyraOs.bin on the card, rename it to PyraOs-stock.bin.",
+    "Save the finished file straight to the card, as PyraOs.bin. On a card you have formatted it is the first thing that goes on.",
+    "If there is no PyraOs-stock.bin on the card, put a copy of Squarp's file there under that name. It is your way back. If you formatted the card, copy the rest back now, but not the PyraOs.bin that is in your copy.",
+    ...PUT_LIST_END,
+  ],
+  ...CARD_FORMAT,
+  ticks: [{ id: "cardback", text: "The file is on the card, and the card is in the Pyramid" }],
+};
+const PUT_STOCK: Step = {
+  ...PUT_OURS,
+  rows: ["W4", "R3"],
+  title: "Put Squarp's file on the card",
+  text: ["This is the file you just chose, checked by the page."],
+  list: ["If there is a PyraOs.bin on the card, rename it to PyraOs-pyram0d.bin, or delete it.", "Save the checked file straight to the card, as PyraOs.bin. On a card you have formatted it is the first thing that goes on; copy the rest back after it, but not the PyraOs.bin that is in your copy.", ...PUT_LIST_END],
+};
+const PUT_USB: Step = {
+  id: "put",
+  rows: ["B5", "R3"],
+  title: "Put the file on the card over USB",
+  text: [
+    "The page writes the file under another name, reads it back whole, and only then gives it its real name. The file that was there is kept as PyraOs-old.bin. Before and after, it looks whether the file lies in the first 4 GB of the card, where it can be read at power-on. It takes some minutes.",
+    "Leave the panel alone and the card in while it runs. With 4.03-M3, pulling the card makes the Pyramid hang until it is switched off.",
+    "You can stop at any time but the last few seconds. The Pyramid keeps running on what it has, and starting again goes on where it was.",
+  ],
+};
+const FLASH_LIST = [
+  "Switch the Pyramid off.",
+  "Hold the big encoder down (menu encoder, in Squarp's words), and no other button, and switch on. FX held at power-on would erase the tuning of the CV outputs.",
+  "Keep holding until the display shows that something is happening, then let go. Don't switch off: wait for the start screen.",
+];
+const FLASH_OURS: Step = {
+  id: "flash",
+  rows: ["B5", "B6"],
+  title: "Switch on with the big encoder held down",
+  text: [`Watch the start screen: it must say ${SHOWS.ours.name}, and ${SHOWS.ours.version} under it. ${SHOWS.ours.note} What does yours show?`],
+  list: [...FLASH_LIST, "Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that."],
+};
+const FLASH_STOCK: Step = {
+  id: "flash",
+  rows: ["W4"],
+  title: "Switch on with the big encoder held down",
+  text: [`Watch the start screen: it must say ${SHOWS.stock.version}, without PYRAM0D and without M3 or M4. What does yours show?`],
+  list: [...FLASH_LIST, "Then switch off and on once more, without the encoder."],
+};
+const ASK_OURS: Step = {
+  id: "ask",
+  rows: ["B6", "B7"],
+  title: "Is it there?",
+  text: ["Connect the Pyramid's USB socket to this computer, with a lead that carries data. Then let the page ask it which firmware it has. Use Chrome or Edge; no driver is needed."],
+};
+const ASK_STOCK: Step = {
+  id: "ask",
+  rows: ["W4"],
+  title: "Is it gone?",
+  text: ["If the Pyramid is connected, let the page ask it. Squarp's firmware doesn't answer this page, so no answer is the right one. Without a USB lead you can pass this by: what the display says is enough."],
+};
+const PLAY: Step = {
+  id: "play",
+  rows: ["B8"],
+  title: "First light",
+  text: ["If something that sounds is connected, turn it down first."],
+  list: [
+    "Open the Panel tab. The Pyramid's own screen and lights are there.",
+    "Press LIVE there: the Pyramid changes to LIVE mode.",
+    "Press PLAY, watch the lights run, and press STOP.",
+    "Open the Card tab and save the whole card to this computer: from now on that goes without a card reader.",
+  ],
+};
+const USED_SPACE = {
+  mac: "With the card in the computer, click it in the Finder and press Command I: the line Used says how much is on it.",
+  windows: "With the card in the computer, right-click it in the File Explorer and choose Properties: the line Used space says how much is on it.",
+};
+const BEFORE: Step = {
+  id: "before",
+  rows: ["W4", "R1", "R4"],
+  title: "Before you go back",
+  text: [
+    LABEL_MEANS,
+    "Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before, and we expect your settings to stay. We haven't gone back on our own Pyramid yet. What goes is this page: it can no longer see or reach the Pyramid.",
+    "One thing must be right first. Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't. If there is more than that on yours, or was once, move to a card laid out anew with less on it before you go back.",
+    "It puts each new thing further up than the last. So on a large card it can get there in time with little on it: with Squarp's firmware a card of 4 GB or less is the safe one.",
+    "Copy the card to the computer first. The Card tab does it over USB.",
+  ],
+  ticks: [
+    { id: "copied", text: "I have a copy of everything on the card that I want to keep" },
+    { id: "risk", text: "I understand, and do this at my own risk" },
+  ],
+};
+const SEE: Step = {
+  id: "see",
+  rows: ["W4", "B7", "R2"],
+  title: "What do you see?",
+  text: [
+    LABEL_MEANS,
+    "Find what your Pyramid does in the table below, and try what it says. If that doesn't help, these steps put Squarp's own firmware on. They work with a Pyramid that no longer starts, since the part that takes the file runs first and is never changed by an update.",
+    "You need its card, or any other one, and a card reader. The card must hold less than 4 GB: past that Squarp's firmware reads and writes in the wrong place, at the start of the card.",
+    LOW_WORDS,
+  ],
+  ...USED_SPACE,
+  ticks: [
+    LITTLE,
+    LOW,
+    { id: "copied", text: "I have a copy of everything on the card that I want to keep" },
+    { id: "risk", text: "I understand, and do this at my own risk" },
+  ],
+};
+const END: Step = {
+  id: "end",
+  rows: ["W4"],
+  title: "Back on Squarp's firmware",
+  text: [
+    "Load a project and play it. PyraOs.bin can stay on the card: it is used only when the encoder is held at power-on.",
+    "To put ours on again, start at the first step.",
+  ],
+};
+const BEFORE_USB: Step = { ...BEFORE, text: [...BEFORE.text, "Over USB the page measures the card itself before it changes anything: it stops when there are more than 3.5 GB on it, when anything at all lies past the first 4 GB, or when Squarp's file wouldn't lie in them, where it can be read at power-on. Then it says what to do. On a card of 16 GB the look takes a minute or two, on a larger one longer."] };
+const BEFORE_READER: Step = { ...BEFORE, text: [...BEFORE.text, LOW_WORDS, "This way the page can't measure the card: it goes by what you say here."], ...USED_SPACE, ticks: [LITTLE, LOW, ...(BEFORE.ticks ?? [])] };
+const PLAN: Readonly<Record<Route, Readonly<Record<Via, readonly Step[] | null>>>> = {
+  install: { reader: [FIT, RISK, USB_ON, BACKUP, FILE_OURS, PUT_OURS, FLASH_OURS, ASK_OURS, PLAY], usb: null },
+  update: { reader: null, usb: [FIT_USB, RISK, BACKUP_USB, FILE_OURS, PUT_USB, FLASH_OURS, ASK_OURS, PLAY] },
+  back: { reader: [BEFORE_READER, FILE_STOCK, PUT_STOCK, FLASH_STOCK, ASK_STOCK, END], usb: [BEFORE_USB, FILE_STOCK, { ...PUT_USB, rows: ["W4", "R3"] }, FLASH_STOCK, ASK_STOCK, END] },
+  recover: { reader: [SEE, FILE_STOCK, PUT_STOCK, FLASH_STOCK, ASK_STOCK, END], usb: null },
+};
+/** null: that way doesn't exist. A unit with Squarp's firmware takes no file over USB, and one that doesn't start takes none either. */
+export const stepsOf = (route: Route, via: Via): readonly Step[] | null => PLAN[route][via];
+/** Said on every step while a demo unit is there. */
+export const DEMO_WORDS = "Demo: the files are made up, and a real Pyramid is never sent one.";
+
+// ---------------------------------------------------------------- nothing happens
+
+export type Source = "our unit" | "an owner" | "Squarp" | "emulator" | "code";
+export const SOURCE_WORDS: Readonly<Record<Source, string>> = {
+  "our unit": "seen on our own Pyramid",
+  "an owner": "an owner's report, not seen by us",
+  Squarp: "from Squarp's own instructions",
+  emulator: "seen with the firmware running in an emulator",
+  code: "read from the firmware, never seen",
+};
+export type TroubleId = "off-on" | "still-old" | "no-answer" | "bad-file" | "ready-to-jump" | "no-file" | "write-error" | "dark" | "half-way" | "card-pulled" | "save-failed" | "load-failed" | "cv";
+export interface Trouble {
+  id: TroubleId;
+  see: string;
+  /** most likely first */ try: readonly string[];
+  source: Source;
+  /** offered as a start in "It doesn't start any more" */ start?: true;
+}
+export const TROUBLES: readonly Trouble[] = [
+  {
+    id: "off-on",
+    see: `The start screen says ${SHOWS.ours.name}, but the page doesn't see the Pyramid`,
+    try: ["Switch it off and on once more, without the encoder.", "Set SETTINGS > MISC > USB to ON, choose SAVE SETTINGS, and switch it off and on: it looks at that only at power-on.", "Try another USB lead: some only charge.", "Close other music programs: one of them may have the port."],
+    source: "our unit",
+  },
+  {
+    id: "still-old",
+    see: "The start screen is the old one: the update didn't start",
+    try: ["Switch off, hold the big encoder down first, then switch on, and keep holding.", "Look at the file: exactly PyraOs.bin, in the card itself and not in a folder.", "Look at the card: FAT32 and not exFAT.", "Copy the card, format it (FAT32), and put only PyraOs.bin on it. Or try another card."],
+    source: "Squarp",
+    start: true,
+  },
+  {
+    id: "no-answer",
+    see: "The page says that nothing answers",
+    try: ["Look at the start screen. Without PYRAM0D, M3 or M4 on it, it is Squarp's firmware, which doesn't answer.", "USB may have been OFF at power-on: set it to ON, choose SAVE SETTINGS, and switch off and on.", "Use Chrome or Edge, and allow MIDI when it asks.", "Try another lead, straight to the computer."],
+    source: "code",
+  },
+  {
+    id: "bad-file",
+    see: "The page doesn't take the file you chose",
+    try: ["Download 4.03 again from Squarp's page: every version there is called PyraOs.bin.", "Choose the file as it was downloaded, not one that a program has opened and saved."],
+    source: "code",
+  },
+  {
+    id: "ready-to-jump",
+    see: "It stops at READY TO JUMP, with a line that starts with JUMPING TO",
+    try: ["Copy the card to the computer, format it (FAT32), and put only PyraOs.bin on it. Then again with the encoder held.", "Try another card."],
+    source: "an owner",
+    start: true,
+  },
+  {
+    id: "no-file",
+    see: "It says that it finds no card or no PyraOs",
+    try: ["Push the card in until it clicks.", "Look at the name: exactly PyraOs.bin, not in a folder.", "Format the card as FAT32, or try another one."],
+    source: "code",
+    start: true,
+  },
+  {
+    id: "write-error",
+    see: "It says ERASE ERROR or FLASH ERROR",
+    try: ["Switch off, and on again with the encoder held.", "Use the power supply and not a USB port for it.", "Try Squarp's own file."],
+    source: "code",
+    start: true,
+  },
+  {
+    id: "dark",
+    see: "The display stays dark, or it doesn't get past the start screen",
+    try: ["Switch on with the encoder held, with Squarp's PyraOs.bin on a freshly formatted card.", "Try another card and another power supply.", "If the display stays dark with the encoder held too, the update isn't what is in the way: one owner had that, and no cause was found. It may need a repair."],
+    source: "an owner",
+    start: true,
+  },
+  {
+    id: "half-way",
+    see: "Putting the file on over USB stopped half-way",
+    try: ["Start it again: it goes on from what is on the card. Until it says that it is done, don't switch on with the encoder held.", "With a card reader: if PyraOs.bin is missing, rename PyraOs-old.bin to it. That is the file you had."],
+    source: "emulator",
+  },
+  {
+    id: "card-pulled",
+    see: "The Pyramid hangs after the card was pulled out",
+    try: ["Switch it off and on. Squarp's firmware and our 4.03-M3 wait for the card for ever; 4.03-M4 gives up after a while and says so."],
+    source: "emulator",
+    start: true,
+  },
+  {
+    id: "save-failed",
+    see: "SAVE FAILED",
+    try: ["Don't press SAVE again. The second one would put the half-made project in the place of the good copy in BACKUP.", "Use SAVE AS with a new name, or put in another card and save there.", "Later, with a card reader: the last good copy is in the BACKUP folder."],
+    source: "emulator",
+  },
+  {
+    id: "load-failed",
+    see: "LOAD FAILED",
+    try: ["What is in the Pyramid now is not the whole project: don't save it.", "Load it again. If it fails again, copy the card to a computer and try another card.", "It can take 20 seconds before it says so. If it never ends, switch it off: nothing on the card is changed."],
+    source: "emulator",
+  },
+  {
+    id: "cv",
+    see: "The CV outputs are out of tune",
+    try: ["RESET SETTINGS was chosen, or FX was held at power-on. Both erase the tuning, with Squarp's firmware too. Tune them again as the Pyramid's manual describes."],
+    source: "code",
+  },
+];
+
+// ---------------------------------------------------------------- what to know about 4.03-M4
+
+export interface Limit {
+  text: string;
+  source: Source;
+}
+export const LIMITS: readonly Limit[] = [
+  { text: "After SAVE FAILED, don't press SAVE again: use SAVE AS with a new name, or another card. A second SAVE replaces the good copy in BACKUP with the half-made one.", source: "emulator" },
+  { text: "After LOAD FAILED, load again and don't save: the project in the Pyramid is not whole.", source: "emulator" },
+  { text: "LOAD can take 20 seconds to say that it failed. A bad spot in the middle of a track can keep it going for ever, as with Squarp's firmware: switch it off, the card is not changed.", source: "emulator" },
+  { text: "SAVE doesn't notice that the card is full, as with Squarp's firmware.", source: "code" },
+  { text: "What takes an update at power-on reads right only in the first 4 GB of a card, with every firmware. Over USB the page sees to it; with a card reader, format a larger card first and put PyraOs.bin on it before anything else.", source: "code" },
+  { text: "A project that is loaded at power-on (AUTOLOAD) and comes in damaged is not reported.", source: "code" },
+];

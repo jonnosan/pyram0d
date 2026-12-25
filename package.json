@@ -1,0 +1,26 @@
+{
+  "name": "pyram0d",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A web front panel for the Squarp Pyramid sequencer. Not made or endorsed by Squarp Instruments.",
+  "license": "MIT",
+  "author": "Jonno",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build && npm run single",
+    "single": "DEMO_ONLY=1 vite build && node tools/single.mjs",
+    "browser": "uv run --no-project --with playwright python tests/browser.py",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "preact": "11.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "6.0.3",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

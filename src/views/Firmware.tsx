@@ -1,0 +1,230 @@
+/** Putting our firmware on, updating it, going back, and what to do when it doesn't start. The words are guide.ts, the order journey.ts. */
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef } from "preact/hooks";
+import type { App } from "../contracts.js";
+import { bench, type Bench } from "../firmware/bench.js";
+import { demoStock, DEMO_WORDS, SHOWS, SQUARP_PAGE, TROUBLES, waysFor, type Journey, type Route, type Shows, type Step, type Via } from "../firmware/index.js";
+import { keepFile } from "../files/save.js";
+import { open, Pace } from "../files/work.js";
+import { shown } from "../files/text.js";
+import { labelOf, TRIALS } from "../tried.js";
+import { Go, Troubles, Untested } from "./bits.js";
+import { Ports } from "./Connection.js";
+import { DemoSwitch } from "./DemoBox.js";
+import { PickFiles, useWork } from "./files-common.js";
+
+const WAYS: Record<`${Route}-${Via}`, { title: string; text: string } | null> = {
+  "install-reader": { title: "My Pyramid still has its original firmware", text: "Put ours on, with its SD card and a card reader. About 10 minutes." },
+  "install-usb": null,
+  "update-reader": null,
+  "update-usb": { title: "Update to 4.03-M4", text: "Over the USB lead, from 4.03-M3." },
+  "recover-usb": null,
+  "back-usb": { title: "Go back to Squarp's firmware, over USB", text: "For a Pyramid that is connected here. No card reader needed." },
+  "back-reader": { title: "Go back to Squarp's firmware, with a card reader", text: "Works with any Pyramid that runs our firmware." },
+  "recover-reader": { title: "It doesn't start any more", text: "Dark, or stuck on some words: what to try, and how to put Squarp's firmware on." },
+};
+const LARGEST = 4_000_000;
+function Ticks({ j, s }: { j: Journey; s: Step }) {
+  const one = (t: { id: string; text: string }, type: "checkbox" | "radio") => (
+    <label class="check tick" key={t.id}><input type={type} name={type === "radio" ? s.id : undefined} id={`tick-${t.id}`} checked={j.ticked(t.id)} disabled={j.running} onChange={(e) => j.tick(t.id, e.currentTarget.checked)} /> {t.text}</label>
+  );
+  return <>{s.ticks?.map((t) => one(t, "checkbox"))}{s.oneOf?.map((t) => one(t, "radio"))}</>;
+}
+
+function FileStep({ b, j }: { b: Bench; j: Journey }) {
+  const f = j.file;
+  const take = async (x: File | undefined) => {
+    if (!x) return;
+    const bytes = await open(x, LARGEST);
+    await j.pick(typeof bytes === "string" ? new Uint8Array(0) : bytes);
+  };
+  return (
+    <>
+      <div class="row">
+        <a class="btn" id="squarp-page" href={SQUARP_PAGE} target="_blank" rel="noopener noreferrer">Open Squarp's download page</a>
+        {b.demo
+          ? <><button class="btn main" id="demo-file" onClick={() => void j.pick(demoStock())}>Choose PyraOs.bin (the demo's)</button>
+              <button class="btn" id="demo-file-bad" onClick={() => void j.pick(demoStock().fill(0, 9000, 9100))}>Choose a damaged one</button></>
+          : <PickFiles id="fw-pick" accept=".bin,.BIN" main={f.is !== "ready"} take={(x) => void take(x[0])}>Choose PyraOs.bin…</PickFiles>}
+      </div>
+      <p role="status" id="file-state" class={f.is === "bad" ? "bad" : ""}>
+        {f.is === "checking" ? "Checking…" : f.is === "bad" ? f.why
+          : f.is === "ready" ? <>{f.what === "ours" ? "It is Squarp's 4.03. The finished file is made and checked." : "It is Squarp's 4.03, exactly."} <small>{f.length.toLocaleString("en")} bytes, SHA-256 <code>{f.sha256}</code></small></> : ""}
+      </p>
+    </>
+  );
+}
+
+function PutReader({ b, j }: { b: Bench; j: Journey }) {
+  const file = j.toSave();
+  return (
+    <>
+      <div class="row">
+        {b.demo
+          ? <><button class="btn main" id="demo-put" disabled={!file} onClick={() => b.demoPut("PyraOs.bin")}>Put it on the demo's card</button>
+              <button class="btn" id="demo-put-wrong" disabled={!file} onClick={() => b.demoPut("PyraOs (1).bin")}>…under the wrong name</button></>
+          : <><button class="btn main" id="fw-save" disabled={!file} onClick={() => file && void keepFile(file.name, file.bytes).then((how) => how !== "no" && j.didSave(how))}>Save PyraOs.bin…</button>
+              <PickFiles id="fw-look" accept=".bin,.BIN" take={(x) => void (async () => {
+                const f = x[0], bytes = f && (await open(f, LARGEST));
+                if (f && bytes) j.look(f.name, typeof bytes === "string" ? new Uint8Array(0) : bytes);
+              })()}>Look at the file on the card…</PickFiles></>}
+      </div>
+      {!b.demo && j.saved && <p id="fw-saved" role="status">{j.saved === "saved" ? "It was saved where you chose. If that wasn't the card, copy it there."
+        : "The browser put it among your downloads, not on the card, and perhaps as PyraOs (1).bin, since Squarp's file has the same name. Copy the newest one to the card, and call it PyraOs.bin there."}</p>}
+      {j.looked && <p id="looked" role="status" class={j.looked.good ? "good" : "bad"}>{j.looked.say}</p>}
+      {!b.demo && j.saved && !j.looked && <label class="check tick"><input type="checkbox" id="fw-unseen" checked={j.unseen} onChange={(e) => j.sawMyself(e.currentTarget.checked)} /> I can't let the page look. I saw myself that PyraOs.bin on the card has {file?.bytes.length.toLocaleString("en")} bytes</label>}
+    </>
+  );
+}
+
+let pace = new Pace();
+function PutUsb({ app, j }: { app: App; j: Journey }) {
+  const p = j.put, on = !!app.card && !!app.unit?.info?.features?.card && (j.running || app.unit.session.status.phase === "ready"), g = p.is === "running" ? p.progress : null;
+  const start = () => {
+    pace = new Pace();
+    void j.putOnCard();
+  };
+  return (
+    <>
+      {!on && <p class="bad" id="put-shut">The Pyramid isn't answering. Connect it first.</p>}
+      <div class="row">
+        <button class="btn main" id="put-start" disabled={!on || j.running || p.is === "done"} onClick={start}>{p.is === "failed" ? "Go on" : "Put it on the card"}</button>
+        {j.running && <button class="btn" id="put-stop" onClick={() => j.stop()}>Stop</button>}
+      </div>
+      <div role="status" id="put-state">
+        {p.is === "running" && <><p>{g?.doing ?? "Starting"}{g?.total ? `: ${Math.floor((100 * g.done) / g.total)}%` : ""} {g && (pace.next(g) ?? "")}</p>{g?.total ? <progress max={g.total} value={g.done} /> : null}</>}
+        {p.is === "done" && <p class="good">The file is on the card, read back whole. The Pyramid still runs on the old one until the next step.</p>}
+        {p.is === "failed" && <p class={p.stopped ? "" : "bad"}>{p.why}{p.left.length > 0 && ` On the card now: ${p.left.join(", ")}.`}</p>}
+      </div>
+    </>
+  );
+}
+
+const DISPLAY: readonly [Shows, string][] = [
+  ["ours", `${SHOWS.ours.name}, with ${SHOWS.ours.version} under it`],
+  ["stock", `${SHOWS.stock.version} alone, without PYRAM0D, M3 or M4`],
+  ["M3", "4.03-M3"],
+  ["ready-to-jump", "READY TO JUMP, and it stays there"],
+  ["no-file", "That it finds no card or no PyraOs"],
+  ["write-error", "ERASE ERROR or FLASH ERROR"],
+  ["dark", "Nothing, or it doesn't get past the start screen"],
+];
+function Flash({ app, b, j }: { app: App; b: Bench; j: Journey }) {
+  const v = j.shows && j.shows !== j.wants ? j.verdict() : null;
+  return (
+    <>
+      {app.demo && <DemoSwitch demo={app.demo} encoder />}
+      <fieldset><legend>The display shows</legend>
+        {DISPLAY.map(([id, text]) => <label class="check tick" key={id}><input type="radio" name="shows" id={`shows-${id}`} checked={j.shows === id} onChange={() => j.say(id)} /> {text}</label>)}
+      </fieldset>
+      {v && <div id="flash-trouble"><p class="bad">{v.say}</p><Troubles only={v.troubles} />
+        {j.route !== "recover" && (j.shows === "dark" || j.shows === "ready-to-jump") && <div class="row"><button class="btn" id="to-recover" onClick={() => b.start("recover", "reader")}>The steps for one that doesn't start</button></div>}</div>}
+    </>
+  );
+}
+
+function Ask({ app, b, j }: { app: App; b: Bench; j: Journey }) {
+  const v = j.verdict(), h = j.heard;
+  return (
+    <>
+      {app.demo && <DemoSwitch demo={app.demo} />}
+      {!app.unit && !b.demo && !app.ports && <div class="row"><button class="btn" id="ask-connect" onClick={() => { const back = app.tab; void app.connect().then(() => app.go(back)); }}>Connect…</button></div>}
+      {!app.unit && <Ports app={app} />}
+      <div class="row"><button class="btn main" id="ask" disabled={!app.unit || h.is === "asking"} onClick={() => void b.ask()}>{h.is === "asking" ? "Asking…" : j.wants === "ours" ? "Is it there?" : "Does it still answer?"}</button></div>
+      <p id="heard" class="mute">{h.is === "silent" ? "Nothing answered." : h.is === "answers" ? `It answers: PyraOS ${h.version}.` : ""}</p>
+      {(h.is === "silent" || h.is === "answers" || v.done) && <div id="verdict" role="status"><p class={v.done ? "good" : "bad"}>{v.say}</p>{v.troubles.length > 0 && <Troubles only={v.troubles} />}</div>}
+    </>
+  );
+}
+
+function StepBody({ app, b, j, s }: { app: App; b: Bench; j: Journey; s: Step }) {
+  const at = j.steps.indexOf(s), last = at === j.steps.length - 1, missing = j.missing(s.id);
+  const special: ComponentChildren =
+    s.id === "see" ? <Troubles only={[...TROUBLES].filter((t) => t.start).map((t) => t.id)} />
+    : s.id === "file" ? <FileStep b={b} j={j} />
+    : s.id === "put" ? (j.via === "usb" ? <PutUsb app={app} j={j} /> : <PutReader b={b} j={j} />)
+    : s.id === "flash" ? <Flash app={app} b={b} j={j} />
+    : s.id === "ask" ? <Ask app={app} b={b} j={j} />
+    : s.id === "play" ? <div class="row"><Go app={app} to="Panel" main id="to-panel">Open the panel</Go><Go app={app} to="Card" id="to-card">Open the card</Go></div>
+    : s.id === "backup" && j.via === "usb" ? <div class="row"><Go app={app} to="Card" id="to-card">Open the Card tab</Go></div>
+    : null;
+  return (
+    <div class="step-body">
+      {s.text.map((t) => <p key={t}>{t}</p>)}
+      {s.list && <ol class="todo">{s.list.map((t) => <li key={t}>{t}</li>)}</ol>}
+      {s.mac && <details><summary>On a Mac</summary><p>{s.mac}</p></details>}
+      {s.windows && <details><summary>On Windows</summary><p>{s.windows}</p></details>}
+      {special}
+      <Ticks j={j} s={s} />
+      <div class="row">
+        {at > 0 && <button class="btn" id="step-back" disabled={j.running} onClick={() => j.back()}>Back</button>}
+        {last ? <button class="btn" id="step-end" onClick={() => b.leave()}>Done</button>
+          : <button class="btn main" id="step-next" disabled={j.running || missing.length > 0} aria-describedby="step-missing" onClick={() => j.next()}>Next</button>}
+        <span class="mute" id="step-missing">{!last && missing.length > 0 ? `First: ${missing.join("; ")}` : ""}</span>
+      </div>
+    </div>
+  );
+}
+
+function Way({ app, b, j }: { app: App; b: Bench; j: Journey }) {
+  const w = WAYS[`${j.route}-${j.via}`];
+  // The button that was pressed is gone: whoever works by keyboard goes on at the new step and not at the top of the page. When the tab was
+  // only opened again, the focus is on its button and stays there.
+  const title = useRef<HTMLElement>(null), was = useRef<string | null>(null);
+  useEffect(() => {
+    if (was.current !== null || document.activeElement === document.body) title.current?.focus({ preventScroll: true });
+    if (was.current !== null) title.current?.scrollIntoView({ block: "nearest" });
+    was.current = j.at;
+  }, [j, j.at]);
+  return (
+    <div class="card" id="way">
+      <div class="row head"><h2>{w?.title} {j.label && <span class="untested">{j.label}</span>}</h2><button class="btn small" id="way-leave" disabled={j.running} onClick={() => b.leave()}>All ways</button></div>
+      {b.demo && <p class="files-said">{DEMO_WORDS}</p>}
+      <ol class="steps">
+        {j.steps.map((s) => {
+          const here = s.id === j.at, done = !here && j.open(s.id) && j.missing(s.id).length === 0 && j.steps.indexOf(s) < j.steps.findIndex((x) => x.id === j.at);
+          return (
+            <li key={s.id} class={here ? "here" : done ? "done" : ""} {...(here ? { "aria-current": "step" as const } : {})} id={`at-${s.id}`}>
+              {done ? <button class="link" disabled={j.running} onClick={() => j.go(s.id)}>{s.title}</button> : <b {...(here ? { ref: title, tabIndex: -1 } : {})}>{s.title}</b>}
+              {here && s.id === "fit" && j.route === "install" && !b.demo && <p>Not sure? <button class="link" id="practise-here" onClick={() => { app.startDemo({ firmware: "original" }); b.start("install", "reader"); }}>Practise on a demo unit first</button>, with every step and made-up files.</p>}
+              {here && <StepBody app={app} b={b} j={j} s={s} />}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+export function FirmwareView({ app }: { app: App }) {
+  const b = useWork(bench(app)), j = b.journey, info = app.unit?.session.status.phase === "ready" ? app.unit.info : null;
+  if (j) return <Way app={app} b={b} j={j} />;
+  const label = labelOf(TRIALS.install.state);
+  return (
+    <>
+      {b.said && <p class="files-said" role="status">{b.said}</p>}
+      <div class="card">
+        <h2>Firmware {label && <span class="untested">{label}</span>}</h2>
+        <p>{info?.features ? <>This {app.demo ? "demo unit" : "Pyramid"} runs <b>PyraOS {info.version}</b>, our add-on to Squarp's 4.03.</>
+          : info ? <>This page doesn't know PyraOS {shown(info.version)}. To put ours on, first go back to Squarp's 4.03 with a card reader, then start again here. Or load the page again: there may be a newer one.</>
+          : app.demo && !app.demoOnly && app.demo.firmware === "original" ? "The demo unit has its original firmware, so nothing answers. Take the first way."
+          : "The page needs our add-on to PyraOS 4.03 on the Pyramid. It is free, it leaves everything else as it is, and there is a way back."}</p>
+        <div class="ways">
+          {waysFor(info).map(({ route, via }) => {
+            const w = WAYS[`${route}-${via}`];
+            return w && <div key={`${route}-${via}`}><button class="btn" id={`way-${route}-${via}`} onClick={() => b.start(route, via)}>{w.title}</button><p class="mute">{w.text}</p></div>;
+          })}
+        </div>
+      </div>
+      <div class="card">
+        <h2>Practise first</h2>
+        <p class="mute">The demo unit goes through every step, and things go wrong on it as they do on a real one. Its files are made up.</p>
+        <div class="row">
+          <button class="btn" id="practise-install" onClick={() => app.startDemo({ firmware: "original" })}>A demo unit with its original firmware</button>
+          <button class="btn" id="practise-update" onClick={() => { app.startDemo({ firmware: "4.03-M3" }); app.go("Firmware"); }}>A demo unit with 4.03-M3</button>
+        </div>
+      </div>
+      <p class="mute">Nothing of Squarp's is on this page: you bring their file, and the page adds our changes to it on your computer. We use it on an MK1; on an MK2 or MK3: <Untested id="models" /></p>
+    </>
+  );
+}
