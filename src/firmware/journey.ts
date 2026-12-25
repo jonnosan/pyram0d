@@ -128,8 +128,8 @@ export class Journey {
     if (id === "put" && this.via === "reader" && this.looked && !this.looked.good) out.push("The file on the card isn't right yet");
     if (id === "put" && this.via === "reader" && this.saved && !this.looked && !this.unseen) out.push("Let the page look at the file on the card");
     if (id === "put" && this.via === "usb" && this.put.is !== "done") out.push("Put the file on the card");
-    if (id === "flash" && !this.shows) out.push("Say what the display shows");
-    if (id === "flash" && this.shows && this.shows !== this.wants) out.push("The display must show the new version");
+    if (id === "flash" && !this.shows) out.push("Say what it shows now");
+    if (id === "flash" && this.shows && this.shows !== this.wants) out.push("INFO must show the new version");
     if (id === "ask" && !this.verdict().done) out.push(this.wants === "ours" ? "Ask the Pyramid" : "Say what the display shows");
     return out;
   }
@@ -338,17 +338,17 @@ export class Journey {
     const { shows, heard } = this;
     if (shows === "ready-to-jump" || shows === "dark") return no("It doesn't start. It can be put right in the same way: what takes the new file at power-on runs before it.", shows, "still-old");
     if (shows === "no-file" || shows === "write-error") return no("The update didn't go in. The way to try again is still there.", shows, "still-old");
-    if (!shows) return no("Look at the start screen first.");
+    if (!shows) return no("Look in SETTINGS > INFO first.");
     const answer = heard.is === "answers" ? heard.version : null;
     if (this.wants === "stock") {
       if (shows !== "stock") return no("Our firmware is still on it: the update didn't start.", "still-old", "no-file");
       if (answer !== null) return no(`The page still gets an answer from our ${answer}. Is that the Pyramid you mean? Switch it off and on, and ask again.`, "still-old");
       return { done: true, say: "Squarp's 4.03 is back on.", troubles: [] };
     }
-    if (shows !== "ours") return no(answer === OURS ? `The page gets an answer from ${OURS}, but this display is another's. Are there two Pyramids?` : "It isn't on: the old firmware is still there, and works as before.", "still-old", "no-file", "ready-to-jump");
-    if (heard.is === "not-asked" || heard.is === "asking") return no("The display is right. Now let the page ask.");
+    if (shows !== "ours") return no(answer === OURS ? `The page gets an answer from ${OURS}, but INFO shows another firmware. Are there two Pyramids?` : "It isn't on: the old firmware is still there, and works as before.", "still-old", "no-file", "ready-to-jump");
+    if (heard.is === "not-asked" || heard.is === "asking") return no("INFO is right. Now let the page ask.");
     if (answer === null) return no("It is on, but the page can't reach it yet.", "off-on", "no-answer");
-    if (answer !== OURS) return no(`The page gets an answer from ${answer}, not ${OURS}. Look at the start screen again, and at which Pyramid is connected.`, "still-old");
+    if (answer !== OURS) return no(`The page gets an answer from ${answer}, not ${OURS}. Look in SETTINGS > INFO again, and at which Pyramid is connected.`, "still-old");
     return { done: true, say: `It is on: the Pyramid says ${OURS} by itself and to this page.`, troubles: [] };
   }
 }

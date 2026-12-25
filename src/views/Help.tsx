@@ -15,7 +15,7 @@ export function HelpView({ app }: { app: App }) {
           <p><b>Without a Pyramid:</b> choose the demo unit on the start page. It works in every browser.</p>
           <p><b>With one:</b></p>
           <ol>
-            <li>Our firmware must be on it. Its start screen says {SHOWS.ours.name}, or 4.03-M3. If not, see <button class="link" onClick={() => app.go("Firmware")}>Firmware</button>.</li>
+            <li>Our firmware must be on it. SETTINGS, INFO (hold 2ND and press FX) says {SHOWS.ours.name}, or 4.03-M3. If not, see <button class="link" onClick={() => app.go("Firmware")}>Firmware</button>.</li>
             <li>On the Pyramid hold 2ND, press FX, choose MISC and set USB to ON; then SAVE, SAVE SETTINGS. It looks at this only when it is switched on.</li>
             <li>Connect its USB socket to the computer, with a lead that carries data. No driver is needed.</li>
             <li>Open this page in Chrome or Edge, on a computer or on Android, choose Connect, and allow MIDI. Then choose the Pyramid for both directions. Firefox may work and is untested.</li>
@@ -43,7 +43,7 @@ export function HelpView({ app }: { app: App }) {
             <li>projects on a card with more than 4 GB on it are safe (an update file must still lie in its first 4 GB);</li>
             <li>a card that is pulled out no longer hangs it for ever.</li>
           </ul>
-          <p>The newest is {OURS}. The start screen and SETTINGS, INFO say which one is on, and the top of this page too. This page is version {__VERSION__}.</p>
+          <p>The newest is {OURS}. SETTINGS, INFO says which one is on, and the top of this page too. This page is version {__VERSION__}.</p>
           <div class="row"><Go app={app} to="Firmware">Put it on, update it, or go back</Go></div>
         </section>
         <section class="card" id="help-limits">

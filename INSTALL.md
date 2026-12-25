@@ -108,12 +108,13 @@ Before you go on:
 
 ### 7. Switch on with the big encoder held down
 
-Watch the start screen: it must say PYRAM0D M4, and 4.03 under it. Its zero has a line through it. What does yours show?
+At the end INFO must say PYRAM0D M4 and PYRAOS 4.03. Its zero has a line through it. The name is on the display at power-on too, but only for a moment.
 
 1. Switch the Pyramid off.
 2. Hold the big encoder down (menu encoder, in Squarp's words), and no other button, and switch on. FX held at power-on would erase the tuning of the CV outputs.
-3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait for the start screen.
+3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait until it runs as usual.
 4. Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that.
+5. Look which firmware it has now: hold 2ND and press FX to open SETTINGS, and choose INFO.
 
 ### 8. Is it there?
 
@@ -192,12 +193,13 @@ You can stop at any time but the last few seconds. The Pyramid keeps running on 
 
 ### 6. Switch on with the big encoder held down
 
-Watch the start screen: it must say PYRAM0D M4, and 4.03 under it. Its zero has a line through it. What does yours show?
+At the end INFO must say PYRAM0D M4 and PYRAOS 4.03. Its zero has a line through it. The name is on the display at power-on too, but only for a moment.
 
 1. Switch the Pyramid off.
 2. Hold the big encoder down (menu encoder, in Squarp's words), and no other button, and switch on. FX held at power-on would erase the tuning of the CV outputs.
-3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait for the start screen.
+3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait until it runs as usual.
 4. Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that.
+5. Look which firmware it has now: hold 2ND and press FX to open SETTINGS, and choose INFO.
 
 ### 7. Is it there?
 
@@ -273,12 +275,13 @@ Before you go on:
 
 ### 4. Switch on with the big encoder held down
 
-Watch the start screen: it must say 4.03, without PYRAM0D and without M3 or M4. What does yours show?
+At the end INFO must say 4.03, without PYRAM0D and without M3 or M4.
 
 1. Switch the Pyramid off.
 2. Hold the big encoder down (menu encoder, in Squarp's words), and no other button, and switch on. FX held at power-on would erase the tuning of the CV outputs.
-3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait for the start screen.
-4. Then switch off and on once more, without the encoder.
+3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait until it runs as usual.
+4. Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that.
+5. Look which firmware it has now: hold 2ND and press FX to open SETTINGS, and choose INFO.
 
 ### 5. Is it gone?
 
@@ -327,12 +330,13 @@ You can stop at any time but the last few seconds. The Pyramid keeps running on 
 
 ### 4. Switch on with the big encoder held down
 
-Watch the start screen: it must say 4.03, without PYRAM0D and without M3 or M4. What does yours show?
+At the end INFO must say 4.03, without PYRAM0D and without M3 or M4.
 
 1. Switch the Pyramid off.
 2. Hold the big encoder down (menu encoder, in Squarp's words), and no other button, and switch on. FX held at power-on would erase the tuning of the CV outputs.
-3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait for the start screen.
-4. Then switch off and on once more, without the encoder.
+3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait until it runs as usual.
+4. Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that.
+5. Look which firmware it has now: hold 2ND and press FX to open SETTINGS, and choose INFO.
 
 ### 5. Is it gone?
 
@@ -399,12 +403,13 @@ Before you go on:
 
 ### 4. Switch on with the big encoder held down
 
-Watch the start screen: it must say 4.03, without PYRAM0D and without M3 or M4. What does yours show?
+At the end INFO must say 4.03, without PYRAM0D and without M3 or M4.
 
 1. Switch the Pyramid off.
 2. Hold the big encoder down (menu encoder, in Squarp's words), and no other button, and switch on. FX held at power-on would erase the tuning of the CV outputs.
-3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait for the start screen.
-4. Then switch off and on once more, without the encoder.
+3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait until it runs as usual.
+4. Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that.
+5. Look which firmware it has now: hold 2ND and press FX to open SETTINGS, and choose INFO.
 
 ### 5. Is it gone?
 
@@ -420,14 +425,14 @@ To put ours on again, start at the first step.
 
 | ID | What you see | What to try, most likely first | Where we know it from |
 |---|---|---|---|
-| N1 | The start screen says PYRAM0D M4, but the page doesn't see the Pyramid | 1. Switch it off and on once more, without the encoder.<br>2. Set SETTINGS > MISC > USB to ON, choose SAVE SETTINGS, and switch it off and on: it looks at that only at power-on.<br>3. Try another USB lead: some only charge.<br>4. Close other music programs: one of them may have the port. | seen on our own Pyramid |
-| N2 | The start screen is the old one: the update didn't start | 1. Switch off, hold the big encoder down first, then switch on, and keep holding.<br>2. Look at the file: exactly PyraOs.bin, in the card itself and not in a folder.<br>3. Look at the card: FAT32 and not exFAT.<br>4. Copy the card, format it (FAT32), and put only PyraOs.bin on it. Or try another card. | from Squarp's own instructions |
-| N3 | The page says that nothing answers | 1. Look at the start screen. Without PYRAM0D, M3 or M4 on it, it is Squarp's firmware, which doesn't answer.<br>2. USB may have been OFF at power-on: set it to ON, choose SAVE SETTINGS, and switch off and on.<br>3. Use Chrome or Edge, and allow MIDI when it asks.<br>4. Try another lead, straight to the computer. | read from the firmware, never seen |
+| N1 | INFO says PYRAM0D M4, but the page doesn't see the Pyramid | 1. Switch it off and on once more, without the encoder.<br>2. Set SETTINGS > MISC > USB to ON, choose SAVE SETTINGS, and switch it off and on: it looks at that only at power-on.<br>3. Try another USB lead: some only charge.<br>4. Close other music programs: one of them may have the port. | seen on our own Pyramid |
+| N2 | INFO still shows the old firmware: the update didn't start | 1. Switch off, hold the big encoder down first, then switch on, and keep holding.<br>2. Look at the file: exactly PyraOs.bin, in the card itself and not in a folder.<br>3. Look at the card: FAT32 and not exFAT.<br>4. Copy the card, format it (FAT32), and put only PyraOs.bin on it. Or try another card. | from Squarp's own instructions |
+| N3 | The page says that nothing answers | 1. Look in SETTINGS > INFO (hold 2ND and press FX). Without PYRAM0D, M3 or M4 there, it is Squarp's firmware, which doesn't answer.<br>2. USB may have been OFF at power-on: set it to ON, choose SAVE SETTINGS, and switch off and on.<br>3. Use Chrome or Edge, and allow MIDI when it asks.<br>4. Try another lead, straight to the computer. | read from the firmware, never seen |
 | N4 | The page doesn't take the file you chose | 1. Download 4.03 again from Squarp's page: every version there is called PyraOs.bin.<br>2. Choose the file as it was downloaded, not one that a program has opened and saved. | read from the firmware, never seen |
 | N5 | It stops at READY TO JUMP, with a line that starts with JUMPING TO | 1. Copy the card to the computer, format it (FAT32), and put only PyraOs.bin on it. Then again with the encoder held.<br>2. Try another card. | an owner's report, not seen by us |
 | N6 | It says that it finds no card or no PyraOs | 1. Push the card in until it clicks.<br>2. Look at the name: exactly PyraOs.bin, not in a folder.<br>3. Format the card as FAT32, or try another one. | read from the firmware, never seen |
 | N7 | It says ERASE ERROR or FLASH ERROR | 1. Switch off, and on again with the encoder held.<br>2. Use the power supply and not a USB port for it.<br>3. Try Squarp's own file. | read from the firmware, never seen |
-| N8 | The display stays dark, or it doesn't get past the start screen | 1. Switch on with the encoder held, with Squarp's PyraOs.bin on a freshly formatted card.<br>2. Try another card and another power supply.<br>3. If the display stays dark with the encoder held too, the update isn't what is in the way: one owner had that, and no cause was found. It may need a repair. | an owner's report, not seen by us |
+| N8 | The display stays dark, or it stays on its first picture | 1. Switch on with the encoder held, with Squarp's PyraOs.bin on a freshly formatted card.<br>2. Try another card and another power supply.<br>3. If the display stays dark with the encoder held too, the update isn't what is in the way: one owner had that, and no cause was found. It may need a repair. | an owner's report, not seen by us |
 | N9 | Putting the file on over USB stopped half-way | 1. Start it again: it goes on from what is on the card. Until it says that it is done, don't switch on with the encoder held.<br>2. With a card reader: if PyraOs.bin is missing, rename PyraOs-old.bin to it. That is the file you had. | seen with the firmware running in an emulator |
 | N10 | The Pyramid hangs after the card was pulled out | 1. Switch it off and on. Squarp's firmware and our 4.03-M3 wait for the card for ever; 4.03-M4 gives up after a while and says so. | seen with the firmware running in an emulator |
 | N11 | SAVE FAILED | 1. Don't press SAVE again. The second one would put the half-made project in the place of the good copy in BACKUP.<br>2. Use SAVE AS with a new name, or put in another card and save there.<br>3. Later, with a card reader: the last good copy is in the BACKUP folder. | seen with the firmware running in an emulator |

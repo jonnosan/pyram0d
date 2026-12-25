@@ -124,20 +124,20 @@ function PutUsb({ app, j }: { app: App; j: Journey }) {
 }
 
 const DISPLAY: readonly [Shows, string][] = [
-  ["ours", `${SHOWS.ours.name}, with ${SHOWS.ours.version} under it`],
-  ["stock", `${SHOWS.stock.version} alone, without PYRAM0D, M3 or M4`],
-  ["M3", "4.03-M3"],
+  ["ours", `INFO says ${SHOWS.ours.name} and ${SHOWS.ours.version}`],
+  ["stock", `INFO says ${SHOWS.stock.version} alone, without PYRAM0D, M3 or M4`],
+  ["M3", "INFO says 4.03-M3"],
   ["ready-to-jump", "READY TO JUMP, and it stays there"],
   ["no-file", "That it finds no card or no PyraOs"],
   ["write-error", "ERASE ERROR or FLASH ERROR"],
-  ["dark", "Nothing, or it doesn't get past the start screen"],
+  ["dark", "Nothing, or it stays on its first picture"],
 ];
 function Flash({ app, b, j }: { app: App; b: Bench; j: Journey }) {
   const v = j.shows && j.shows !== j.wants ? j.verdict() : null;
   return (
     <>
       {app.demo && <DemoSwitch demo={app.demo} encoder />}
-      <fieldset><legend>The display shows</legend>
+      <fieldset><legend>What does yours show?</legend>
         {DISPLAY.map(([id, text]) => <label class="check tick" key={id}><input type="radio" name="shows" id={`shows-${id}`} checked={j.shows === id} onChange={() => j.say(id)} /> {text}</label>)}
       </fieldset>
       {v && <div id="flash-trouble"><p class="bad">{v.say}</p><Troubles only={v.troubles} />

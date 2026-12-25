@@ -8,8 +8,8 @@ export const SQUARP_PAGE = "https://squarp.net/legacy/pyramid/firmware/";
 export const OURS = "4.03-M4";
 /** What the unit's own display must say: the answer over MIDI alone doesn't show that this update went in. */
 export const SHOWS = {
-  ours: { name: "PYRAM0D M4", version: "4.03", where: "on the start screen, and in SETTINGS > INFO", note: "Its zero has a line through it." },
-  stock: { version: "4.03", where: "on the start screen, without the name PYRAM0D and without M3 or M4", note: "" },
+  ours: { name: "PYRAM0D M4", version: "4.03", where: "in SETTINGS > INFO; at power-on it is there too short to read", note: "Its zero has a line through it." },
+  stock: { version: "4.03", where: "in SETTINGS > INFO, without the name PYRAM0D and without M3 or M4", note: "" },
 } as const;
 
 /** From the page's one table of labels (tried.ts). */
@@ -200,21 +200,23 @@ const PUT_USB: Step = {
 const FLASH_LIST = [
   "Switch the Pyramid off.",
   "Hold the big encoder down (menu encoder, in Squarp's words), and no other button, and switch on. FX held at power-on would erase the tuning of the CV outputs.",
-  "Keep holding until the display shows that something is happening, then let go. Don't switch off: wait for the start screen.",
+  "Keep holding until the display shows that something is happening, then let go. Don't switch off: wait until it runs as usual.",
+  "Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that.",
+  "Look which firmware it has now: hold 2ND and press FX to open SETTINGS, and choose INFO.",
 ];
 const FLASH_OURS: Step = {
   id: "flash",
   rows: ["B5", "B6"],
   title: "Switch on with the big encoder held down",
-  text: [`Watch the start screen: it must say ${SHOWS.ours.name}, and ${SHOWS.ours.version} under it. ${SHOWS.ours.note} What does yours show?`],
-  list: [...FLASH_LIST, "Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that."],
+  text: [`At the end INFO must say ${SHOWS.ours.name} and PYRAOS ${SHOWS.ours.version}. ${SHOWS.ours.note} The name is on the display at power-on too, but only for a moment.`],
+  list: FLASH_LIST,
 };
 const FLASH_STOCK: Step = {
   id: "flash",
   rows: ["W4"],
   title: "Switch on with the big encoder held down",
-  text: [`Watch the start screen: it must say ${SHOWS.stock.version}, without PYRAM0D and without M3 or M4. What does yours show?`],
-  list: [...FLASH_LIST, "Then switch off and on once more, without the encoder."],
+  text: [`At the end INFO must say ${SHOWS.stock.version}, without PYRAM0D and without M3 or M4.`],
+  list: FLASH_LIST,
 };
 const ASK_OURS: Step = {
   id: "ask",
@@ -321,13 +323,13 @@ export interface Trouble {
 export const TROUBLES: readonly Trouble[] = [
   {
     id: "off-on",
-    see: `The start screen says ${SHOWS.ours.name}, but the page doesn't see the Pyramid`,
+    see: `INFO says ${SHOWS.ours.name}, but the page doesn't see the Pyramid`,
     try: ["Switch it off and on once more, without the encoder.", "Set SETTINGS > MISC > USB to ON, choose SAVE SETTINGS, and switch it off and on: it looks at that only at power-on.", "Try another USB lead: some only charge.", "Close other music programs: one of them may have the port."],
     source: "our unit",
   },
   {
     id: "still-old",
-    see: "The start screen is the old one: the update didn't start",
+    see: "INFO still shows the old firmware: the update didn't start",
     try: ["Switch off, hold the big encoder down first, then switch on, and keep holding.", "Look at the file: exactly PyraOs.bin, in the card itself and not in a folder.", "Look at the card: FAT32 and not exFAT.", "Copy the card, format it (FAT32), and put only PyraOs.bin on it. Or try another card."],
     source: "Squarp",
     start: true,
@@ -335,7 +337,7 @@ export const TROUBLES: readonly Trouble[] = [
   {
     id: "no-answer",
     see: "The page says that nothing answers",
-    try: ["Look at the start screen. Without PYRAM0D, M3 or M4 on it, it is Squarp's firmware, which doesn't answer.", "USB may have been OFF at power-on: set it to ON, choose SAVE SETTINGS, and switch off and on.", "Use Chrome or Edge, and allow MIDI when it asks.", "Try another lead, straight to the computer."],
+    try: ["Look in SETTINGS > INFO (hold 2ND and press FX). Without PYRAM0D, M3 or M4 there, it is Squarp's firmware, which doesn't answer.", "USB may have been OFF at power-on: set it to ON, choose SAVE SETTINGS, and switch off and on.", "Use Chrome or Edge, and allow MIDI when it asks.", "Try another lead, straight to the computer."],
     source: "code",
   },
   {
@@ -367,7 +369,7 @@ export const TROUBLES: readonly Trouble[] = [
   },
   {
     id: "dark",
-    see: "The display stays dark, or it doesn't get past the start screen",
+    see: "The display stays dark, or it stays on its first picture",
     try: ["Switch on with the encoder held, with Squarp's PyraOs.bin on a freshly formatted card.", "Try another card and another power supply.", "If the display stays dark with the encoder held too, the update isn't what is in the way: one owner had that, and no cause was found. It may need a repair."],
     source: "an owner",
     start: true,

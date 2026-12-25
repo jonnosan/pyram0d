@@ -63,7 +63,7 @@ function Trouble({ app }: { app: App }) {
     <div class="trouble" id="silent">
       <h2>Nothing answers on this port</h2>
       <ol>
-        <li><b>It has Squarp's own firmware.</b> Look at the start screen: without PYRAM0D, M3 or M4 on it, it can't answer this page. <button class="link" id="to-firmware" onClick={() => app.go("Firmware")}>Put ours on</button>.</li>
+        <li><b>It has Squarp's own firmware.</b> Look in SETTINGS, INFO (hold 2ND and press FX): without PYRAM0D, M3 or M4 there, it can't answer this page. <button class="link" id="to-firmware" onClick={() => app.go("Firmware")}>Put ours on</button>.</li>
         <li><b>USB was OFF when it was switched on.</b> On the Pyramid: 2ND and FX, MISC, USB to ON; then SAVE, SAVE SETTINGS. Switch it off and on. This page can't change that setting, since it needs USB to reach it.</li>
         <li><b>It was just updated.</b> Switch it off and on once more.</li>
         <li><b>It is another port.</b> Choose the Pyramid's own, for both directions.</li>
