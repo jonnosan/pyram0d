@@ -151,7 +151,7 @@ describe("reading", () => {
     expect(Object.keys(await unit.readLamps()).sort()).toEqual(Object.keys(at.LAMP_BITS).sort());
     expect(unit.lamps).toMatchObject({ live: 1, stop: 1, assign: 1, play: 0, step: 0 });
     for (const k of ["step", "pad2", "pad9"]) demo.hand(k, "press");
-    for (let i = 0; i < 60; i++) (await unit.readLamps(), await wait(1 + (i % 5)));
+    for (let i = 0; i < 90; i++) (await unit.readLamps(), await wait(1 + 9 * Math.random())); // never in step with how the lights are dimmed, as in the page
     expect(unit.lamps).toMatchObject({ step: 1, live: 0, assign: 0, pad1: 0 });
     for (const p of ["pad2", "pad9"]) {
       expect(unit.lamps[p]).toBeGreaterThan(0.05);
