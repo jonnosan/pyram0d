@@ -40,7 +40,7 @@ export function makeInstallerWith(who: Patcher): (card: CardService) => Installe
         await service.use("Putting the firmware file on the card", (card) => install(card, image, kind === "stock", keepAs, () => {
           if (inner.signal.aborted) throw new CardError("stopped", `Stopped. PyraOs.bin on the card is as it was; the new file is there as ${named(NEW_FILE)}. Start again to go on.`, [named(NEW_FILE)]);
           swapping = true;
-        }, () => o.progress?.({ doing: "Waiting: stop the Pyramid and close SAVE/LOAD on it with LIVE, then the page puts the new file in place", done: 0, total: null })), { ...o, signal: inner.signal });
+        }, () => o.progress?.({ doing: "Waiting: stop the Pyramid, close SAVE/LOAD on it with LIVE, and set SYNC STOP to MUTE CLOCK if it sends clock while stopped. Then the page puts the new file in place", done: 0, total: null })), { ...o, signal: inner.signal });
       } finally {
         o.signal?.removeEventListener("abort", stop);
       }

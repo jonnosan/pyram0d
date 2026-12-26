@@ -91,6 +91,7 @@ export function CardView({ app }: { app: App }) {
         <div class="row">
           <button class={`btn ${d.projects ? "" : "main"}`} id="card-read" disabled={off} onClick={() => void d.refresh()}>{d.projects ? "Read again" : "Read the card"}</button>
           <button class={`btn ${d.projects ? "main" : ""}`} id="card-backup" disabled={off} onClick={() => void d.backUp()}>Back up the whole card</button>
+          <Untested id="backup" />
           <PickFiles id="card-pick" accept=".zip,.pyr,.mid" take={(x) => void d.take(x)}>Put a project on the card…</PickFiles>
           <span class="mute">or drop a zip here</span>
         </div>
