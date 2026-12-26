@@ -1,9 +1,9 @@
 /** The SYX folder of the card, and the Pyramid's own two SysEx jobs with it: sending a file, and catching a dump from another unit. */
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { App, SysexReport } from "../contracts.js";
-import { shelf, type Kept } from "../files/shelf.js";
+import { shelf, type Going, type Kept, type Shelf } from "../files/shelf.js";
 import { traffic, whyNotSend, type Traffic } from "../files/traffic.js";
-import { count, kb, shown } from "../files/text.js";
+import { count, kb, shown, takes } from "../files/text.js";
 import { OURS } from "../firmware/index.js";
 import { badAdvice, damageWords, MOST, OUTPUTS, PAGE, secondsLeft, type Input, type Output } from "../librarian.js";
 import { Go, Untested } from "./bits.js";
@@ -131,6 +131,34 @@ function Catch({ app, t }: { app: App; t: Traffic }) {
   );
 }
 
+/** Taking a file off, one step after the other, as a project on the Card tab: read it, keep the copy, say that it is there, remove it. */
+function Leave({ s, a }: { s: Shelf; a: Going }) {
+  const off = !!s.closed || !!s.busy, { f, given } = a, name = shown(f.name);
+  const no = <button class="btn small" id="syx-keep-it" disabled={!!s.busy} onClick={() => s.ask(null)}>Keep it on the card</button>;
+  return (
+    <div class="files-said" role="alertdialog" aria-label="Remove a file" id="syx-asking">
+      {!f.bytes ? (
+        <>
+          Remove {name} from the card? First the page reads it, {takes(f.size)}, and you keep a copy.
+          <div class="row"><button class="btn small" id="syx-copy" disabled={off} onClick={() => void s.copy()}>Read it for the copy</button>{no}</div>
+        </>
+      ) : given === "no" ? (
+        <>
+          Remove {name} from the card? The page has read it: keep the copy now. Nothing has been removed yet.
+          <div class="row"><button class="btn small main" id="syx-keep" disabled={!!s.busy} onClick={() => void s.keepCopy()}>Save the copy…</button>{no}</div>
+        </>
+      ) : (
+        <>
+          {!f.bytes.length ? `There is nothing in ${name}.` : given === "saved" ? <>The copy was saved as {name}, or the name you gave it, where you chose.</>
+            : <>Is {name} in your downloads? The page can't see that, and the browser may have refused it. Look before you go on: after this it is the only copy.</>}
+          <div class="row"><button class="btn small" id="syx-remove-yes" disabled={off} onClick={() => void s.remove()}>{given === "given" ? "It is there: remove it from the card" : "Remove it from the card"}</button>
+            {f.bytes.length > 0 && <button class="btn small" id="syx-keep" disabled={!!s.busy} onClick={() => void s.keepCopy()}>Save the copy again…</button>}{no}</div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function SysexView({ app }: { app: App }) {
   const s = useWork(shelf(app)), t = useWork(traffic(app));
   const files = s.files, sel = s.selected, r = sel?.report, shut = s.closed;
@@ -144,7 +172,10 @@ export function SysexView({ app }: { app: App }) {
             <button class="btn small" disabled={!!shut || !!s.busy} onClick={() => void s.put([f])}>Put on the card</button>{" "}
             <button class="btn small" disabled={!!s.busy} aria-label={`Drop ${shown(f.name)} from this list`} onClick={() => s.drop(f)}>Drop</button>
           </>
-        : <button class="btn small" disabled={!!s.busy} aria-label={`Save ${shown(f.name)} to the computer`} onClick={() => void s.toComputer(f)}>Save to computer</button>}</td>
+        : <>
+            <button class="btn small" disabled={!!s.busy} aria-label={`Save ${shown(f.name)} to the computer`} onClick={() => void s.toComputer(f)}>Save to computer</button>{" "}
+            <button class="btn small" disabled={!!shut || !!s.busy} aria-label={`Remove ${shown(f.name)}`} onClick={() => s.ask(f)}>Remove…</button>
+          </>}</td>
     </tr>
   );
   return (
@@ -161,6 +192,8 @@ export function SysexView({ app }: { app: App }) {
               <tbody>{files?.map((f) => row(f, false))}{s.here.map((f) => row(f, true))}</tbody>
             </table>
           ) : null}
+          {s.asking && <Leave s={s} a={s.asking} />}
+          {files && files.length > 0 && <p class="mute">Remove takes a file off the card, after you have kept a copy. <Untested id="remove" /></p>}
           {files && !files.length && <p>There are no .syx files on the card yet.</p>}
           {shut && <p class="mute" id="syx-shut">{shut} You can look into files from this computer without it.</p>}
           <div class="row">

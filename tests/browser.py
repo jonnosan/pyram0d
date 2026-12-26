@@ -365,11 +365,23 @@ def sysex(v):
     p.locator(".pick", has_text="TUNINGS.SYX").click()
     v.wait("#syx-report", "20, all whole")
     check("a whole file can be sent, and it says which outputs and why not USB", p.locator("#syx-send").is_enabled() and p.locator("#syx-out option").count() == 2 and "Save to computer gives you the same" in v.text("#view"))
-    check("what isn't tried on a unit through the page is labelled", v.text("#view").count("UNTESTED ON A UNIT") == 2)
+    check("what isn't tried on a unit through the page is labelled", v.text("#view").count("UNTESTED ON A UNIT") == 4)
     v.shot("sysex")
     if v.width < 500:
         tall = p.evaluate("[...document.querySelectorAll('.files.stack .btn, .files.stack .pick')].filter((b) => b.getBoundingClientRect().height > 50 && !b.querySelector('small')).map((b) => b.textContent)")
         check(f"no word broken in the list of files {tall}", not tall)
+    p.get_by_role("button", name="Remove MINE.SYX").click()
+    v.wait("#syx-asking")
+    check("the owner is asked first, and nothing is removed before a copy was given", p.locator("#syx-remove-yes").count() == 0)
+    p.click("#syx-copy") if p.locator("#syx-copy").count() else None
+    with p.expect_download() as d:
+        p.click("#syx-keep")
+    v.wait("#syx-remove-yes", "It is there")
+    v.shot("sysex-remove")
+    check("the copy is the file, and that is still on the card", Path(d.value.path()).read_bytes() == bytes([0xF0, 0x7E, 0x7F, 6, 1, 0xF7]) and p.locator(".pick", has_text="MINE.SYX").count() == 1)
+    p.click("#syx-remove-yes")
+    v.wait(".files-said", "MINE.SYX was removed")
+    check("a .syx file taken off the card", p.locator(".pick", has_text="MINE.SYX").count() == 0 and p.locator("#syx-asking").count() == 0)
 
 
 def syx_fault(v, box, on):

@@ -76,7 +76,7 @@ beforeEach(() => {
 const DUMP = Uint8Array.from([0xf0, 0x41, 1, 2, 0xf7]);
 
 describe("Shelf", () => {
-  const make = () => new Shelf(app as unknown as App, save);
+  const make = () => new Shelf(app as unknown as App, save, async (n, d) => (gives !== "no" && save(n, d), gives));
   it("lists the SYX folder and looks into a file once", async () => {
     card.folders.add("/SYX");
     card.files.set("/SYX/A.SYX", DUMP).set("/SYX/NOTES.TXT", b("x")).set("/B.SYX", DUMP);
@@ -150,6 +150,121 @@ describe("Shelf", () => {
     expect([make().closed, make().careful?.slice(0, 17)]).toEqual([null, "Leave the card in"]);
     app.unit = unit();
     expect(make().careful).toBeNull();
+  });
+});
+
+describe("Shelf: a file off the card", () => {
+  const OTHER = Uint8Array.from([0xf0, 0x41, 9, 9, 0xf7]);
+  const make = () => new Shelf(app as unknown as App, save, async (n, d) => (gives !== "no" && save(n, d), gives));
+  const begin = async (name = "A.SYX") => {
+    card.folders.add("/SYX");
+    card.files.set("/SYX/A.SYX", DUMP).set("/SYX/B.SYX", OTHER).set("/SYX/EMPTY.SYX", new Uint8Array());
+    const s = make();
+    await s.refresh();
+    const f = s.files?.find((x) => x.name === name);
+    if (!f) throw new Error(name);
+    return { s, f };
+  };
+  const removals = () => card.did.filter((x) => x.startsWith("remove"));
+  it("asked first, read, a copy kept, and only then removed", async () => {
+    const { s, f } = await begin();
+    await s.look(f);
+    await s.remove(); // nobody was asked
+    s.ask(f);
+    expect(s.asking).toEqual({ f, given: "no" });
+    await s.copy();
+    await s.remove(); // no copy yet
+    gives = "no";
+    await s.keepCopy();
+    await s.remove(); // the owner changed their mind
+    expect([removals(), card.files.has("/SYX/A.SYX")]).toEqual([[], true]);
+    gives = "given";
+    await s.keepCopy();
+    expect([saved, s.asking?.given]).toEqual([[["A.SYX", new TextDecoder("latin1").decode(DUMP)]], "given"]);
+    await s.remove();
+    expect([...card.files.keys()]).toEqual(["/SYX/B.SYX", "/SYX/EMPTY.SYX"]);
+    expect([s.files?.map((x) => x.name), s.asking, s.selected, s.said?.bad]).toEqual([["B.SYX", "EMPTY.SYX"], null, null, false]);
+    expect(s.said?.text).toContain("A.SYX was removed from the card");
+  });
+  it("reads it first when nobody has looked into it; an empty file needs no copy", async () => {
+    const { s, f } = await begin();
+    s.ask(f);
+    await s.keepCopy();
+    expect([saved, s.asking?.given]).toEqual([[], "no"]);
+    await s.copy();
+    expect(card.did.at(-1)).toBe("get /SYX/A.SYX");
+    s.ask(null);
+    expect(s.asking).toBeNull();
+    const empty = s.files?.find((x) => x.name === "EMPTY.SYX");
+    s.ask(empty ?? null);
+    await s.copy();
+    await s.remove();
+    expect([saved, card.files.has("/SYX/EMPTY.SYX")]).toEqual([[], false]);
+  });
+  it("another file under that name by now: nothing is removed, and the copy doesn't count any more", async () => {
+    const { s, f } = await begin();
+    s.ask(f);
+    await s.copy();
+    await s.keepCopy();
+    card.files.set("/SYX/A.SYX", OTHER);
+    await s.remove();
+    expect([card.files.get("/SYX/A.SYX"), s.asking, f.bytes, s.said?.bad]).toEqual([OTHER, null, null, true]);
+    expect(s.said?.text).toMatch(/another file\. Press Read again/);
+  });
+  it("stopped, playing, or no answer: the same copy still counts, and the same again ends it, also when the file had gone after all", async () => {
+    for (const how of ["stopped", "playing", "lost", "lost after it went"] as const) {
+      card = new MapCard();
+      app.card = card.service;
+      const { s, f } = await begin();
+      s.ask(f);
+      await s.copy();
+      await s.keepCopy();
+      const real = card.open.remove;
+      card.open.remove = async (p, was) => {
+        if (how === "lost after it went") await real(p, was);
+        throw new CardError(how === "stopped" ? "stopped" : how === "playing" ? "playing" : "lost", "It ended", how.startsWith("lost") ? ["SYX/A.SYX"] : []);
+      };
+      await s.remove();
+      expect([s.asking?.f === f, s.asking?.given, s.files?.includes(f)], how).toEqual([true, "given", true]);
+      expect(s.said, how).toEqual(how === "stopped" ? { text: "Stopped.", bad: false } : { bad: true, text: expect.stringContaining("It ended") });
+      card.open.remove = async (p, was) => {
+        if (!card.files.has(p)) throw new CardError("missing", "It isn't on the card");
+        return real(p, was);
+      };
+      await s.remove();
+      expect([card.files.has("/SYX/A.SYX"), s.files?.includes(f), s.asking, s.said?.bad], how).toEqual([false, false, null, false]);
+      expect(s.said?.text, how).toContain(how === "lost after it went" ? "was off the card already" : "was removed");
+    }
+  });
+  it("another card, or the list read anew: nobody is asked about the old one any more", async () => {
+    const { s, f } = await begin();
+    s.ask(f);
+    await s.copy();
+    await s.keepCopy();
+    await s.refresh();
+    expect(s.asking).toBeNull();
+    s.ask(s.files?.[0] ?? null);
+    app.card = new MapCard().service;
+    expect(s.asking).toBeNull();
+    await s.remove();
+    expect(removals()).toEqual([]);
+  });
+  it("a name that this page can't send: it says so and reads nothing; a long one that the Pyramid can't be told is no hindrance", async () => {
+    const long = `${"L".repeat(80)}.SYX`;
+    card.files.set("/SYX/FRAN\u00c7AIS.SYX", DUMP).set(`/SYX/${"X".repeat(130)}.SYX`, DUMP).set(`/SYX/${long}`, DUMP);
+    const { s } = await begin();
+    const n = card.did.length;
+    for (const f of (s.files ?? []).filter((x) => /^(FRAN|X)/.test(x.name))) {
+      s.ask(f);
+      expect([s.asking, s.said?.bad]).toEqual([null, true]);
+      expect(s.said?.text).toMatch(/can't use the name.*in a computer/);
+    }
+    expect(card.did.length).toBe(n);
+    s.ask(s.files?.find((x) => x.name === long) ?? null);
+    await s.copy();
+    await s.keepCopy();
+    await s.remove();
+    expect(card.files.has(`/SYX/${long}`)).toBe(false);
   });
 });
 

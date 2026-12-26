@@ -54,7 +54,8 @@ export function HelpView({ app }: { app: App }) {
           <ul>
             <li><b>Send:</b> on the SysEx tab read the card, click a file, choose MIDI A or B, press Send. <Untested id="send" /></li>
             <li><b>Catch:</b> choose MIDI IN, press Listen, start the dump on the other unit, press Stop when it has finished, then Save. <Untested id="catch" /></li>
-            <li>Both need the Pyramid stopped. While they run, Start and Stop from other gear are ignored; the clock goes on.</li>
+            <li><b>Take a file off the card:</b> Remove… beside it. You keep a copy first, and it goes only if the card still holds the same. <Untested id="remove" /></li>
+            <li>Sending and catching need the Pyramid stopped. While they run, Start and Stop from other gear are ignored; the clock goes on.</li>
             <li><b>.BAD:</b> something was wrong with the dump, and the page says what. Such a file is kept for you to look at and is never sent. Repeat the dump.</li>
             <li><b>MIDI IN or USB?</b> MIDI IN is for a unit on a MIDI lead. USB is for a program on this computer that sends to the Pyramid.</li>
             <li>The Pyramid does all of it by itself: if you close this page, it goes on. A dump that isn't saved is lost when the Pyramid is switched off. When you connect again, the page says what is still going on.</li>
@@ -66,6 +67,8 @@ export function HelpView({ app }: { app: App }) {
           <ul>
             <li>The page plays no sound, and neither does a Pyramid.</li>
             <li>Card work waits until the Pyramid is stopped, and while it runs the panel waits.</li>
+            <li id="help-clock">MIDI clock that goes out while the Pyramid is stopped (SETTINGS, MIDI OUT, SYNC STOP on SEND CLOCK): with 4.03-M3 or M4 the page refuses card work then, since the clock would skip. With M5 and later it goes on, on MIDI A and B, so far tried in an emulator only. Clock over USB gets in the way of the card work, so there the page refuses. It says which setting to change.</li>
+            <li>SAVE/LOAD opened on the Pyramid ends the page's card work: the card is the Pyramid's own then. The page says what may be left unfinished.</li>
             <li>One SysEx file has at most 120,000 bytes, both ways, and less with a large project loaded: it must fit in the Pyramid's memory.</li>
             <li>The page doesn't send files that look like firmware updates, damaged ones, or any with our own messages in them. It can't know every maker's updates.</li>
             <li>The Pyramid can't know when a dump is over: you press Stop. A message that got lost whole on the way, nobody notices: look at the number of messages.</li>

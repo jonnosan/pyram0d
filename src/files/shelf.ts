@@ -1,7 +1,8 @@
 /** The SysEx tab's state: the files of the card's SYX folder, and those from the computer that wait to go there. Sending and
  *  catching are traffic.ts. */
+import { usable } from "../card/index.js";
 import { CardError, SYSEX_FOLDER, type CardPath, type OpenCard, type SysexReport } from "../contracts.js";
-import { saveFile } from "./save.js";
+import { saveFile, type Given } from "./save.js";
 import { sysexFiles } from "./sysex.js";
 import { count, shown } from "./text.js";
 import { onePer, open, Work, type LocalFile } from "./work.js";
@@ -13,6 +14,11 @@ export interface Kept {
   /** null: not looked into yet */ bytes: Uint8Array | null;
   report: SysexReport | null;
 }
+/** A file on its way off the card: read, then its copy kept, and only then removed. */
+export interface Going {
+  f: Kept;
+  /** what became of the copy */ given: Given;
+}
 const at = (name: string) => `${SYSEX_FOLDER}/${name}` as CardPath;
 const equal = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -21,6 +27,7 @@ export class Shelf extends Work {
   /** from the computer, not on the card */
   here: Kept[] = [];
   private chosen: Kept | null = null;
+  private going: Going | null = null;
 
   /** null: the card hasn't been read. */
   get files(): readonly Kept[] | null {
@@ -121,6 +128,62 @@ export class Shelf extends Work {
     const text = [done ? `${count(done, "file")} put on the card, read back the same.` : "", taken.length ? `Already on the card, not touched: ${taken.slice(0, 5).join(", ")}.` : ""].filter(Boolean).join(" ");
     if (ok) this.say(text, taken.length > 0);
     else if (text) this.say(`${text} ${this.said?.text ?? ""}`, true);
+  }
+  /** The file that the owner was asked about. None any more once the card's list is another one. */
+  get asking(): Going | null {
+    return this.going && this.files?.includes(this.going.f) ? this.going : null;
+  }
+  ask(f: Kept | null) {
+    this.said = null;
+    this.going = null;
+    if (f && !usable(at(f.name))) return this.say(`This page can't use the name ${shown(f.name)}, so it can't read the file or remove it. Do that with the card in a computer.`, true);
+    this.going = f && { f, given: "no" };
+    this.tell();
+  }
+  /** Read it, for the copy. */
+  async copy() {
+    const a = this.asking;
+    if (!a || !(await this.fetch(a.f))) return;
+    // an empty file has nothing to keep
+    if (this.going === a && !a.f.bytes?.length) this.going = { ...a, given: "saved" };
+    this.tell();
+  }
+  /** Straight from a click, so that the browser may ask for a place. */
+  async keepCopy() {
+    const a = this.asking;
+    if (!a?.f.bytes) return;
+    const given = await this.keep(a.f.name, a.f.bytes);
+    if (this.going === a && given !== "no") this.going = { ...a, given };
+    this.tell();
+  }
+  /** Only after its copy was kept, or the owner has said that it is there; and only if the card still holds the same bytes. After a stop, or an
+   *  answer that never came, the same again goes on: the copy that was kept stays the one it goes by. */
+  async remove() {
+    const a = this.asking, was = a?.f.bytes;
+    if (!a || !was || a.given === "no") return;
+    const { f } = a;
+    let before = false, other = false;
+    const ok = await this.job(`Removing ${shown(f.name)}`, async (c) => {
+      try {
+        await c.remove(at(f.name), was);
+      } catch (e) {
+        if (!(e instanceof CardError)) throw e;
+        if (e.fault === "missing") return void (before = true); // by an earlier try whose answer was lost, or by somebody else
+        other = e.fault === "changed";
+        throw e;
+      }
+    });
+    if (other) {
+      // what was looked into is another file by now, and so is what was kept
+      this.going = null;
+      f.bytes = f.report = null;
+      return this.say(`${this.said?.text ?? ""} Press Read again, then look at it once more.`, true);
+    }
+    if (!ok) return;
+    this.going = null;
+    this.kept = this.kept.filter((k) => k !== f);
+    const copy = was.length ? ` Its copy is ${shown(f.name)}, or the name you gave it.` : "";
+    this.say(`${shown(f.name)} ${before ? "was off the card already" : "was removed from the card"}.${copy}`);
   }
   drop(f: Kept) {
     this.here = this.here.filter((k) => k !== f);

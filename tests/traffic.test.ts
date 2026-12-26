@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { sleep } from "../kit/src/core/timer.js";
 import type { Demo, Unit } from "../src/contracts.js";
 import { sysexFiles } from "../src/files/index.js";
-import { shelf } from "../src/files/shelf.js";
+import { Shelf, shelf } from "../src/files/shelf.js";
 import { isTraffic, Traffic } from "../src/files/traffic.js";
 import { PAGE } from "../src/librarian.js";
 import * as at from "../src/map.js";
@@ -487,4 +487,73 @@ describe("accidents", () => {
     await run;
     clean(r);
   });
+});
+
+describe("taking a file off the card while the Pyramid is at SysEx itself", () => {
+  /** A file whose copy is kept already: only the last click is missing. */
+  const ready = async (r: Rig, name = "TUNINGS.SYX") => {
+    const s = new Shelf(r.m, () => undefined, async () => "given");
+    await s.refresh();
+    s.ask(s.files?.find((f) => f.name === name) ?? null);
+    await s.copy();
+    await s.keepCopy();
+    expect(s.asking?.given).toBe("given");
+    return s;
+  };
+  const there = (r: Rig) => r.d.card.has("/SYX/TUNINGS.SYX");
+  it("it is being sent, a dump is listened for, or one isn't saved yet: refused, with the reason; afterwards the same click does it", async () => {
+    const r = await rig(), s = await ready(r);
+    const refused = async (why: RegExp) => {
+      expect(s.closed).toMatch(why);
+      await s.remove();
+      expect([there(r), s.said?.bad, s.asking?.given]).toEqual([true, true, "given"]);
+      expect(s.said?.text).toMatch(why);
+    };
+    const run = r.t.send(file(r.d, "TUNINGS.SYX"), 1);
+    await refused(/Opening|sending/);
+    await until(() => (r.t.sent?.messages ?? 0) > 1);
+    await refused(/sending a SysEx file/);
+    await run;
+    expect(r.t.said).toMatchObject({ bad: false });
+    const listens = r.t.listen(1);
+    await until(() => r.t.doing === "listening");
+    await refused(/listening for a dump/);
+    r.d.dump();
+    await until(() => (r.t.got?.messages ?? 0) > 2);
+    await r.t.stop();
+    await until(() => r.t.doing === "got");
+    await refused(/isn't saved yet/);
+    await r.t.throwAway();
+    await listens;
+    clean(r);
+    await s.remove();
+    expect([there(r), s.said?.bad]).toEqual([false, false]);
+    clean(r);
+  });
+  it("the Pyramid's own SysEx page is up: refused, and what to do is said", async () => {
+    const r = await rig(), s = await ready(r);
+    r.d.hand("second", "down"), r.d.hand("time", "press"), r.d.hand("second", "up");
+    r.d.hand("pad1", "press");
+    await s.remove();
+    expect([there(r), s.said]).toEqual([true, { bad: true, text: expect.stringMatching(/project screen is open: leave it first/) }]);
+    expect(r.d.mistakes).toEqual([]);
+    r.d.hand("stop", "press"), r.d.hand("live", "press");
+    await until(() => !r.up());
+    await s.remove();
+    expect([there(r), s.said?.bad]).toEqual([false, false]);
+  });
+  it("switched off and on in the middle: nothing is removed on a guess, and the page says how it stands", async () => {
+    const r = await rig(), s = await ready(r), send = r.d.send.bind(r.d);
+    let n = 0;
+    r.d.send = (raw, when) => {
+      if (++n === 58) (r.d.switchOff(), setTimeout(() => r.d.switchOn(), 2000)); // a question; it takes a while to start
+      send(raw, when);
+    };
+    await s.remove();
+    expect([there(r), s.said, r.d.mistakes]).toEqual([true, { bad: true, text: expect.stringMatching(/switched off and on|stopped answering/) }, []]);
+    r.d.send = send;
+    await until(() => r.u.info && !s.closed);
+    await s.remove();
+    expect([there(r), s.said?.bad, r.d.mistakes]).toEqual([false, false, []]);
+  }, 30_000);
 });

@@ -17,6 +17,15 @@ export const reachable = (n: string) => FOUND.test(n) && plain(n);
 /** The card doesn't tell big letters from small ones. */
 export const alike = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
+/** Can this path be used from here? Its length counts too. */
+export function usable(path: string): boolean {
+  try {
+    return parts(path).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 /** The parts of a path, checked. `making`: a file or folder of that name is to be made. */
 export function parts(path: string, making = false): string[] {
   const p = path.startsWith("/") ? path.slice(1).split("/") : [""];
