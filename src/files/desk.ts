@@ -1,10 +1,10 @@
 /** The Card tab's state: the card's projects, those from the computer that wait to go there, and the backup. */
 import { projectsIn, projectsInZip, zipCard, zipProject, type Found } from "../card/index.js";
-import { CardError, type Project } from "../contracts.js";
+import { CardError, type CardService, type Project } from "../contracts.js";
 import { DEMO_MARK } from "../demo/files.js";
 import { saveFile, type Given } from "./save.js";
 import { count, shown } from "./text.js";
-import { onePer, open, Work, why, type LocalFile, type Save } from "./work.js";
+import { clean, onePer, open, Work, why, type LocalFile, type Save } from "./work.js";
 
 export interface OnCard {
   name: string;
@@ -34,6 +34,8 @@ export class Desk extends Work {
   /** from the computer */
   waiting: Waiting[] = [];
   asking: Leaving | null = null;
+  /** a project whose name is taken on the card: said beside its name, where another can be typed */
+  private taken: { w: Waiting; name: string; card: CardService | null } | null = null;
 
   /** null: the card hasn't been read. */
   get projects(): readonly OnCard[] | null {
@@ -63,12 +65,16 @@ export class Desk extends Work {
   }
   async backUp() {
     const day = new Date(), two = (n: number) => String(n).padStart(2, "0");
-    await this.service("Backing up the card", async (c, o) => {
+    const ok = await this.service("Backing up the card", async (c, o) => {
       const parts = await zipCard(c, o, day);
       const name = `${this.called("pyramid-card")}-${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.zip`;
       (this.save as SaveParts)(name, parts);
       this.said = { text: `The whole card was given to the browser as ${name}. Look that it is there before you rely on it.`, bad: false };
-    });
+    }, "Stopped, so no backup was made. Nothing on the card was changed.");
+    const e = this.failed;
+    if (ok || !e || e.fault === "stopped") return;
+    this.say(e.fault === "lost" ? "The Pyramid stopped answering, so no backup was made. Nothing on the card was changed. When it answers again, back up once more."
+      : `${why(e)} No backup was made.`, true);
   }
   ask(p: OnCard | null) {
     this.asking = p && { p, files: null, as: `${this.called(p.name)}.zip`, given: "no", rest: false };
@@ -108,7 +114,7 @@ export class Desk extends Work {
         throw e;
       }
       this.list = this.list.filter((x) => x.name !== p.name);
-    });
+    }, `Stopped. ${shown(p.name)} is still on the card.`);
     if (ok) this.say(`${shown(p.name)} was removed from the card.${files.size ? ` Its copy is ${a.as}.` : ""}`);
   }
   /** Zips, or the files of one project. */
@@ -145,6 +151,12 @@ export class Desk extends Work {
     this.waiting = this.waiting.map((x) => (x === w ? { ...w, name: name.replace(/[^A-Za-z0-9_ ]/g, "").slice(0, 16) } : x));
     this.tell();
   }
+  /** Why this one can't have the name it has, or null. */
+  clash(w: Waiting): string | null {
+    const t = this.taken;
+    if (t?.w !== w || t.card !== this.app.card) return null;
+    return `There is a project ${t.name} on the card already, so nothing was changed. Type another name for this one here. Or, to have it in the place of the old one, first take that off${this.read ? " with Remove…" : ": read the card, then Remove…"} (you keep a copy).`;
+  }
   drop(w: Waiting) {
     this.waiting = this.waiting.filter((x) => x !== w);
     this.tell();
@@ -152,12 +164,20 @@ export class Desk extends Work {
   async put(w: Waiting) {
     if (this.app.unit?.kind !== "demo" && isDemo(w.files)) return this.say("This project comes from the demo unit and isn't a real one: it can't go on a Pyramid.", true);
     const name = w.name.trim();
+    this.taken = null;
     if (!name) return this.say("Give the project a name first.", true);
     const ok = await this.service(`Writing ${name}`, async (c, o) => {
       await c.putProject(name, w.files, o);
       this.waiting = this.waiting.filter((x) => x !== w);
       if (this.read) this.list = [...this.list, { name, files: w.files.size, bytes: [...w.files.values()].reduce((n, d) => n + d.length, 0) }];
-    });
+    }, `Stopped. Nothing of ${name} was left on the card.`);
+    const e = this.failed;
+    if (clean(e, "exists")) {
+      this.taken = { w, name, card: this.app.card };
+      return this.say("");
+    }
+    // the card's own answer names a folder and a file that nobody typed
+    if (clean(e, "full") && /the card (refuses|is full)/.test(e?.message ?? "")) return this.say(`${name} was not put on the card: the card is full, or protected. Nothing of it was left there.`, true);
     if (ok) this.say(`${name} is on the card, read back the same. LOAD on the Pyramid shows it.`);
   }
 }

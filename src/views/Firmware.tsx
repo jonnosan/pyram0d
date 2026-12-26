@@ -134,8 +134,8 @@ function PutUsb({ app, j }: { app: App; j: Journey }) {
         <button class="btn main" id="put-start" disabled={!on || j.running || p.is === "done"} onClick={start}>{p.is === "failed" ? "Go on" : "Put it on the card"}</button>
         {j.running && <button class="btn" id="put-stop" onClick={() => j.stop()}>Stop</button>}
       </div>
-      <div role="status" id="put-state">
-        {p.is === "running" && <><p>{g?.doing ?? "Starting"}{g?.total ? `: ${Math.floor((100 * g.done) / g.total)}%` : ""} {g && (pace.next(g) ?? "")}</p>{g?.total ? <progress max={g.total} value={g.done} /> : null}</>}
+      <div role={p.is === "running" ? undefined : "status"} id="put-state">
+        {p.is === "running" && <><span class="aloud" role="status">Putting the file on the card</span><p>{g?.doing ?? "Starting"}{g?.total ? `: ${Math.floor((100 * g.done) / g.total)}%` : ""} {g && (pace.next(g) ?? "")}</p>{g?.total ? <progress max={g.total} value={g.done} /> : null}</>}
         {p.is === "done" && <p class="good">The file is on the card, read back whole. The Pyramid still runs on the old one until the next step.</p>}
         {p.is === "failed" && <p class={p.stopped ? "" : "bad"}>{p.why}{p.left.length > 0 && ` On the card now: ${p.left.join(", ")}.`}</p>}
       </div>

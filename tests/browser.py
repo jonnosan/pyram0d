@@ -334,11 +334,11 @@ def card(v):
     p.click("#demo-hand-play")
     v.until("document.querySelector('#now')?.textContent.includes('Playing')")
     v.tab("card")
-    p.click("#card-read")
-    v.wait(".files-said.bad")
-    check(f"while it plays: {v.text('.files-said.bad')[:80]}", "stop" in v.text(".files-said.bad").lower())
+    v.wait("#card-shut", "playing")
+    check(f"while it plays the card's buttons are dimmed, and it says why: {v.text('#card-shut')}", p.locator("#card-read").is_disabled() and p.locator("#card-backup").is_disabled())
+    p.click("#card-shut-stop")
+    check("stopped from there, they can be used", v.until("!document.querySelector('#card-read').disabled && !document.querySelector('#card-shut')"))
     v.tab("panel")
-    p.locator(f'.panel [data-code="{0xB3 << 8}"]').click()
     v.until("document.querySelector('#now')?.textContent.includes('Stopped')")
     p.evaluate("document.querySelector('#demo-box').open = true")
     p.check("#fault-card")
@@ -438,6 +438,7 @@ def traffic(v):
     p.click("#syx-save")
     check(f"saved: {said(v, 'Saved on the card as DUMP001.SYX')}", True)
     v.p.locator(".pick", has_text="DUMP001.SYX").wait_for(timeout=20000)
+    check(f"the new file is chosen, with what the Pyramid said of it: {v.text('#syx-caught p')}", "24 messages" in v.text("#syx-caught") and "DUMP001.SYX" in v.text("tr.sel"))
     v.shot("sysex-saved")
     p.locator(".pick", has_text="DUMP001.SYX").click()
     v.wait("#syx-report", "24, all whole")
@@ -473,7 +474,7 @@ def traffic(v):
     p.click("#demo-dump")
     v.wait("#syx-live", "Receiving from USB")
     v.tab("panel")
-    v.wait("#panel-busy", "listening for a dump")
+    v.wait("#panel-sysex", "buttons here wait")
     check("over USB the panel is read on, and its buttons wait", True)
     v.shot("panel-while-listening")
     v.tab("sysex")
@@ -557,6 +558,7 @@ def log(v):
         v.wait("text=Copied")
         clip = p.evaluate("navigator.clipboard.readText()")
         check(f"copied: {clip.splitlines()[0]}", clip.startswith("pyram0d 0.") and "4.03-M" in clip and "Mozilla" in clip)
+        check("with what the page itself said", "page: There is no card in the Pyramid" in clip and "holds no" not in clip)
     p.uncheck("#polls")
     p.click("#log-clear")
     check("cleared", p.locator(".log li", has_text="Card work").count() == 0)
@@ -564,7 +566,7 @@ def log(v):
 
 def help_page(v):
     v.tab("help")
-    for h in ("Start", "Controls", "The Pyramid with our firmware", "Limits", "Nothing happens?", "What was tried", "More", "Privacy", "Credits"):
+    for h in ("Start", "Controls", "The Pyramid with our firmware", "What each button does", "Nothing happens?", "Limits", "What was tried", "More", "Privacy", "Credits"):
         if not v.p.locator(f"h2:text-is('{h}')").is_visible():
             check(f"help has {h}", False)
     if v.p.url.startswith("http"):
@@ -1070,6 +1072,162 @@ def demo_first(browser, width=1280, height=800):
     v.end()
 
 
+def in_use(browser, width, height):
+    """What a player does with it: links and Back, the keyboard, a phone, a lead that is out, and names not kept yet."""
+    v = Visit(browser, f"{SITE}#help-nothing", width, height, f"use-{width}")
+    p = v.p
+    key = lambda c: p.locator(f'.panel [data-code="{c}"]')
+    top = lambda sel: p.evaluate(f"Math.round(document.querySelector({json.dumps(sel)}).getBoundingClientRect().top)")
+    focus = lambda: p.evaluate("document.activeElement.id || document.activeElement.getAttribute('aria-label') || document.activeElement.tagName")
+    seen = lambda sel: p.evaluate(f"(() => {{ const r = document.querySelector({json.dumps(sel)})?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight + 1 }})()")
+    check(f"a link to a part of Help opens it there ({top('#help-nothing')} px)", 0 <= top("#help-nothing") < 40)
+    p.click(".parts >> text=Limits")
+    check("the list of parts leads on", 0 <= top("#help-limits") < 40 and p.url.endswith("#help-limits"))
+    check("each button is listed, with its computer key", p.locator(".buttons tbody tr").count() == 23 and "Space" in v.text("#help-buttons"))
+    v.tab("panel")
+    check("with nothing connected it says so above the keys", seen("#only-drawn"))
+    v.tab("start")
+    p.click("#demo")
+    v.wait("#now", "mode")
+    for want in ("start", "panel", "help"):
+        p.go_back()
+        check(f"Back: {want}", v.until(f"document.querySelector('[role=tab][aria-selected=true]').id === 'tab-{want}'") and "Demo unit" in v.text("header"))
+    for _ in range(5):
+        p.go_back()
+        p.wait_for_timeout(120)
+    check(f"Back again and again: still this page, and still connected ({p.url.rsplit('/', 1)[-1]})", p.url.startswith(SITE) and "PyraOS 4.03-M6" in v.text("header"))
+    v.tab("panel")
+    # the encoder that was clicked is the one that the arrows turn
+    p.locator(".panel .encoder").nth(1).click()
+    p.wait_for_timeout(400)
+    p.keyboard.press("ArrowUp")
+    p.mouse.click(3, 3)
+    p.wait_for_timeout(200)
+    p.keyboard.press("ArrowUp")
+    p.wait_for_timeout(400)
+    v.tab("midi-log")
+    v.wait(".log li", "DATA turned right")
+    check("the arrows turn the encoder that was clicked, and DATA after a click elsewhere", p.locator(".log li", has_text="encoder 1 turned right a step").count() == 2 and p.locator(".log li", has_text="DATA turned right a step").count() == 2)
+    v.tab("panel")
+    if width < 500:
+        p.wait_for_timeout(300)  # a tab that opens goes to its top first
+        p.evaluate("scrollBy(0, document.querySelector('.panel .touch').getBoundingClientRect().top - innerHeight + 60)")
+        p.wait_for_timeout(200)
+        check("on a phone the screen and all 16 pads are in sight together", all(p.evaluate("(c) => { const r = document.querySelector(`.panel [data-code=\"${c}\"] .cap`).getBoundingClientRect(); return r.top >= document.querySelector('.unit-top').getBoundingClientRect().bottom - 1 && r.bottom <= innerHeight }", 0x9000 | i) for i in range(16)) and seen(".panel .pixels"))
+        v.shot("pads", False)
+        p.evaluate("scrollTo(0, 0)")
+    # the focus mark on a lit key
+    key(0xB2 << 8).focus()
+    p.keyboard.press("Tab")
+    p.keyboard.press("Shift+Tab")
+    check("a focus mark of its own, whatever the light", p.evaluate("getComputedStyle(document.activeElement.querySelector('.cap')).outlineColor") == "rgb(255, 255, 255)")
+    p.mouse.click(3, 3)
+    # keys stay where they are when the page has something to say
+    v.tab("sysex")
+    p.click("#syx-read")
+    p.locator(".pick", has_text="TUNINGS.SYX").click()
+    v.wait("#syx-report")
+    v.tab("panel")
+    was = top(".panel [data-code='61440']")
+    v.tab("sysex")
+    p.click("#syx-send")
+    doing(v, "sending")
+    v.tab("panel")
+    v.wait("#panel-sysex", "message")
+    check(f"while a file goes out the panel says so: {v.text('#panel-sysex')}", "TUNINGS.SYX" in v.text("#panel-sysex") and top(".panel [data-code='61440']") == was)
+    v.shot("panel-sending", False)
+    key(0xB3 << 8).click()
+    check("STOP ends it, as it says", v.until("!document.querySelector('#panel-sysex') || !/Sending/.test(document.querySelector('#panel-sysex').textContent)"))
+    v.wait("#now", "mode")
+    p.evaluate("document.querySelector('#demo-box').open = true")
+    was = top(".panel [data-code='61440']")
+    p.evaluate("document.querySelector('#demo-hand-listen').click()")
+    v.wait("#sysex-going-on")
+    check("begun on the Pyramid: shown below the drawing, and the keys don't move", top(".panel [data-code='61440']") == was and "Begun on the Pyramid" in v.text("#syx-found"))
+    v.shot("panel-listening")
+    p.click("#syx-stop")
+    v.until("!document.querySelector('#sysex-going-on')")
+    # the card by the keyboard alone
+    v.wait("#now", "mode")
+    v.tab("card")
+    check("SAVE/LOAD is left again, and the card can be used", v.until("!document.querySelector('#card-read').disabled"))
+    p.wait_for_timeout(200)  # faster than any hand, the panel's keys would still be listened to
+    p.locator("#card-read").focus()
+    p.keyboard.press("Enter")
+    v.wait("#projects")
+    check(f"after a job the focus is where it was: {focus()}", v.until("document.activeElement.id === 'card-read'", 1000))
+    p.get_by_role("button", name="Remove COPPER").focus()
+    p.keyboard.press("Enter")
+    check("the question has the focus and is in sight", v.until("document.activeElement.id === 'card-copy'", 1000) and seen("#card-asking"))
+    p.keyboard.press("Escape")
+    check(f"Escape is no, and back to the row: {focus()}", v.until("document.activeElement.ariaLabel === 'Remove COPPER'", 1000) and p.locator("#card-asking").count() == 0)
+    p.keyboard.press("Enter")
+    v.until("document.activeElement.id === 'card-copy'", 1000)
+    p.keyboard.press("Enter")
+    v.wait("#card-keep")
+    check("read: on to its copy", v.until("document.activeElement.id === 'card-keep'", 1000))
+    with p.expect_download():
+        p.keyboard.press("Enter")
+    v.wait("#card-remove-yes")
+    check("a second Enter would not remove it", v.until("document.activeElement.id === 'card-keep'", 1000))
+    p.locator("#card-remove-yes").focus()
+    p.keyboard.press("Enter")
+    v.wait(".files-said", "COPPER was removed")
+    check("removed: the focus goes to the words about it", v.until("document.activeElement.id === 'said-ok'", 1000) and seen("#said-ok"))
+    p.keyboard.press("Enter")
+    check("OK takes them away", p.locator("#said-ok").count() == 0)
+    # stopped in the middle, and then with its lead out
+    p.click("#card-backup")
+    v.wait(".files-said progress")
+    said_aloud = p.evaluate("[...document.querySelectorAll('#view [role=status]')].map((e) => e.textContent).join()")
+    check(f"read aloud is only what began: {said_aloud}", "Backing up" in said_aloud and "%" not in said_aloud)
+    p.click("#job-stop")
+    v.wait(".files-said", "no backup was made")
+    check("stopped: it says what became of it", "Nothing on the card was changed" in v.text(".files-said"))
+    p.click("#card-backup")
+    v.wait(".files-said progress")
+    p.evaluate("document.querySelector('#tab-panel').click()")
+    p.evaluate("document.querySelector('#fault-lead').click()")
+    v.tab("card")
+    p.click("#job-stop")
+    check(f"lead out, Stop pressed: {v.text('#job-stop')}", v.text("#job-stop") == "Stopping…" and p.locator("#job-stop").is_disabled())
+    check("and it says that it waits", v.until("/Waiting for the Pyramid to answer/.test(document.querySelector('.files-said').textContent)", 3000))
+    v.shot("stopping")
+    v.wait(".files-said.bad", "so no backup was made", ms=90000)
+    syx_fault(v, "#fault-lead", False)
+    v.tab("panel")
+    v.wait("#now", "mode")
+    # names that are nowhere else
+    v.tab("instruments")
+    p.click("#def-read")
+    p.locator(".pick", has_text="DEMOSYNT").click()
+    p.locator('[aria-label="Controller 74"]').fill("BRIGHT")
+    asked = []
+    p.on("dialog", lambda d: (asked.append(d.type), d.dismiss()))
+    try:
+        p.reload(timeout=2500)
+    except Exception:
+        pass  # it stays, since the question was answered with no
+    check(f"names not kept yet: the browser asks before a reload {asked}", asked == ["beforeunload"] and p.locator('[aria-label="Controller 74"]').input_value() == "BRIGHT")
+    if width < 500:
+        p.locator("#def-put").scroll_into_view_if_needed()
+        with p.expect_download():
+            p.click("#def-put")
+        v.wait(".files-said", "is on the card")
+        p.wait_for_timeout(200)
+        check("on a phone: how it went is in sight, though the button is far below", seen(".files-said"))
+        v.shot("names-put", False)
+        p.set_viewport_size({"width": 320, "height": 568})
+        v.tab("card")
+        p.click("#card-read")
+        v.wait("#projects")
+        tall = p.evaluate("[...document.querySelectorAll('.files.stack .btn')].filter((b) => b.getBoundingClientRect().height > 50).map((b) => b.textContent)")
+        check(f"at 320 px no button breaks inside a word {tall}", not tall)
+        v.shot("card-320")
+    v.clean()
+    v.end()
+
+
 def no_midi(browser):
     v = Visit(browser, "about:blank", 390, 844, "no-midi")
     v.ctx.add_init_script("delete Navigator.prototype.requestMIDIAccess; delete navigator.requestMIDIAccess")
@@ -1119,6 +1277,8 @@ RUNS = {
     "demo-first": demo_first,
     "demo-first-390": lambda b: demo_first(b, 390, 844),
     "no-midi": no_midi,
+    "use-1280": lambda b: in_use(b, 1280, 800),
+    "use-390": lambda b: in_use(b, 390, 844),
 }
 with sync_playwright() as pw:
     chrome = pw.chromium.launch(channel="chrome", headless=True)

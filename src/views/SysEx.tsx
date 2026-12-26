@@ -2,12 +2,12 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { App, SysexReport } from "../contracts.js";
 import { shelf, type Going, type Kept, type Shelf } from "../files/shelf.js";
-import { traffic, whyNotSend, type Traffic } from "../files/traffic.js";
+import { traffic, TRAFFIC, whyNotSend, type Traffic } from "../files/traffic.js";
 import { count, kb, shown, takes } from "../files/text.js";
 import { OURS } from "../firmware/index.js";
 import { badAdvice, damageWords, MOST, OUTPUTS, PAGE, secondsLeft, type Input, type Output } from "../librarian.js";
 import { Go, Untested } from "./bits.js";
-import { DropCard, PickFiles, Said, useWork } from "./files-common.js";
+import { DropCard, PickFiles, Question, Said, Shut, useWork } from "./files-common.js";
 
 const time = (s: number) => (s < 1 ? "under 1 s" : s < 120 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
 const holds = (r: SysexReport | null) => (r ? `${r.maker.replace(/ \([0-9A-F ]+\)$/, "")} · ${count(r.messages.length, "message")}${r.whole ? "" : ", damaged"}` : "");
@@ -44,8 +44,9 @@ export function Live({ app, t }: { app: App; t: Traffic }) {
   const bad = got && (doing === "listening" || doing === "got") ? damageWords(got.damage) : "";
   return (
     <div class="card live" ref={box} id="syx-live" data-doing={doing}>
-      {t.found && doing !== "closing" && <p class="mute" id="syx-found">{t.found === "back" ? "The Pyramid answers again. It went on by itself." : "This page didn't begin it: it was going on already, or somebody began it on the Pyramid."}</p>}
-      <p role="status"><b>{t.now}</b></p>
+      {t.found && doing !== "closing" && <p class="mute" id="syx-found">{t.found === "back" ? "The Pyramid answers again. It went on by itself." : "Begun on the Pyramid or on its panel here, or before you connected."}</p>}
+      <p><b>{t.now}</b></p>
+      <span class="aloud" role="status">{doing === "open" ? "The Pyramid shows its SysEx page" : TRAFFIC[doing]}</span>
       {doing === "sending" && !!sent?.total && <><progress max={sent.total} value={sent.done} aria-label="Sent" /><p class="mute">{sent.state === PAGE.stopping ? "" : left(secondsLeft(sent))}</p></>}
       {doing === "listening" && !!got?.bytes && <p>Press Stop when the other unit has finished: the Pyramid can't know when a dump is over.</p>}
       {doing === "listening" && !got?.bytes && <p class="mute">{usb ? "It sends to the Pyramid's port, as to any other MIDI unit." : "Start it on the other unit; its manual calls it bulk dump, SysEx dump or transmit."} Notes and controllers from there don't reach the Pyramid meanwhile, but a clock does.</p>}
@@ -134,28 +135,28 @@ function Catch({ app, t }: { app: App; t: Traffic }) {
 /** Taking a file off, one step after the other, as a project on the Card tab: read it, keep the copy, say that it is there, remove it. */
 function Leave({ s, a }: { s: Shelf; a: Going }) {
   const off = !!s.closed || !!s.busy, { f, given } = a, name = shown(f.name);
-  const no = <button class="btn small" id="syx-keep-it" disabled={!!s.busy} onClick={() => s.ask(null)}>Keep it on the card</button>;
+  const no = <button class="btn small" id="syx-keep-it" data-here={f.bytes && !f.bytes.length ? "" : undefined} disabled={!!s.busy} onClick={() => s.ask(null)}>Keep it on the card</button>;
   return (
-    <div class="files-said" role="alertdialog" aria-label="Remove a file" id="syx-asking">
+    <Question id="syx-asking" label="Remove a file" stage={`${!!f.bytes} ${given}`} no={s.busy ? null : () => s.ask(null)}>
       {!f.bytes ? (
         <>
           Remove {name} from the card? First the page reads it, {takes(f.size)}, and you keep a copy.
-          <div class="row"><button class="btn small" id="syx-copy" disabled={off} onClick={() => void s.copy()}>Read it for the copy</button>{no}</div>
+          <div class="row"><button class="btn small" id="syx-copy" data-here="" disabled={off} onClick={() => void s.copy()}>Read it for the copy</button>{no}</div>
         </>
       ) : given === "no" ? (
         <>
           Remove {name} from the card? The page has read it: keep the copy now. Nothing has been removed yet.
-          <div class="row"><button class="btn small main" id="syx-keep" disabled={!!s.busy} onClick={() => void s.keepCopy()}>Save the copy…</button>{no}</div>
+          <div class="row"><button class="btn small main" id="syx-keep" data-here="" disabled={!!s.busy} onClick={() => void s.keepCopy()}>Save the copy…</button>{no}</div>
         </>
       ) : (
         <>
           {!f.bytes.length ? `There is nothing in ${name}.` : given === "saved" ? <>The copy was saved as {name}, or the name you gave it, where you chose.</>
             : <>Is {name} in your downloads? The page can't see that, and the browser may have refused it. Look before you go on: after this it is the only copy.</>}
           <div class="row"><button class="btn small" id="syx-remove-yes" disabled={off} onClick={() => void s.remove()}>{given === "given" ? "It is there: remove it from the card" : "Remove it from the card"}</button>
-            {f.bytes.length > 0 && <button class="btn small" id="syx-keep" disabled={!!s.busy} onClick={() => void s.keepCopy()}>Save the copy again…</button>}{no}</div>
+            {f.bytes.length > 0 && <button class="btn small" id="syx-keep" data-here="" disabled={!!s.busy} onClick={() => void s.keepCopy()}>Save the copy again…</button>}{no}</div>
         </>
       )}
-    </div>
+    </Question>
   );
 }
 
@@ -165,7 +166,7 @@ export function SysexView({ app }: { app: App }) {
   const row = (f: Kept, here: boolean) => (
     <tr key={`${here}${f.name}`} class={f === sel ? "sel" : ""}>
       <td><button class="pick" aria-pressed={f === sel} disabled={!!s.busy} onClick={() => void s.look(f)}>{shown(f.name)}{here && <small>on this computer</small>}{!here && /\.bad$/i.test(f.name) && <small>came in damaged</small>}</button></td>
-      <td>{holds(f.report) || <span class="mute">not opened</span>}</td>
+      <td>{holds(f.report) || f.caught?.replace(/, damaged:.*/, ", damaged") || <span class="mute">not opened</span>}</td>
       <td class="size">{kb(f.size)}</td>
       <td>{here
         ? <>
@@ -174,7 +175,7 @@ export function SysexView({ app }: { app: App }) {
           </>
         : <>
             <button class="btn small" disabled={!!s.busy} aria-label={`Save ${shown(f.name)} to the computer`} onClick={() => void s.toComputer(f)}>Save to computer</button>{" "}
-            <button class="btn small" disabled={!!shut || !!s.busy} aria-label={`Remove ${shown(f.name)}`} onClick={() => s.ask(f)}>Remove…</button>
+            <button class="btn small" disabled={!!shut || !!s.busy} aria-label={`Remove ${shown(f.name)}`} data-asked={s.asking?.f === f ? "" : undefined} onClick={() => s.ask(f)}>Remove…</button>
           </>}</td>
     </tr>
   );
@@ -195,7 +196,7 @@ export function SysexView({ app }: { app: App }) {
           {s.asking && <Leave s={s} a={s.asking} />}
           {files && files.length > 0 && <p class="mute">Remove takes a file off the card, after you have kept a copy. <Untested id="remove" /></p>}
           {files && !files.length && <p>There are no .syx files on the card yet.</p>}
-          {shut && <p class="mute" id="syx-shut">{shut} You can look into files from this computer without it.</p>}
+          <Shut w={s} app={app} id="syx-shut" more=" You can look into files from this computer without it." />
           <div class="row">
             <button class={`btn ${files ? "" : "main"}`} id="syx-read" disabled={!!shut || !!s.busy} onClick={() => void s.refresh()}>{files ? "Read again" : "Read the card"}</button>
             <PickFiles id="syx-pick" accept=".syx,.SYX" main={!!files} take={(f) => void s.take(f)}>{shut ? "Open files…" : "Put files on the card…"}</PickFiles>
@@ -205,6 +206,12 @@ export function SysexView({ app }: { app: App }) {
         <div class="card">
           <h2>{sel ? shown(sel.name) : "Look inside a file"}</h2>
           {!sel && <p class="mute">Whose it is, whether it is whole, and how long it takes to send.</p>}
+          {sel && !r && sel.caught && (
+            <div id="syx-caught">
+              <p>Caught just now: {sel.caught}.{/\.bad$/i.test(sel.name) ? "" : " The Pyramid read it back and found it the same."}</p>
+              <div class="row"><button class="btn" id="syx-look" disabled={!!shut || !!s.busy} onClick={() => void s.look(sel)}>Look inside</button><span class="mute">Reads it over USB, {takes(sel.size)}. Do that before you send it.</span></div>
+            </div>
+          )}
           {r && (
             <table class="report" id="syx-report"><tbody>
               <tr><td>Maker</td><td>{r.maker}</td></tr>

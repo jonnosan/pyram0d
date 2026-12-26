@@ -6,7 +6,7 @@ import { editor, type Editor } from "../files/editor.js";
 import { PLACES } from "../files/reader.js";
 import { count, shown } from "../files/text.js";
 import { Untested } from "./bits.js";
-import { DropCard, PickFiles, Said, useWork } from "./files-common.js";
+import { DropCard, PickFiles, Question, Said, Shut, useWork } from "./files-common.js";
 
 const has = (d: Definition) => [d.controls.size ? `${d.controls.size} CC` : "", d.notes.size ? count(d.notes.size, "note") : ""].filter(Boolean).join(", ") || "no names";
 
@@ -64,16 +64,16 @@ function Edit({ e }: { e: Editor }) {
         <button class="btn" id="def-remove" disabled={off} onClick={() => ask(true)}>Remove…</button>
       </div>
       {asking && (
-        <div class="files-said" role="alertdialog" aria-label="Remove">
+        <Question label="Remove" stage={String(e.copied)} no={() => ask(false)}>
           {e.removal}
           {e.copied === "given" && <p>Is the copy in your downloads? The page can't see that. Look before you go on: after this it is the only one.</p>}
           {e.copied === "saved" && <p>The copy was saved where you chose.</p>}
           <div class="row">
-            {e.copied && <button class="btn small" id="def-keep" onClick={() => void e.keepCopy()}>{e.copied === "no" ? "Save the copy…" : "Save the copy again…"}</button>}
+            {e.copied && <button class="btn small" id="def-keep" data-here="" onClick={() => void e.keepCopy()}>{e.copied === "no" ? "Save the copy…" : "Save the copy again…"}</button>}
             {e.copied !== "no" && <button class="btn small" id="def-remove-yes" onClick={() => { ask(false); void e.remove(); }}>{e.copied === "given" ? "It is there: remove it" : "Yes, remove it"}</button>}
-            <button class="btn small" onClick={() => ask(false)}>No</button>
+            <button class="btn small" data-here={e.copied ? undefined : ""} onClick={() => ask(false)}>No</button>
           </div>
-        </div>
+        </Question>
       )}
       <p class="mute" id="def-why">{blocked ?? (file.was ? "The old file stays on the card under another name, and is given to the browser too. Switch the Pyramid off and on to see the names." : "Switch the Pyramid off and on to see the names.")}</p>
     </div>
@@ -103,7 +103,7 @@ export function InstrumentsView({ app }: { app: App }) {
             )))}
           </tbody></table>
           {none.length > 0 && <p class="mute">The Pyramid also opens {none.slice(0, 5).map((f) => shown(e.nameOf(f))).join(", ")}{none.length > 5 ? " and more" : ""}, with no instrument in {none.length === 1 ? "it" : "them"}.</p>}
-          {shut && <p class="mute" id="def-shut">{shut} You can make and open files without it.</p>}
+          <Shut w={e} app={app} id="def-shut" more=" You can make and open files without it." />
           <div class="row">
             <button class={`btn ${e.read ? "" : "main"}`} id="def-read" disabled={!!shut || !!e.busy} onClick={() => void e.refresh()}>{e.read ? "Read again" : "Read the card"}</button>
             <button class="btn" id="def-new" disabled={!!e.busy} onClick={() => e.create()}>New</button>

@@ -33,6 +33,8 @@ tr.sel td { background: #2b2816; }
   .files.stack td { border: 0; } .files.stack td:last-child { grid-column: 1 / -1; text-align: left; padding-top: 0; }
   .files td:last-child .btn { width: 100%; max-width: 104px; margin: 2px 0; padding: 4px 6px; font-size: 13px; }
   .files.stack td:last-child .btn { width: auto; max-width: none; }
+  .files.stack tr.clash { grid-template-columns: 1fr; } .files.stack tr.clash td { padding: 0 3px 8px; }
 }
-.live { border-color: var(--accent); } .live p { margin: 6px 0; } .live progress { width: 100%; accent-color: var(--accent); }
+.unit + #sysex-going-on { margin-top: 14px; } .live { border-color: var(--accent); } .live p { margin: 6px 0; } .live progress { width: 100%; accent-color: var(--accent); }
 .files-said > p { margin: 0; } .files-said > .row { margin-top: 8px; }
+.said-ok { margin: -4px 0 14px; } tr.clash td { text-align: left !important; } tr.clash p { margin: 0; }

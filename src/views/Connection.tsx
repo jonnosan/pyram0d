@@ -95,8 +95,9 @@ export function Connection({ app }: { app: App }) {
     </div>
   );
   const t = useWork(traffic(app));
-  // Its own tab shows it anyway. Elsewhere only what the owner may not know of: it was going on before this page came
-  const found = app.tab !== "SysEx" && t.found && t.doing !== "" && (
+  // Its own tab shows it anyway, and the Panel tab below the drawing, so that this doesn't move under somebody's hand. Elsewhere only what the
+  // owner may not know of: it was going on before this page came
+  const found = app.tab !== "SysEx" && app.tab !== "Panel" && t.found && t.doing !== "" && (
     <div id="sysex-going-on"><Live app={app} t={t} /></div>
   );
   return <>{unfinished}<Trouble app={app} />{found}</>;

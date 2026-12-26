@@ -17,6 +17,7 @@ export const BugReport = ({ app, children = "report a bug" }: { app: App; childr
 export const FirmwareSource = ({ children }: { children: ComponentChildren }) => <Out to={`${GH}pyram0d/tree/main/firmware`}>{children}</Out>;
 export const PageSource = ({ children }: { children: ComponentChildren }) => <Out to={`${GH}pyram0d`}>{children}</Out>;
 export const Notes = ({ children }: { children: ComponentChildren }) => <Out to={`${GH}jtx-undocumented-midi-details/tree/main/pyramid`}>{children}</Out>;
+export const Manual = ({ children }: { children: ComponentChildren }) => <Out to="https://squarp.net/legacy/pyramid/">{children}</Out>;
 export const SquarpPage = () => <Out to={SQUARP_PAGE}>Squarp's firmware page</Out>;
 
 /** What you see, what to try. `only`: these, in this order. */

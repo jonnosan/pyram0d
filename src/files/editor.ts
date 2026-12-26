@@ -1,5 +1,6 @@
 /** The Instruments tab's state: the definition files of the card's root, and new ones that aren't there yet. */
 import { CardError, type CardPath, type Definition, type OpenCard, type Problem } from "../contracts.js";
+import { askBeforeLeaving } from "../leaving.js";
 import { definitionFiles, faults, LARGEST } from "./definitions.js";
 import { isRead, PLACES, unitReads } from "./reader.js";
 import { saveFile, type Given } from "./save.js";
@@ -29,6 +30,12 @@ export class Editor extends Work {
   /** a file on its way off the card, and what became of its copy */
   leaving: { file: DefFile; given: Given } | null = null;
 
+  /** files as they were given to the browser to keep, or came from the computer: an edit makes another one of them */
+  private readonly kept = new WeakSet<DefFile>();
+  /** Would a closed tab take names with it that are nowhere else? */
+  get unsaved() {
+    return this.files.some((f) => f.changed && !this.kept.has(f));
+  }
   get selected() {
     const s = this.sel;
     const d = s && this.files.includes(s.file) ? s.file.definitions[s.at] : undefined;
@@ -68,6 +75,7 @@ export class Editor extends Work {
   edit(change: Partial<Definition>) {
     const s = this.selected;
     if (!s || this.busy) return;
+    this.said = null; // it was about the file as it was
     this.swap(s.file, { ...s.file, changed: true, definitions: s.file.definitions.map((d, i) => (i === s.at ? { ...d, ...change } : d)) });
   }
   /** "" takes the name away. */
@@ -121,7 +129,9 @@ export class Editor extends Work {
       const base = stem(f.name) || "instrument";
       let n = 1, name = `${base}.txt`;
       while (this.files.some((o) => equal(this.nameOf(o), name))) name = `${base}${++n}.txt`;
-      this.add({ name, was: null, ...p, changed: true, places: 0, demo: false });
+      const file: DefFile = { name, was: null, ...p, changed: true, places: 0, demo: false };
+      this.kept.add(file);
+      this.add(file);
     }
     this.say(bad.slice(0, 5).join(" "), bad.length > 0);
   }
@@ -130,6 +140,8 @@ export class Editor extends Work {
     if (!f) return;
     try {
       this.save(this.nameOf(f), definitionFiles.format(f.definitions, f.rest));
+      this.kept.add(f);
+      this.tell();
     } catch (e) {
       this.say((e as Error).message, true);
     }
@@ -156,7 +168,11 @@ export class Editor extends Work {
         if (!f.changed) continue;
         const i = found.findIndex((o) => f.was && f.name && equal(o.name ?? "", f.name) && o.demo === f.demo && same(o.was ?? new Uint8Array(0), f.was));
         if (i >= 0) found[i] = f;
-        else mine.push(f.was ? { ...f, name: null, was: null, places: 0 } : f);
+        else {
+          const its = f.was ? { ...f, name: null, was: null, places: 0 } : f;
+          if (this.kept.has(f)) this.kept.add(its);
+          mine.push(its);
+        }
       }
       this.files = [...found, ...mine];
       this.from = card;
@@ -215,7 +231,7 @@ export class Editor extends Work {
       if (!was) return c.put(root(name), bytes);
       old = await this.setAside(c, name, was);
       await c.replace(root(name), bytes, was);
-    });
+    }, was ? "Stopped." : `Stopped. Nothing of ${shown(name)} was left on the card.`);
     if (ok) {
       this.swap(f, this.fromCard(name, bytes, f.demo));
       this.say(`${shown(name)} is on the card, read back the same. Switch the Pyramid off and on to see the names.${old ? ` The old file stays on the card as ${shown(old)}, which the Pyramid doesn't read, and was given to the browser too.` : was ? " The old file was given to the browser." : ""}`);
@@ -259,4 +275,8 @@ export class Editor extends Work {
     this.tell();
   }
 }
-export const editor = onePer((app) => new Editor(app, saveFile));
+export const editor = onePer((app) => {
+  const e = new Editor(app, saveFile);
+  askBeforeLeaving(e, () => e.unsaved);
+  return e;
+});

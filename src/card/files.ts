@@ -783,7 +783,7 @@ export class Files implements OpenCard {
       } catch (e) {
         const order = (f: string) => (f === CORE ? 0 : f === CORE_NEW ? 1 : 2);
         const clean = await this.undo(dir, [...made].sort((a, b) => order(a) - order(b)), true);
-        throw clean ? also(e, [], `The unfinished ${shown(dir)} was taken off the card again.`) : also(e, [dir.slice(1)], `${shown(dir)} is still on the card, unfinished: don't load it, take it off.`);
+        throw clean ? also(e, [], `Nothing of ${name} was left on the card.`) : also(e, [dir.slice(1)], `${shown(dir)} is still on the card, unfinished: don't load it, take it off.`);
       }
     });
   }
