@@ -4,6 +4,7 @@
  *
  *  It is not built on the kit's `Simulator`: that one answers in the loop in which it takes a command, and here a card routine takes its own
  *  time, during which nothing else is answered. Nothing runs while nobody asks: the player's place is worked out from the time. */
+import { featuresOf } from "../contracts.js";
 import type { CardPath, Demo, DemoFaults, DemoOptions, MakeDemo } from "../contracts.js";
 import { later } from "../../kit/src/core/timer.js";
 import { keyCode, panelWord, pressWord, releaseWord, turnCode, ENCODERS } from "../keys.js";
@@ -292,6 +293,7 @@ class DemoUnit implements Demo {
     else this.ccm.set(Array.from(b), a - CCM);
   }
   private look(a: number, n: number): Uint8Array | null {
+    if (n === 1 && featuresOf(this.firmware)?.sendsSysex && (at.WAITING as readonly number[]).includes(a)) return Uint8Array.of(a === at.WAITING[0] && this.calling ? 1 : 0);
     const inRam = a >= at.RAM.from && a + n <= at.RAM.to;
     if (!inRam && ![...HERE, ...this.ours].some(([from, len]) => a >= from && a + n <= from + len)) {
       this.note(`reading ${hex(a)} (+${n}): not known to be safe`);

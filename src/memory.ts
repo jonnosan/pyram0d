@@ -16,7 +16,7 @@ import { sleep } from "../kit/src/core/timer.js";
 import { LostReply, NotWhole, Restarted, type Borrowed, type Memory, type MemoryTimes } from "./contracts.js";
 import { Fence, inRam, type Followed } from "./fence.js";
 import { librarian, type Entry, type Librarian } from "./librarian.js";
-import { ADDON, ADDON_SIG, FAT, FREE, HEAP, HEAP_LEFT, HEAP_SIZE, HEAP_SPARE, HELPER, HELPER_CRC, HELPER_RUN, HEAD, HEAD_LEN, HW_VERSION, MALLOC, type FatCall } from "./map.js";
+import { ADDON, ADDON_SIG, FAT, FREE, HEAP, HEAP_LEFT, HEAP_SIZE, HEAP_SPARE, HELPER, HELPER_CRC, HELPER_RUN, HEAD, HEAD_LEN, HW_VERSION, MALLOC, WAITING, type FatCall } from "./map.js";
 import { crc32, decode, encode, PEEK_MAX, POKE_MAX, u32le } from "./protocol.js";
 
 const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.from(a).every((v, i) => v === b[i]);
@@ -115,8 +115,15 @@ export class UnitMemory implements Memory {
   async calm(x: Exchange): Promise<void> {
     if (this.owns) throw new Error("not while memory is borrowed");
     if (!this.unsure) return;
-    // An old answer may still be on its way. While the unit listens at USB only questions may be asked, and none of `settle`'s: answers come in
-    // order, so one that hasn't come after a question's answer and a pause never does.
+    // An old answer may still be on its way. While the unit listens at USB only questions may be asked, and none of `settle`'s. A call may still
+    // wait for the unit to be done with its card; once it has begun, its answer is there within the pause, and before the second question's.
+    if (this.pages)
+      for (const end = performance.now() + this.times.card; ; await sleep(this.times.quiet / 4)) {
+        let waits = 0;
+        for (const a of WAITING) waits += (await this.peek(x, a, 1))[0] ?? 0;
+        if (!waits) break;
+        if (performance.now() > end) throw new NoAnswer();
+      }
     await x(PING.message, PING.match, 3 * this.times.call);
     await sleep(this.times.quiet);
     await x(PING.message, PING.match, 3 * this.times.call);

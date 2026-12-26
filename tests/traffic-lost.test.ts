@@ -133,7 +133,7 @@ it("the page goes while it holds a key down on the unit: the key is let go", asy
     await until(() => keys.length === 1);
     expect(keys[0]! & 0xff).toBe(STOP);
     gone.dispatchEvent(new Event("pagehide"));
-    expect(keys).toHaveLength(2);
+      expect(keys).toHaveLength(2);
     expect(keys[1]).not.toBe(keys[0]);
   } finally {
     for (const m of models.splice(0)) await m.disconnect();
@@ -173,4 +173,52 @@ it("Throw away means the dump that was seen: another one, caught at the unit mea
   await t.throwAway();
   await until(() => pages.state !== PAGE.got);
   expect([dumps(), d.mistakes]).toEqual([[], []]);
+}, 60_000);
+
+it("a call that still waits for the card: nothing else goes out until it has begun, and its late answer isn't taken for the next one's", async () => {
+  const { u, spy } = await rig();
+  let waits = false, over = false;
+  const out: string[] = [];
+  const session = u.session;
+  spy((x, pass) => {
+    if (x.op === "peek" && x.address === at.WAITING[0]) out.push(over ? "free" : "waits");
+    if (x.op === "call") {
+      out.push(`${x.target === at.PANEL ? "key" : "call"} ${x.a0.toString(16)}`);
+      if (!waits) { // the first one is held back in the unit: 1.5 s, past the page's patience
+        waits = true;
+        return void setTimeout(() => ((over = true), pass()), 1500);
+      }
+    }
+    pass();
+  });
+  const { demo } = models[0]!, look = (demo as unknown as { look(a: number, n: number): Uint8Array | null }).look.bind(demo);
+  (demo as unknown as { look(a: number, n: number): Uint8Array | null }).look = (a, n) => (a === at.WAITING[0] ? Uint8Array.of(waits && !over ? 1 : 0) : look(a, n));
+  await u.press("live").catch(() => undefined);
+  const keys = out.filter((o) => o.startsWith("key"));
+  expect(keys).toHaveLength(2);
+  expect(out.indexOf(keys[1]!)).toBeGreaterThan(out.indexOf("free"));
+  await until(() => session.status.phase === "ready");
+}, 60_000);
+
+it("after a silence, a dump that begins over USB as the page asks who is there: none of its calls goes into it", async () => {
+  const { d, u, pages, spy, saveLoad } = await rig();
+  await saveLoad();
+  pages.rx.input = 2;
+  d.faults.silent = true;
+  await sleep(2600);
+  let began = false;
+  spy((x, pass) => {
+    pass();
+    if (!began && x.op === "peek" && x.address === u.memory.pages?.receiving) {
+      began = true;
+      setTimeout(() => {
+        d.hand("pad2", "press");
+        pages.dump(2, LONG, performance.now());
+      }, 30); // the call that follows at once is before it; one that waits first is not
+    }
+  });
+  d.faults.silent = false;
+  await until(() => began);
+  await sleep(2500);
+  expect(d.mistakes).toEqual([]);
 }, 60_000);

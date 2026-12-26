@@ -11,6 +11,9 @@ export const VERSION_LEN = 7; // "4.03-M6"
 /** The add-on's own list for a computer, from 4.03-M5 on: `JTX5`, the send page's status, the place for a file's name, SEND, STOP, and a number for
  *  how all of it is laid out; in M6 also the receive page's status and its four entries. The addresses are read from there, never assumed (unit). */
 export const HEAD = 0x0809b010, HEAD_LEN = 0x2c;
+/** Is a CALL taken and not begun yet? One byte for USB, one for MIDI IN. It waits there while our own page works on the card, and a PEEK is answered
+ *  all the same. From 4.03-M5 on. (code, emulator) */
+export const WAITING = [0x1000f300, 0x1000f310] as const;
 /** What such an address must lie in: our code, and the memory of ours that the firmware itself never uses. */
 export const ADDON_CODE = { from: ADDON, to: 0x080e0000 } as const;
 export const ADDON_RAM = { from: 0x1000e400, to: 0x10010000 } as const;

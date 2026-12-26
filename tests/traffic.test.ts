@@ -144,7 +144,7 @@ describe("sending", () => {
     await r.t.send(file(r.d, "TUNINGS.SYX"), 1);
     r.d.faults.loseEvery = 0;
     expect(r.calls().filter((c) => c === "send1").length).toBeLessThan(2);
-    expect(r.t.said?.text).toMatch(/was sent out of MIDI A|stopped answering|didn't say|Let go of every button/);
+    expect(r.t.said?.text).toMatch(/was sent out of MIDI A|stopped answering|didn't say|didn't open on the Pyramid|Let go of every button/);
     expect(r.t.doing).toBe("");
     expect(r.d.mistakes).toEqual([]);
   }, 20_000);

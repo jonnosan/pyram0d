@@ -173,6 +173,7 @@ class LiveUnit implements Unit {
       const l = await this.memory.librarian(x);
       features = { ...features, sendsSysex: !!l, catchesSysex: features.catchesSysex && l?.receiving != null };
       if (l?.receiving != null) {
+        await this.memory.calm(x); // first, or the call below would wait for it after the look
         // While it catches a dump over USB, anything but a few questions would become a part of that dump
         const r = receiving(await this.memory.peek(x, l.receiving, RECEIVING_LEN));
         dump = INPUTS[r.input] === "USB" && isReceiving(r.state);

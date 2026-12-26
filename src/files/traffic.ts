@@ -557,7 +557,9 @@ export class Traffic {
       const at = u?.memory.pages?.receiving;
       if (!u || at == null) throw new NoAnswer();
       const r = receiving(await u.memory.peek(x, at, RECEIVING_LEN));
-      if (r.state !== PAGE.got || r.count !== count) throw new Done();
+      if (r.state === PAGE.got && r.count === count) return;
+      this.say("That dump is gone from the Pyramid already, so nothing was thrown away.", true, "listen");
+      throw new Done();
     };
     if (!(await this.tellUnit("drop", same))) this.dropped = false;
   }
