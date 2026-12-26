@@ -68,7 +68,7 @@ export function HelpView({ app }: { app: App }) {
             <li>The page plays no sound, and neither does a Pyramid.</li>
             <li>Card work waits until the Pyramid is stopped, and while it runs the panel waits.</li>
             <li id="help-clock">MIDI clock that goes out while the Pyramid is stopped (SETTINGS, MIDI OUT, SYNC STOP on SEND CLOCK): with 4.03-M3 or M4 the page refuses card work then, since the clock would skip. With M5 and later it goes on, on MIDI A and B, so far tried in an emulator only. Clock over USB gets in the way of the card work, so there the page refuses. It says which setting to change.</li>
-            <li>SAVE/LOAD opened on the Pyramid ends the page's card work: the card is the Pyramid's own then. The page says what may be left unfinished.</li>
+            <li id="help-saveload">Keep SAVE/LOAD closed on the Pyramid while the page works on its card. With 4.03-M5 and later, opening it ends the page's work, since the card is the Pyramid's own then, and the page says what may be left unfinished; so far tried in an emulator only. M3 and M4 can't keep the two apart: opened at the wrong moment there, SAVE/LOAD could spoil files on the card.</li>
             <li>One SysEx file has at most 120,000 bytes, both ways, and less with a large project loaded: it must fit in the Pyramid's memory.</li>
             <li>The page doesn't send files that look like firmware updates, damaged ones, or any with our own messages in them. It can't know every maker's updates.</li>
             <li>The Pyramid can't know when a dump is over: you press Stop. A message that got lost whole on the way, nobody notices: look at the number of messages.</li>

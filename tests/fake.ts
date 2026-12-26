@@ -2,7 +2,7 @@
  *  beside) the demo unit; `fat` stands in for the card's routines. No delays but `after`. */
 import type { Port } from "../kit/src/core/port.js";
 import { Session } from "../kit/src/core/session.js";
-import { ADDON, ADDON_SIG, FAT, FREE, HEAP_LEFT, HELPER, HELPER_CRC, HELPER_FREE, HW_VERSION, MALLOC, PANEL, STATE_PTR, TOUCH, VERSION_AT, type FatCall } from "../src/map.js";
+import { ADDON, ADDON_SIG, FAT, FREE, HEAP_LEFT, HELPER, HELPER_CRC, HELPER_FREE, HW_VERSION, MALLOC, OWN, PANEL, STATE_PTR, TOUCH, VERSION_AT, type CardCall } from "../src/map.js";
 import { PING, UnitMemory } from "../src/memory.js";
 import { crc32, decode, encode, u32le } from "../src/protocol.js";
 
@@ -21,7 +21,7 @@ export class FakeUnit implements Port {
   spoil = 0;
   heapLeft = 160_000;
   lent = false;
-  fat: (routine: FatCall, args: number[], unit: FakeUnit) => number = () => 0;
+  fat: (routine: CardCall, args: number[], unit: FakeUnit) => number = () => 0;
   private ears = new Set<(m: Uint8Array) => void>();
 
   constructor(version = "4.03-M4") {
@@ -70,7 +70,7 @@ export class FakeUnit implements Port {
     if (target === LENT + HELPER_CRC) return crc32(this.get(a0, a1));
     if (target === LENT) {
       const w = Array.from({ length: 5 }, (_, i) => u32le(this.get(a0 + 4 * i, 4)));
-      const name = (Object.keys(FAT) as FatCall[]).find((k) => FAT[k] === w[0]);
+      const name = (Object.entries({ ...FAT, ...OWN }) as [CardCall, number][]).find(([, a]) => a === w[0])?.[0];
       if (!name) throw new Error("the helper was sent to an unknown routine");
       return this.fat(name, w.slice(1), this);
     }

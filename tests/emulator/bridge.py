@@ -30,7 +30,15 @@ for stub in (0x0806706C, 0x080670AC):       # the emulator leaves the critical s
     p.e.stubs.pop(stub)
 p.e.ww(NESTING, 0)
 u.reg_write(A.UC_ARM_REG_BASEPRI, 0)
-p.e.ww(p.e.w(0x1000C794) + 0x24, 1)         # there is no scheduler here: the unit's own card task sleeps, as far as the helper can see
+# There is no scheduler here. As far as the helper can see, the task that plays sleeps at its clock, and idle, alone in the ready list of priority 0, is
+# stopped in its own loop.
+p.e.ww(p.e.w(0x1000C794) + 0x24, 1)
+ITEM, TCB, IDLE = 0x20035000, 0x20035020, 0x20035100
+assert not any(u.mem_read(ITEM, 0x400)), "not free"
+for a, v in ((0x2002FD08, 1), (0x2002FD0C, ITEM), (0x2002FD10, 0xFFFFFFFF), (0x2002FD14, ITEM), (0x2002FD18, ITEM), (ITEM + 4, 0x2002FD10),
+             (ITEM + 8, 0x2002FD10), (ITEM + 12, TCB), (TCB, IDLE + 0x1D8), (TCB + 0x30, IDLE), (TCB + 0x34, 0x454C4449),
+             (IDLE + 0x1D8 + 52, 0x0802B7E5), (IDLE + 0x1D8 + 56, 0x0804480C), (IDLE + 0x1D8 + 60, 0x01000000)):
+    p.e.ww(a, v)
 PAST = 0x800000
 past = [0, 0]
 MADE = json.loads(os.environ.get("PYRAMID_CARD") or "null")
@@ -250,7 +258,9 @@ for line in sys.stdin:
         out.write(bytes([0xF0, 0x7D, 0x51, *nib(d), 0xF7]).hex() + "\n")
     elif op == 0x52:
         d = bytes(b[7 + 2 * i] << 4 | b[8 + 2 * i] for i in range(num(b[5:7])))
-        u.mem_write(num(b[:5]), d)
+        at = num(b[:5])
+        u.mem_write(at, d)
+        u.ctl_remove_cache(at, at + len(d))         # the emulator would go on with what it translated there: one helper lies where another was
     elif op == 0x54:
         r = call(num(b[:5]), num(b[5:10]), num(b[10:15])) & 0xFFFFFFFF
         out.write(bytes([0xF0, 0x7D, 0x55, *nib(r.to_bytes(4, "big")), 0xF7]).hex() + "\n")

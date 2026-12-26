@@ -47,23 +47,40 @@ export class CardDrive {
   private up = false;
   private files = new Map<number, Open>();
   private folders = new Map<number, { names: string[]; path: CardPath; at: number }>();
-  private next = 1;
+  private made = 1;
   private sectors = 0;
 
   constructor(readonly card: Map<CardPath, Uint8Array>, private readonly host: FatHost) {}
 
   /** The unit was switched off: what wasn't closed is not on the card. */
   forget() {
-    this.mounted = this.up = false;
+    this.mounted = this.up = this.page = false;
+    this.steps = [];
     this.files.clear();
     this.folders.clear();
   }
-  /** The unit itself mounts the card anew, for its SAVE/LOAD, and lets go of it when that closes. */
+  /** The unit itself mounts the card anew, for its SAVE/LOAD, and lets go of it when that closes: asked for now, and then done a step at a time, in the
+   *  order of the real one. The card's start comes first, while the mounting that was up still is; the page is up only after the last step. */
   forItself(open: boolean) {
-    this.forgetMount(true);
-    if (this.host.faults.cardOut || !open) return;
-    this.up = this.mounted = true;
-    this.mounts++;
+    if (open)
+      this.steps.push(
+        { ms: 1, does: () => (this.up = false) },
+        { ms: 120, does: () => (this.up = !this.host.faults.cardOut) },
+        { ms: 1, does: () => this.forgetMount(false) },
+        { ms: 2, does: () => void ((this.mounted = this.up && !this.host.faults.cardOut) && this.mounts++) },
+        { ms: 30, does: () => (this.page = true) },
+      );
+    else this.steps.push({ ms: 1, does: () => this.forgetMount(false) }, { ms: 1, does: () => ((this.up = false), (this.page = false)) });
+  }
+  private steps: { ms: number; does: () => void }[] = [];
+  /** its SAVE/LOAD has the card */
+  page = false;
+  /** How long its next step at the card takes, or null: it isn't at it, nor asked to be. */
+  get next(): number | null {
+    return this.steps[0]?.ms ?? null;
+  }
+  step() {
+    this.steps.shift()?.does();
   }
   /** FatFs's record of the mounted card, or null. */
   volume(): Uint8Array | null {
@@ -214,7 +231,7 @@ export class CardDrive {
       this.keepFolder(this.folderOf(n.path));
     }
     const was = this.card.get(n.path) ?? new Uint8Array(0);
-    const f: Open = { id: this.next++, path: n.path, data: writes ? was.slice() : was, length: was.length, at: 0, reads: (mode & 1) !== 0, writes, failed: false };
+    const f: Open = { id: this.made++, path: n.path, data: writes ? was.slice() : was, length: was.length, at: 0, reads: (mode & 1) !== 0, writes, failed: false };
     this.files.set(f.id, f);
     this.host.write(at, [...u32(FS), ...u32(f.id)]);
     for (const o of [FILE_FIRST, FILE_NOW]) this.host.write(at + o, u32(f.length ? FILES : 0));
@@ -277,7 +294,7 @@ export class CardDrive {
     if (bad) return bad;
     if (n.is !== "folder") return NO_PATH;
     const path = (n.path === "/" ? "/" : `${n.path}/`) as CardPath;
-    const id = this.next++;
+    const id = this.made++;
     this.folders.set(id, { path, at: 0, names: [...(path === "/" ? [] : [".", ".."]), ...this.names(path).map((e) => e.name)] });
     this.host.write(at, [...u32(FS), ...u32(id)]);
     this.host.write(at + DIR_FIRST, u32(path === "/" ? 0 : 3 + (id % 300)));

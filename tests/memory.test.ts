@@ -124,6 +124,22 @@ describe("the unit's memory", () => {
     expect([unit.lent, memory.heap]).toEqual([false, null]);
     await expect(session.run((x) => memory.poke(x, LENT + 0x200, Uint8Array.of(1)))).rejects.toThrow(Fenced);
   });
+  it("each helper is asked only for what it can do: the whole start and end in one call, or step by step", async () => {
+    for (const free of [false, true]) {
+      const { unit, session, memory } = rig(), ran: string[] = [];
+      unit.fat = (r) => (ran.push(r), 0);
+      await session.run((x) => memory.borrow(x, free));
+      const own = ["begin", "end"] as const, steps = ["unmount", "off", "init", "check", "mount"] as const;
+      for (const r of free ? steps : own) await expect(session.run((x) => memory.run(x, r))).rejects.toThrow(/not with this helper/);
+      expect(ran).toEqual([]);
+      const word = LENT + at.HEAP.block + at.BLOCK_OURS;
+      unit.set(word, [1, 2, 3, 4]); // the helper's
+      for (const r of free ? own : steps) await session.run((x) => memory.run(x, r));
+      expect([ran, Array.from(unit.get(word, 4))]).toEqual([[...(free ? own : steps)], [1, 2, 3, 4]]);
+      await expect(session.run((x) => memory.run(x, "end", [LENT]))).rejects.toThrow(Fenced);
+      await session.run((x) => memory.giveBack(x));
+    }
+  });
   it("damaged data is sent again; three times bad is an error and nothing is run from it", async () => {
     const { unit, session, memory } = rig();
     unit.spoil = 1; // the helper itself, once

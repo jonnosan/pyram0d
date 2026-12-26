@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CardError, type CardPath, type CardService, type OpenCard, type Project } from "../src/contracts.js";
-import { HELPER_CRC, PAST } from "../src/map.js";
+import { HEAP, HELPER_CRC, PAST } from "../src/map.js";
 import { crc32, decode } from "../src/protocol.js";
 import { cardRig, CardUnit, CHANGES, finish, twice, type Called, type Fault } from "./card-unit.js";
 import vectors from "./vectors/card.json";
@@ -234,7 +234,7 @@ async function everyStep(c: Case, kind: Kind, version?: string) {
   for (let k = 1; ; k++) {
     const u = c.start(version), stop = new AbortController(), where = `${kind} at ${k}`;
     let hit = false;
-    const only = (x: Called) => (kind === "half" ? x.routine === "rename" : kind === "error" || kind === "error done" ? x.routine !== null && !["unmount", "off", "init"].includes(x.routine) : true);
+    const only = (x: Called) => (kind === "half" ? x.routine === "rename" : kind === "error" || kind === "error done" ? x.routine !== null && !["unmount", "off", "init", "end"].includes(x.routine) : true);
     let n = 0;
     if (kind === "peek lost") u.losePeek = k * 7;
     else if (kind === "poke spoilt") u.spoilPoke = k;
@@ -733,7 +733,7 @@ describe("past the first 4 GB of the card", () => {
         const e = await failed(act(card));
         expect([e.fault, e.left]).toEqual(["large-card", []]);
         expect(e.message).toMatch(/first 4 GB.*format the card there/s);
-        expect([u.calls.some((c) => c.routine && CHANGES.includes(c.routine)), u.folders(), u.lent]).toEqual([false, folders, 0]);
+        expect([u.calls.some((c) => CHANGES.some((r) => r === c.routine)), u.folders(), u.lent]).toEqual([false, folders, 0]);
         expect(plain(u.files())).toEqual(before);
         if (!("data" in l)) expect(u.mistakes).toEqual([]);
         // M4 writes there as anywhere
@@ -863,12 +863,9 @@ describe("a FAT16 card, whose first folder can't grow", () => {
 // ---------------------------------------------------------------- 4.03-M5 and later: the unit goes on meanwhile
 
 describe("the unit goes on with everything else during card work (4.03-M5 and later)", () => {
-  const helperOf = (u: CardUnit) => {
-    const p = u.heard.find((m) => m.op === "poke" && m.address === u.lends);
-    return p?.op === "poke" ? p.data.length : 0;
-  };
+  const helperOf = (u: CardUnit) => u.heard.reduce((n, m) => n + (m.op === "poke" && m.address < u.lends + HEAP.file ? m.data.length : 0), 0);
   it("the helper goes by the firmware's version", async () => {
-    for (const [v, n] of [["4.03-M3", 106], ["4.03-M4", 106], ["4.03-M5", 244], ["4.03-M6", 244]] as const) {
+    for (const [v, n] of [["4.03-M3", 106], ["4.03-M4", 106], ["4.03-M5", 492], ["4.03-M6", 492]] as const) {
       const u = song(undefined, v);
       await finish(cardRig(u).card.projects());
       expect([helperOf(u), u.mistakes, u.lent], v).toEqual([n, [], 0]);
@@ -954,6 +951,87 @@ describe("the unit goes on with everything else during card work (4.03-M5 and la
       expect(ended).toBeGreaterThan(30);
     }
   }, 60_000);
+
+  // The real unit mounts the card in steps, between the page's messages, and says that SAVE/LOAD is up only after the last.
+  const opened = async (version: string, at: number, pace: number, closed: boolean) => {
+    const u = base(version), { card } = cardRig(u), send = u.send.bind(u);
+    let n = 0;
+    u.send = (m) => {
+      if (++n === at) {
+        u.opens(true, pace);
+        if (closed) u.opens(false, pace);
+      }
+      send(m);
+    };
+    const e: unknown = await finish(card.use("t", (f) => f.put("/a.txt", OLD))).then(() => null, (x: unknown) => x);
+    return { u, card, e, hit: n >= at };
+  };
+  it.each([["4.03-M6", 1, false], ["4.03-M6", 1, true], ["4.03-M6", 3, false], ["4.03-M6", 8, true], ["4.03-M6", 40, false], ["4.03-M5", 2, false]] as const)("SAVE/LOAD opened at any message of a job, start and end too, mounted a step at a time (%s, %i messages a step, closed again: %s): nothing of ours in the middle of that, and the page gets its card", async (version, pace, closed) => {
+    const refused = new Set<string>();
+    let whole = 0, named = 0, none = 0;
+    for (let at = 1; ; at++) {
+      const { u, card, e, hit } = await opened(version, at, pace, closed), where = `at message ${at}`;
+      if (!hit) break;
+      u.settled();
+      for (const r of u.refused) refused.add(r);
+      expect(u.mistakes, where).toEqual([]);
+      expect([u.lent, u.mounted, u.screen], where).toEqual(closed ? [0, false, 0] : [0, true, 4]);
+      const there = u.files().get("/a.txt");
+      expect(card.note, where).toEqual(e && there ? expect.stringMatching(/^Look at these on the card: a\.txt\.$/) : null);
+      if (e === null) (expect(same(there, OLD), where).toBe(true), whole++);
+      else {
+        expect(e, where).toMatchObject({ fault: expect.stringMatching(/^(busy|project-screen)$/) });
+        expect((e as CardError).left, where).toEqual(there ? ["a.txt"] : []);
+        there ? named++ : none++;
+      }
+      if (!closed) u.opens(false);
+      await finish(card.projects());
+      expect(u.mistakes, where).toEqual([]);
+    }
+    expect([whole > 0, named > 10, none > 10]).toEqual([true, true, true]);
+    // met at each of the unit's steps, by the start, by the end, and between them
+    const steps = closed ? 7 : 5;
+    for (const r of ["begin", "open", "write", "end"]) for (let left = 1; left <= steps; left++) if (pace === 1) expect(refused, r).toContain(`${r}, ${left} left`);
+    for (const r of ["begin", "end"]) expect([...refused].some((x) => x.startsWith(r)), r).toBe(true);
+  }, 120_000);
+  it("... which the helper of M4 and earlier doesn't see: there SAVE/LOAD has to stay shut", async () => {
+    const met = new Set<string>();
+    for (let at = 1; ; at += 3) {
+      const { u, hit } = await opened("4.03-M4", at, 1, false);
+      if (!hit) break;
+      for (const m of u.mistakes) met.add(m);
+    }
+    expect([...met]).toEqual(expect.arrayContaining(["init while the card is the unit's own", "mount while the card is the unit's own", "write while the card is the unit's own"]));
+  }, 60_000);
+  it("the start is one call and the end is one, and the helper's own word is written once, before the first", async () => {
+    for (const v of ["4.03-M5", "4.03-M6"]) {
+      const u = base(v);
+      await finish(cardRig(u).card.use("t", (f) => f.put("/a.txt", OLD)));
+      const r = u.calls.flatMap((c) => c.routine ?? []);
+      expect([r[0], r.at(-1)]).toEqual(["begin", "end"]);
+      expect(r.filter((x) => ["begin", "end", "unmount", "off", "init", "check", "mount"].includes(x))).toEqual(["begin", "end"]);
+      const block = u.lends + HEAP.block, to = u.heard.flatMap((m) => (m.op === "poke" && m.address === block ? [m.data.length] : []));
+      expect([to[0], new Set(to.slice(1))]).toEqual([32, new Set([28])]);
+      expect(u.mistakes).toEqual([]);
+    }
+  });
+  it("no card at the start: said, let go of, and the memory goes back", async () => {
+    const u = base("4.03-M6");
+    u.out = true;
+    const e = await failed(cardRig(u).card.projects());
+    expect([e.fault, u.calls.flatMap((c) => c.routine ?? []), u.lent, u.mistakes]).toEqual(["no-card", ["begin", "end"], 0, []]);
+  });
+  it("the answer to the start or the end lost: neither is called again on a guess, and nothing stays mounted", async () => {
+    for (const r of ["begin", "end"] as const) for (const f of ["request", "reply"] as const) {
+      const u = base("4.03-M6");
+      let n = 0;
+      u.fault = (c) => (c.routine === r && !n++ ? f : undefined);
+      const { card } = cardRig(u), e: unknown = await finish(card.use("t", (x) => x.put("/a.txt", OLD))).then(() => null, (x: unknown) => x), where = `${r}: ${f}`;
+      if (r === "begin" && f === "request") expect(e, where).toMatchObject({ fault: "lost", left: [] });
+      else expect([e, same(u.files().get("/a.txt"), OLD)], where).toEqual([null, true]);
+      expect([u.mounted, u.lent, u.mistakes, card.note], where).toEqual([false, 0, [], null]);
+    }
+  });
 });
 
 describe("a stall in a card job", () => {
@@ -978,7 +1056,11 @@ describe("a stall in a card job", () => {
     return { u, e, hit: n >= at, till, card };
   };
   it.each(["4.03-M4", "4.03-M6"])("of up to 2.5 s, at any message once the helper is in: the job goes on (%s)", async (version) => {
-    const first = 30; // before: pings, the version, the state, borrowing
+    // before: pings, the version, the state, borrowing
+    const plain = base(version);
+    await finish(cardRig(plain).card.use("t", (f) => f.put("/synth.txt", NEW)));
+    const first = 1 + plain.heard.findIndex((m) => m.op === "poke" && m.address === plain.lends + HEAP.file);
+    expect(first).toBeLessThan(50);
     let hits = 0;
     for (const ms of [700, 1500, 2500]) for (let k = first; ; k += 7) {
       const r = await stalled(ms, false, k, version), where = `${ms} ms at ${k}`;

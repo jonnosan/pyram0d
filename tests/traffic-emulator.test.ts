@@ -12,6 +12,7 @@ import type { App, Unit } from "../src/contracts.js";
 import { sysexFiles } from "../src/files/index.js";
 import { Traffic } from "../src/files/traffic.js";
 import { madeUpDump } from "../src/demo/pages.js";
+import { BLOCK_LEN } from "../src/map.js";
 import { PAGE } from "../src/librarian.js";
 import { decode, type Message } from "../src/protocol.js";
 import { makeUnit } from "../src/unit/index.js";
@@ -213,4 +214,37 @@ describe.skipIf(!there)("the page and the real 4.03-M6", () => {
     expect(await card()).toEqual(before);
     await still();
   }, 300_000);
+  it("SAVE/LOAD opened as a job starts and as it ends: no routine of ours runs in the middle of the unit's own mounting, and its page gets the card", async () => {
+    const work = cardService(u), before = await card(), send = f.send.bind(f);
+    const list = () => work.use("t", (c) => c.list("/SYX")).then(() => null, (x: unknown) => x);
+    const from = f.heard.length;
+    expect(await list()).toBeNull();
+    const all = f.heard.slice(from), first = all.findIndex((m) => m.op === "poke" && m.data.length === BLOCK_LEN && m.data.every((b) => !b)), last = all.length;
+    expect(first).toBeGreaterThan(20);
+    await f.do("clash");
+    await f.do("init 60"); // in front of the unit's unmounting: a gap that the number of the mounting doesn't show
+    const ends: string[] = [];
+    for (const at of [...Array.from({ length: 9 }, (_, i) => first - 4 + 2 * i), ...Array.from({ length: 8 }, (_, i) => last - 15 + 2 * i)]) {
+      let n = 0, met = Promise.resolve<unknown>(null);
+      f.send = (m) => {
+        if (n++ === at) met = f.do("open");
+        send(m);
+      };
+      const e = await list(), where = `at message ${at} of ${last}`;
+      f.send = send;
+      await met;
+      await f.do("run 600");
+      expect(n, where).toBeGreaterThan(at);
+      expect(await f.do("clash"), where).toEqual([1, []]);
+      if (e) expect(e, where).toMatchObject({ fault: expect.stringMatching(/^(busy|project-screen)$/), left: [] });
+      expect((await state()).project, where).toBe(true);
+      ends.push(`${at < last / 2 ? "start" : "end"}: ${e ? "refused" : "done"}`);
+      await u.press("live");
+      await still();
+      expect((await f.do<[number, string[]]>("clash"))[1], where).toEqual([]);
+      expect(await card(), where).toEqual(before);
+    }
+    await f.do("init 0");
+    expect(ends).toEqual(expect.arrayContaining(["start: refused", "end: done"]));
+  }, 600_000);
 });

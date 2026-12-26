@@ -5,8 +5,8 @@
  *  can't go; a rename never takes a taken name; two names can point at the same clusters after a rename cut short, and taking one
  *  away then spoils the other (`Chain.freed`). As the unit's driver: one sector a call.
  *
- *  From 4.03-M5 on it takes only the helper that holds nothing up, and before that only the other; `opens` is SAVE/LOAD opened by somebody, `busy` how
- *  often the unit is at the card itself.
+ *  From 4.03-M5 on it takes only the helper that holds nothing up, and before that only the other; `opens` is SAVE/LOAD opened by somebody, at once or in
+ *  the steps that the real one takes, `busy` how often the unit has a card command of its own waiting.
  *
  *  Where things lie: every file and folder has its clusters, taken as FatFs takes them (`take`), and the page can read the table. As it is made the
  *  card is a small one; `laidOut` makes it another, `fat16` one whose
@@ -15,7 +15,7 @@ import { vi } from "vitest";
 import type { Port } from "../kit/src/core/port.js";
 import { Session } from "../kit/src/core/session.js";
 import type { CardService, Unit } from "../src/contracts.js";
-import { ADDON, ADDON_SIG, DIR_FIRST, FAT, FILE_FIRST, FILE_NOW, FILE_SIZE, FREE, HEAP_LEFT, HEAP_SIZE, HELPER, HELPER_CRC, HELPER_FREE, HW_VERSION, MALLOC, OUR_MOUNT, PAST, REFUSED, STATE, STATE_PTR, VERSION_AT, VOLUME, VOLUME_PTR, type FatCall } from "../src/map.js";
+import { ADDON, ADDON_SIG, BLOCK_OURS, DIR_FIRST, FAT, FILE_FIRST, FILE_NOW, FILE_SIZE, FREE, HEAP, HEAP_LEFT, HEAP_SIZE, HELPER, HELPER_CRC, HELPER_FREE, HW_VERSION, MALLOC, OUR_MOUNT, OWN, PAST, REFUSED, STATE, STATE_PTR, VERSION_AT, VOLUME, VOLUME_PTR, type CardCall, type FatCall } from "../src/map.js";
 import { PING, UnitMemory } from "../src/memory.js";
 import { cardService } from "../src/card/index.js";
 import { crc32, decode, encode, u32le } from "../src/protocol.js";
@@ -46,7 +46,7 @@ interface Item {
 export interface Called {
   /** the nth CALL, from 1 */ n: number;
   target: number;
-  routine: FatCall | null;
+  routine: CardCall | null;
   /** its paths, for a card routine that has them */ paths: string[];
 }
 /** What may go wrong at a CALL. "request": it never arrives. "reply": it runs, its answer is lost. "dead before/after": nothing answers any
@@ -76,6 +76,13 @@ export class CardUnit implements Port {
   /** the number of the mounting that is up */ mounts = 7;
   /** so often the unit has a card command of its own waiting (M5 and later) */ busy = 0;
   /** the unit has the card for itself, since SAVE/LOAD was opened */ theirs = false;
+  /** what is left of the unit's own mounting or unmounting, which it does between the page's messages, and how many of those pass for each step */
+  private steps: (() => void)[] = [];
+  private pace = 0;
+  private passed = 0;
+  private mounting = false;
+  /** the helper has run since the memory was lent */ private ran = false;
+  /** what the helper refused because the unit was at the card, and how many steps were left then */ readonly refused = new Set<string>();
   /** the card is out: routines that touch it say disk error (M4) */ out = false;
   /** a rename or removal of what the page couldn't know to be its own or copied would show here */
   fault: (c: Called) => Fault | undefined = () => undefined;
@@ -172,9 +179,9 @@ export class CardUnit implements Port {
   }
   /** What FatFs keeps about the mounted card, where the page reads it. */
   private record() {
-    this.words(VOLUME_PTR, this.mounted ? RECORD : 0);
-    if (!this.mounted) return;
-    this.ram.set([this.slots ? 2 : 3, 0, this.lay.per, 2, 0, 0, this.mounts & 255, this.mounts >> 8], RECORD - 0x20000000);
+    this.words(VOLUME_PTR, this.mounted || this.mounting ? RECORD : 0);
+    if (!this.mounted && !this.mounting) return;
+    this.ram.set([this.mounting ? 0 : this.slots ? 2 : 3, 0, this.lay.per, 2, 0, 0, this.mounts & 255, this.mounts >> 8], RECORD - 0x20000000);
     for (const [k, v] of [["next", this.lay.next], ["entries", this.lay.entries], ["fat", this.lay.fat], ["root", this.slots ? this.lay.data - 32 : 2], ["data", this.lay.data]] as const) this.words(RECORD + VOLUME[k], v);
   }
   add(path: string, d: Uint8Array | null, short?: string) {
@@ -190,12 +197,23 @@ export class CardUnit implements Port {
   folders() {
     return this.items.filter((i) => !i.chain).map((i) => i.path);
   }
-  /** SAVE/LOAD opened at the unit, or closed: the unit mounts the card anew for it, or lets go of it. The page's file is no longer open. */
-  opens(open: boolean) {
-    this.screen = open ? 4 : 0;
-    this.theirs = this.mounted = open;
-    this.mounts++;
-    this.file = null;
+  /** SAVE/LOAD opened at the unit, or closed: the unit mounts the card anew for it, or lets go of it. The page's file is no longer open. All at once; or
+   *  with `pace` in the real one's steps, with so many messages of the page before each: the card's driver is started first, while the page's own
+   *  mounting is still up under its number, and the screen says so only at the end. */
+  opens(open: boolean, pace = 0) {
+    const gone = () => ((this.mounted = false), (this.file = null));
+    if (open) this.steps.push(() => (this.theirs = true), gone, () => (this.mounts++, (this.mounting = true)), () => ((this.mounting = false), (this.mounted = true)), () => (this.screen = 4));
+    else this.steps.push(gone, () => ((this.theirs = false), (this.screen = 0)));
+    this.pace = pace;
+    this.passed = 0;
+    if (!pace) this.settled();
+  }
+  /** Time goes by: the unit has done all that it was asked. */
+  settled() {
+    while (this.steps.length) this.step();
+  }
+  private step() {
+    this.steps.shift()?.();
     this.record();
   }
   get free() {
@@ -204,7 +222,7 @@ export class CardUnit implements Port {
   /** Switched off and on: memory gone, card kept. */
   restart() {
     this.ram.fill(0);
-    Object.assign(this, { dead: false, mounted: false, lent: 0, file: null, out: false, playing: 0, screen: 0, busy: 0, theirs: false, losePeek: 0, spoilPoke: 0, room: Infinity });
+    Object.assign(this, { steps: [], mounting: false, ran: false, dead: false, mounted: false, lent: 0, file: null, out: false, playing: 0, screen: 0, busy: 0, theirs: false, losePeek: 0, spoilPoke: 0, room: Infinity });
     this.fault = () => undefined;
     this.before = () => undefined;
     this.changed = () => undefined;
@@ -221,6 +239,7 @@ export class CardUnit implements Port {
     if (!m) throw new Error("not a message of ours");
     this.heard.push(m);
     if (this.dead) return;
+    if (this.steps.length && this.passed++ % this.pace === 0 && this.passed > 1) this.step();
     if (m.op === "peek") {
       const d = this.get(m.address, m.length);
       if (++this.peeks !== this.losePeek) this.say(encode({ op: "peekData", data: d }));
@@ -229,6 +248,8 @@ export class CardUnit implements Port {
       if (++this.pokes === this.spoilPoke) d[0] = (d[0] ?? 0) ^ 0x40;
       if (!this.lent || m.address < this.lent || m.address + d.length > this.lent + HEAP_SIZE) this.mistakes.push(`a write outside lent memory at 0x${m.address.toString(16)}`);
       else this.ram.set(d, m.address - 0x20000000);
+      const own = this.lent + HEAP.block + BLOCK_OURS;
+      if (this.ran && m.address < own + 4 && m.address + d.length > own) this.mistakes.push("the helper's own word was written over");
     } else if (m.op === "call") this.call(m.target, m.a0, m.a1);
     else this.mistakes.push(`${m.op}: never sent for the card`);
   }
@@ -246,7 +267,7 @@ export class CardUnit implements Port {
   private call(target: number, a0: number, a1: number) {
     const isRun = this.lent !== 0 && target === this.lent;
     const w = isRun ? Array.from({ length: 8 }, (_, i) => u32le(this.get(a0 + 4 * i, 4))) : [];
-    const routine = (Object.keys(FAT) as FatCall[]).find((k) => FAT[k] === w[0]) ?? null, helper = this.free ? HELPER_FREE : HELPER;
+    const routine = (Object.entries(this.free ? { ...FAT, ...OWN } : FAT) as [CardCall, number][]).find(([, a]) => a === w[0])?.[0] ?? null, helper = this.free ? HELPER_FREE : HELPER;
     const c: Called = { n: this.calls.length + 1, target, routine, paths: routine ? this.paths(routine, w.slice(1, 5)) : [] };
     this.calls.push(c);
     this.before(c);
@@ -259,17 +280,19 @@ export class CardUnit implements Port {
       if (this.get(this.lent, helper.length).some((b, i) => b !== helper[i])) return void (this.mistakes.push("the helper was called and isn't there"), (this.dead = true));
       if (isRun) {
         if (!routine) return void (this.mistakes.push("an unknown routine"), (this.dead = true));
-        const no = this.free ? this.refuses(w[7] ?? 0) : 0;
-        v = no ? no : f === "error" || (this.out && !["unmount", "off", "init"].includes(routine)) ? 1 : this.fat(routine, w.slice(1, 5), f === "half");
+        this.ran = true;
+        const no = this.free ? this.refuses(routine, w[7] ?? 0) : 0;
+        v = no ? no : (f === "error" && routine !== "end") || (this.out && !["unmount", "off", "init", "end"].includes(routine)) ? 1 : this.fat(routine, w.slice(1, 5), f === "half");
         if (!no && (f === "error done" || f === "half")) v = 1;
+        if (!no && (routine === "begin" || routine === "end")) this.words(a0 + 28, routine === "begin" && !v ? OUR_MOUNT + this.mounts : 0);
         this.words(a0 + 24, v);
       } else v = crc32(this.get(a0, a1));
     } else if (target === HW_VERSION) v = 0x84;
     else if (target === HEAP_LEFT) v = 160_000;
-    else if (target === MALLOC) v = this.lent = this.lends;
+    else if (target === MALLOC) (v = this.lent = this.lends), (this.ran = false);
     else if (target === FREE) {
       if (a0 !== this.lent) this.mistakes.push("gave back what wasn't lent");
-      if (this.mounted && !this.theirs) this.mistakes.push("memory given back with the card still mounted");
+      if (this.mounted && !this.theirs && !this.steps.length) this.mistakes.push("memory given back with the card still mounted");
       this.lent = v = 0;
     } else return void (this.mistakes.push(`a call to 0x${target.toString(16)}`), (this.dead = true));
     if (f === "dead after") this.dead = true;
@@ -278,10 +301,12 @@ export class CardUnit implements Port {
   }
 
   /** What the helper of M5 and later looks at before it calls anything. */
-  private refuses(mount: number): number {
-    if (this.screen === 4) return REFUSED.page;
+  private refuses(routine: CardCall, mount: number): number {
+    if (this.steps.length) this.refused.add(`${routine}, ${this.steps.length} left`);
+    if (this.screen === 4 || this.steps.length) return REFUSED.page;
     if (this.busy > 0) return this.busy--, REFUSED.busy;
-    return mount && (!this.mounted || mount !== OUR_MOUNT + this.mounts) ? REFUSED.mount : 0;
+    if (routine === "begin" || (routine === "end" && !mount)) return 0;
+    return !this.mounted || mount !== OUR_MOUNT + this.mounts ? REFUSED.mount : 0;
   }
   // ---- FatFs
   private words(at: number, ...n: number[]) {
@@ -291,7 +316,7 @@ export class CardUnit implements Port {
   private path(at: number) {
     return text(this.get(at, 128));
   }
-  private paths(r: FatCall, a: number[]) {
+  private paths(r: CardCall, a: number[]) {
     const at = r === "open" || r === "opendir" ? [a[1]] : r === "rename" ? [a[0], a[1]] : r === "unlink" || r === "mkdir" ? [a[0]] : [];
     const p = at.map((x) => this.path(x ?? 0));
     p.forEach((s, i) => {
@@ -308,8 +333,9 @@ export class CardUnit implements Port {
     const up = p.slice(0, p.lastIndexOf("/")), f = up ? this.find(up) : null;
     return f ? f.path + p.slice(p.lastIndexOf("/")) : p;
   }
-  private fat(r: FatCall, a: number[], half: boolean): number {
-    const v = this.fatfs(r, a, half);
+  private fat(r: CardCall, a: number[], half: boolean): number {
+    const steps: readonly FatCall[] = r === "begin" ? ["unmount", "off", "init", "check", "mount"] : r === "end" ? ["unmount", "off"] : [r];
+    const v = steps.reduce((bad, s) => bad || this.fatfs(s, a, half), 0);
     this.record();
     return v;
   }

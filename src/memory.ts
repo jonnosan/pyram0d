@@ -18,7 +18,7 @@ import { sleep } from "../kit/src/core/timer.js";
 import { LostReply, NotWhole, Restarted, type Borrowed, type Memory, type MemoryTimes } from "./contracts.js";
 import { Fence, inRam, type Followed } from "./fence.js";
 import { librarian, type Entry, type Librarian } from "./librarian.js";
-import { ADDON, ADDON_SIG, FAT, FREE, HEAP, HEAP_LEFT, HEAP_SIZE, HEAP_SPARE, HELPER, HELPER_CRC, HELPER_FREE, HELPER_RUN, HEAD, HEAD_LEN, HW_VERSION, MALLOC, OUR_MOUNT, VOLUME, VOLUME_PTR, WAITING, type FatCall } from "./map.js";
+import { ADDON, ADDON_SIG, FAT, FREE, HEAP, HEAP_LEFT, HEAP_SIZE, HEAP_SPARE, HELPER, HELPER_CRC, HELPER_FREE, HELPER_RUN, HEAD, HEAD_LEN, HW_VERSION, BLOCK_OURS, MALLOC, OWN, WAITING, type CardCall } from "./map.js";
 import { crc32, decode, encode, PEEK_MAX, POKE_MAX, u32le } from "./protocol.js";
 
 const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.from(a).every((v, i) => v === b[i]);
@@ -38,8 +38,8 @@ export const TIMES: MemoryTimes = { call: 1000, card: 10_000, mount: 60_000, qui
 
 /** Nothing heard for longer than this (a computer that slept, a wait for the owner): look first whether it is still the same unit running. */
 const PAUSE = 2000;
-/** The way to our own mounting of the card, and what follows its end: the helper isn't to look for that mounting. */
-const UNMOUNTED: readonly FatCall[] = ["off", "init", "check", "mount"];
+/** One helper does these in one call, `begin` or `end`, and must not be asked for them; the other knows only these. */
+const STEPS: readonly CardCall[] = ["unmount", "off", "init", "check", "mount"];
 
 export class UnitMemory implements Memory {
   private readonly fence = new Fence();
@@ -56,8 +56,6 @@ export class UnitMemory implements Memory {
   private helperIn = false;
   /** the one that is, or goes, there */
   private helper = HELPER;
-  /** the eighth word of its block */
-  private mount = 0;
   restarted = false;
   stranded = false;
   private version: number | null = null;
@@ -159,7 +157,7 @@ export class UnitMemory implements Memory {
     return v;
   }
   private async once(x: Exchange, target: number, a0: number, a1: number, ms: number) {
-    if (this.doubt()) await this.settle(x);
+    while (this.doubt()) await this.settle(x);
     return this.ask(x, target, a0, a1, ms, (v) => v);
   }
   /** One call now, whatever was missed and whatever still waits, and nobody waits for its answer: for a key let go as the page closes. */
@@ -242,9 +240,8 @@ export class UnitMemory implements Memory {
     if (this.fence.heap) throw new Error("memory is borrowed already");
     this.restarted = this.stranded = false;
     this.helper = freeCard ? HELPER_FREE : HELPER;
-    this.mount = 0;
     if ((await this.once(x, HEAP_LEFT, 0, 0, this.times.call)) < length + HEAP_SPARE) throw new NotWhole("not enough free memory on the unit");
-    if (this.doubt()) await this.settle(x);
+    while (this.doubt()) await this.settle(x);
     this.lending = true;
     this.heardAt = Date.now();
     try {
@@ -255,7 +252,7 @@ export class UnitMemory implements Memory {
       this.fence.write(address, this.helper.length, true);
       for (let tries = 0; !this.helperIn; tries++) {
         if (tries === 3) throw new NotWhole("the helper did not arrive whole");
-        // Written only while there has been no doubt since MALLOC. So wherever it is found whole later, it is the memory we were lent.
+        // Written only while there has been no doubt since MALLOC, or none that `write` hasn't cleared up. So wherever it is found whole later, it is the memory we were lent.
         await this.write(x, address, this.helper);
         this.helperIn = same(await this.peek(x, address, this.helper.length), this.helper); // all of it read back before it is run
       }
@@ -273,7 +270,7 @@ export class UnitMemory implements Memory {
   async giveBack(x: Exchange): Promise<void> {
     const h = this.fence.heap;
     if (!h) return;
-    if (this.doubt()) await this.settle(x);
+    while (this.doubt()) await this.settle(x);
     this.fence.lend(null); // before it is sent: whatever comes back, it is not ours any more
     this.helperIn = this.lending = false;
     await this.once(x, FREE, h.address, 0, this.times.call);
@@ -292,7 +289,12 @@ export class UnitMemory implements Memory {
   /** No fence here: `borrow` and `poke` have asked it. */
   private async write(x: Exchange, address: number, bytes: Uint8Array) {
     for (let i = 0; i < bytes.length; i += POKE_MAX) {
-      if (this.doubt()) await this.settle(x); // before every piece: a pause may have fallen since the last
+      while (this.doubt()) { // before every piece: a pause may have fallen since the last
+        const pauses = this.pauses;
+        // Our helper half-way in: if what went before is still there, this is the memory we were lent, as when it is whole. The doubt stands until then.
+        if (!this.helperIn && i && same(await this.peek(x, address, i), bytes.subarray(0, i)) && (this.doubt(), this.pauses === pauses)) break;
+        await this.settle(x);
+      }
       this.session.port.send(encode({ op: "poke", address: address + i, data: bytes.subarray(i, i + POKE_MAX) }));
       await this.piece(x, address + i, Math.min(4, bytes.length - i)); // the pace: the next goes when this one has been taken
     }
@@ -319,29 +321,21 @@ export class UnitMemory implements Memory {
     for (let tries = 0; tries < 3; tries++) {
       const d = await this.peek(x, address, length);
       if (crc32(d) === want) return d;
-      if (this.doubt()) await this.settle(x); // restarted meanwhile: then it says so, and it isn't the lead
+      while (this.doubt()) await this.settle(x); // restarted meanwhile: then it says so, and it isn't the lead
     }
     throw new NotWhole("data did not come back whole");
   }
-  async run(x: Exchange, routine: FatCall, args: readonly number[] = []): Promise<number> {
+  async run(x: Exchange, routine: CardCall, args: readonly number[] = []): Promise<number> {
     this.fence.fat(routine, args);
     const h = this.fence.heap;
     if (!h || !this.helperIn) throw new Error("no helper on the unit");
-    const block = new Uint8Array(32);
+    const own = routine === "begin" || routine === "end";
+    if (this.helper === HELPER_FREE ? STEPS.includes(routine) : own) throw new Error(`${routine}: not with this helper`); // the other would call address 0
+    const block = new Uint8Array(BLOCK_OURS); // the word after it is the helper's own
     const v = new DataView(block.buffer);
-    [FAT[routine], args[0] ?? 0, args[1] ?? 0, args[2] ?? 0, args[3] ?? 0, h.address + HEAP.stackTop, 0xffffffff, UNMOUNTED.includes(routine) ? 0 : this.mount].forEach((n, i) => v.setUint32(4 * i, n, true));
+    [own ? OWN[routine] : FAT[routine], args[0] ?? 0, args[1] ?? 0, args[2] ?? 0, args[3] ?? 0, h.address + HEAP.stackTop, 0xffffffff].forEach((n, i) => v.setUint32(4 * i, n, true));
     await this.poke(x, h.address + HEAP.block, block);
-    return this.once(x, h.address + HELPER_RUN, h.address + HEAP.block, 0, routine === "mount" ? this.times.mount : this.times.card);
-  }
-
-  async mounted(x: Exchange): Promise<void> {
-    if (this.helper !== HELPER_FREE) return;
-    const at = await this.pointer(x, "volume", VOLUME_PTR);
-    // none, or mounted anew by the unit just now: with this the helper refuses from here on
-    this.mount = OUR_MOUNT;
-    if (at === null) return;
-    const [low = 0, high = 0] = await this.peek(x, at + VOLUME.mount, 2);
-    this.mount = OUR_MOUNT + low + 256 * high;
+    return this.once(x, h.address + HELPER_RUN, h.address + HEAP.block, 0, routine === "mount" || routine === "begin" ? this.times.mount : this.times.card);
   }
 
   /** The pointer at `address`, followed. */

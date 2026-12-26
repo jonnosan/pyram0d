@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { expect } from "vitest";
 import type { Port } from "../../kit/src/core/port.js";
-import { FAT, type FatCall } from "../../src/map.js";
+import { BLOCK_OURS, FAT, OWN, type CardCall } from "../../src/map.js";
 import { decode, u32le } from "../../src/protocol.js";
 
 const EMU = process.env.PYRAMID_EMU ?? "", python = join(EMU, ".venv/bin/python");
@@ -19,8 +19,9 @@ export class Bridge implements Port {
   private ears = new Set<(m: Uint8Array) => void>();
   private waiting: ((line: string) => void)[] = [];
   said = "";
-  /** what each CALL is, by the block poked before it */ private routine: FatCall | null = null;
-  /** told of each card routine; says what gets lost */ lose: (r: FatCall) => "request" | "reply" | undefined = () => undefined;
+  private ended = "";
+  /** what each CALL is, by the block poked before it */ private routine: CardCall | null = null;
+  /** told of each card routine; says what gets lost */ lose: (r: CardCall) => "request" | "reply" | undefined = () => undefined;
   readonly targets: number[] = [];
   private dropReply = false;
   /** `card`: a made-up one (bridge.py, PYRAMID_CARD) */
@@ -35,7 +36,7 @@ export class Bridge implements Port {
       const m = Uint8Array.from(Buffer.from(l, "hex"));
       this.ears.forEach((e) => e(m));
     });
-    this.child.on("exit", (c) => this.waiting.splice(0).forEach((w) => w(`"it ended with ${c}: ${this.said.slice(-400)}"`)));
+    this.child.on("exit", (c) => ((this.ended = `it ended with ${c}: ${this.said.slice(-400)}`), this.waiting.splice(0).forEach((w) => w(`"it ended with ${c}: ${this.said.slice(-400)}"`))));
     expect(await ready).toBe("ready");
   }
   private line() {
@@ -61,8 +62,9 @@ export class Bridge implements Port {
     return () => void this.ears.delete(fn);
   }
   send(m: Uint8Array) {
+    if (this.ended) throw new Error(this.ended); // or every question would wait for its answer
     const d = decode(m);
-    if (d?.op === "poke" && d.data.length === 32) this.routine = (Object.keys(FAT) as FatCall[]).find((k) => FAT[k] === u32le(d.data)) ?? null;
+    if (d?.op === "poke" && d.data.length === BLOCK_OURS) this.routine = (Object.entries({ ...FAT, ...OWN }) as [CardCall, number][]).find(([, a]) => a === u32le(d.data))?.[0] ?? null;
     if (d?.op === "call") {
       this.targets.push(d.target);
       if (d.a1 === 0 && this.routine) { // the block's own CRC has its length there

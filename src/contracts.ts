@@ -23,7 +23,7 @@ import type { Port } from "../kit/src/core/port.js";
 import type { Exchange, Session } from "../kit/src/core/session.js";
 import type { Encoder } from "./keys.js";
 import type { Entry, Librarian } from "./librarian.js";
-import type { FatCall } from "./map.js";
+import type { CardCall } from "./map.js";
 
 // ---------------------------------------------------------------- memory (memory.ts, done)
 
@@ -82,12 +82,9 @@ export interface Memory {
   crc(x: Exchange, address: number, length: number): Promise<number>;
   /** `peek` of borrowed memory, checked by CRC. */
   fetch(x: Exchange, address: number, length: number): Promise<Uint8Array>;
-  /** The card was just mounted by our own `run`: from here on the helper for `freeCard` calls nothing once the unit has mounted it for itself.
-   *  Until the closing "unmount" has been done. */
-  mounted(x: Exchange): Promise<void>;
   /** One card routine through the helper; its result (FatFs: 0 is good; map.ts, `REFUSED`: nothing was called). Never more than one sector a read
-   *  or write. */
-  run(x: Exchange, routine: FatCall, args?: readonly number[]): Promise<number>;
+   *  or write. With `freeCard` the card is mounted by "begin" and let go of by "end", never step by step; without it only step by step. */
+  run(x: Exchange, routine: CardCall, args?: readonly number[]): Promise<number>;
   /** Reads a pointer and, if it is sound, allows what the page may read there. null: it points nowhere. */
   pointer(x: Exchange, which: "state" | "track" | "sequence" | "volume", address: number): Promise<number | null>;
   /** After a missed answer or a pause: goes on only when no old one can still come and the unit is still the same running one, with our helper

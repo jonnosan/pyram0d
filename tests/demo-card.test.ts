@@ -89,7 +89,7 @@ describe("the card part on the demo unit", () => {
           if (closed) demo.hand("live", "press");
         },
       }).then(() => null, (x: unknown) => x);
-      expect(e).toMatchObject({ fault: closed ? "busy" : "project-screen", left: ["a.txt"] });
+      expect(e).toMatchObject({ fault: closed ? "busy" : expect.stringMatching(/^(busy|project-screen)$/), left: ["a.txt"] });
       expect(demo.mistakes).toEqual([]);
       if (!closed) demo.hand("live", "press");
       // what it had begun is there, and named: the page can take it off now
@@ -101,6 +101,30 @@ describe("the card part on the demo unit", () => {
     expect((await card.projects()).length).toBe(3);
     expect([demo.faults.cardBusy, demo.mistakes]).toEqual([0, []]);
   });
+  it("SAVE/LOAD opened at any message of a job, the start and the end too: the demo unit mounts the card a step at a time, and nothing of the page comes in between", async () => {
+    let ended = 0, whole = 0;
+    for (let at = 1; ; at++) {
+      const { demo, card } = await rig(), before = files(demo.card), send = demo.send.bind(demo);
+      let n = 0;
+      demo.send = (m, t) => {
+        if (++n === at) (demo.hand("second", "down"), demo.hand("time", "press"), demo.hand("second", "up"));
+        send(m, t);
+      };
+      const e: unknown = await card.use("t", (f) => f.put("/a.txt", new Uint8Array(700).fill(7))).then(() => null, (x: unknown) => x), where = `at message ${at}`;
+      if (n < at) break;
+      expect(demo.mistakes, where).toEqual([]);
+      expect(card.note ?? "", where).not.toMatch(/7 KB/);
+      if (e === null) whole++;
+      else {
+        ended++;
+        expect(e, where).toMatchObject({ fault: expect.stringMatching(/^(busy|project-screen)$/), left: demo.card.has("/a.txt") ? ["a.txt"] : [] });
+      }
+      demo.hand("live", "press");
+      if (demo.card.has("/a.txt")) await card.use("t", async (f) => f.remove("/a.txt", await f.get("/a.txt")));
+      expect([files(demo.card), demo.mistakes], where).toEqual([before, []]);
+    }
+    expect([ended > 50, whole > 0]).toEqual([true, true]);
+  }, 60_000);
   it("the helper for 4.03-M5 and later is never called on an older one: the demo unit would hang", async () => {
     for (const firmware of ["4.03-M3", "4.03-M4", "4.03-M5"] as const) {
       const { demo, unit, card } = await rig({ firmware });

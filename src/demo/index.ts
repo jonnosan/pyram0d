@@ -66,6 +66,8 @@ class DemoUnit implements Demo {
   private spent = 0;
   private answers = 0;
   private borrowed = 0;
+  /** the helper has run since the memory was lent */
+  private ran = false;
   private drawn = { t: -1, turns: -1 };
   /** set aside when it is switched off, so that old answers never come */
   private life = 0;
@@ -211,8 +213,23 @@ class DemoUnit implements Demo {
     if (!w) return this.note(`the panel has no ${hex(type)}, ${hex(code)}`);
     const was = !!this.m.page?.project;
     if (!this.pages.key(w, this.now())) this.m.word(w, this.now());
-    if (was !== !!this.m.page?.project) this.drive.forItself(!was);
+    if (was !== !!this.m.page?.project) {
+      const waits = this.drive.next !== null;
+      this.drive.forItself(!was);
+      if (!waits) this.atCard();
+    }
     this.tell();
+  }
+  /** The unit's own work at the card, step by step. It waits while a call runs. */
+  private atCard() {
+    const life = this.life, ms = this.drive.next;
+    if (ms === null) return;
+    this.soon(() => {
+      if (life !== this.life) return;
+      if (this.o.instant || this.now() >= this.free) this.drive.step();
+      this.tell();
+      this.atCard();
+    }, ms);
   }
   dump(o: { damaged?: boolean; at?: 1 | 2 } = {}) {
     const ok = this.on && this.pages.dump(o.at ?? 1, madeUpDump(o.damaged ?? false), this.now());
@@ -349,7 +366,7 @@ class DemoUnit implements Demo {
     this.put(SEQUENCES_AT + 16 * m.sequence, [m.sequence + 1]);
     this.put(STATE_AT + at.STATE.trackPtr, u32(TRACKS_AT + 256 * m.track));
     this.put(TRACKS_AT + 256 * m.track + at.TRACK_NUMBER, [m.track + 1]);
-    this.put(STATE_AT + at.STATE.screen, [m.page?.project && !this.faults.cardOut ? at.PROJECT_SCREEN : 0]);
+    this.put(STATE_AT + at.STATE.screen, [this.drive.page && !this.faults.cardOut ? at.PROJECT_SCREEN : 0]);
     this.put(STATE_AT + at.STATE.projectPage, [m.page?.id === "project" ? 0 : 1]);
     const bpm = Math.round(m.bpm * 10);
     this.put(STATE_AT + at.STATE.bpm, [bpm & 255, bpm >> 8]);
@@ -387,6 +404,8 @@ class DemoUnit implements Demo {
     if (this.pages.sends && a === AT.name && data.length <= NAME_LEN) return this.put(a, data);
     const l = this.lent;
     if (!l || a < l.address || a + data.length > l.address + l.length) return this.note(`writing ${hex(a)} (+${data.length}): not lent`);
+    const own = l.address + at.HEAP.block + at.BLOCK_OURS;
+    if (this.ran && a < own + 4 && a + data.length > own) this.note("the helper's own word was written over");
     const d = data.slice();
     if (this.faults.spoilNextWrite && a >= l.address + at.HEAP.data) {
       this.faults.spoilNextWrite = false;
@@ -416,6 +435,7 @@ class DemoUnit implements Demo {
       if (this.lent) this.note("memory was borrowed twice: the first is lost until it is switched off");
       if (a0 > left) return 0;
       // another place each time, and what was there before still in it
+      this.ran = false;
       this.lent = { address: HEAP_FROM + 0x940 * (this.borrowed++ % 7) + 8, length: a0 };
       this.block(this.lent.address, a0).forEach((_, i, b) => (b[i] = (i * 167 + 13) & 255));
       return this.lent.address;
@@ -440,22 +460,35 @@ class DemoUnit implements Demo {
     const [routine = 0, w = 0, x = 0, y = 0, z = 0, stack = 0] = Array.from({ length: 6 }, (_, i) => v.getUint32(4 * i, true));
     // FatFs needs about 1 KB for itself: below that it would run over the paths
     if (stack % 8 || stack < l.address + at.HEAP.count + 1024 || stack > l.address + l.length) throw new Crash(`a stack at ${hex(stack)}`);
+    this.ran = true;
     if (free) {
-      const no = this.refuses(v.getUint32(28, true));
+      const no = this.refuses(routine, v.getUint32(28, true));
       if (no) return (v.setUint32(24, no, true), no);
     }
     if (this.m.playing) this.note("card work while it plays");
     if (this.m.page?.project) this.note("card work while its project screen is open");
-    const r = this.drive.call(routine, [w, x, y, z]);
+    else if (this.drive.next !== null) this.note("card work while the unit is at the card itself");
+    const r = free && routine <= at.OWN.end ? this.several(routine, v) : this.drive.call(routine, [w, x, y, z]);
     v.setUint32(24, r, true);
     if (routine !== at.FAT.read && routine !== at.FAT.readdir) this.tell();
     return r;
   }
+  /** The whole start or the whole end, in one call of the helper for M5 and later. */
+  private several(own: number, block: DataView): number {
+    block.setUint32(28, 0, true);
+    for (const s of own === at.OWN.begin ? (["unmount", "off", "init", "check", "mount"] as const) : (["unmount", "off"] as const)) {
+      const r = this.drive.call(at.FAT[s], [0]);
+      if (r && (s === "check" || s === "mount")) return r;
+    }
+    if (own === at.OWN.begin) block.setUint32(28, at.OUR_MOUNT + this.drive.mounts, true);
+    return 0;
+  }
   /** The look that the helper for M5 and later takes before it calls anything. */
-  private refuses(mount: number): number {
-    if (this.m.page?.project && !this.faults.cardOut) return at.REFUSED.page;
+  private refuses(routine: number, mount: number): number {
+    if (this.drive.next !== null || (this.drive.page && !this.faults.cardOut)) return at.REFUSED.page;
     if (this.faults.cardBusy > 0) return (this.faults.cardBusy--, at.REFUSED.busy);
-    return mount && (!this.drive.volume() || mount !== at.OUR_MOUNT + this.drive.mounts) ? at.REFUSED.mount : 0;
+    if (routine === at.OWN.begin || (routine === at.OWN.end && !mount)) return 0;
+    return !this.drive.volume() || mount !== at.OUR_MOUNT + this.drive.mounts ? at.REFUSED.mount : 0;
   }
   private reads = (a: number, n: number) => a >= at.RAM.from && a + n <= at.RAM.to;
   private touched(w: number) {

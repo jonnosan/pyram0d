@@ -112,8 +112,9 @@ export class Fence {
     if (!ok) throw new Fenced(`calling ${hex(target)} with ${hex(a0)}, ${hex(a1)}`);
   }
   /** A card routine, run by the helper. An argument is a small number or an address in the borrowed block. */
-  fat(name: at.FatCall, args: readonly number[]) {
+  fat(name: at.CardCall, args: readonly number[]) {
     const h = this.lent;
+    if (h && Object.hasOwn(at.OWN, name) && !args.length) return;
     if (!h || !Object.hasOwn(at.FAT, name) || args.length > 4) throw new Fenced(`the card routine ${name}`);
     if (name === "sector") {
       const [drive, buffer = 0, sector = -1, count] = args;

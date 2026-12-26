@@ -7,12 +7,13 @@
  *  - Once the unit is known to be gone (`gone`), or to have been switched off and on, nothing more is sent; the error says what may be left.
  *  - Firmware that loses its way past 4 GB (before M4) opens nothing that lies there, and takes no room on the card before `ready` has seen that
  *    what it takes will lie before that place (place.ts). Nobody is asked: the card's own records say it.
- *  - From M5 on the unit goes on with everything else during a routine. Then the helper calls nothing while the unit is at the card itself, and
- *    once SAVE/LOAD has mounted it anew, this job has no card any more (`taken`): it ends, and what it had begun is named. */
+ *  - From M5 on the unit goes on with everything else during a routine. Then the helper calls nothing while the unit is at the card itself, also while
+ *    it is still mounting it for SAVE/LOAD; from then on this job has no card any more (`taken`): it ends, and what it had begun is named. The whole
+ *    start is one call and the whole end is one, so that nothing can come in between. M3 and M4 have no such guard. */
 import { NoAnswer, type Exchange } from "../../kit/src/core/session.js";
 import { sleep } from "../../kit/src/core/timer.js";
 import { CardError, LostReply, MOST_ON_CARD, NotWhole, Restarted, type CardEntry, type CardFault, type CardJob, type CardPath, type Features, type Memory, type OpenCard, type Project } from "../contracts.js";
-import { CHUNK, DIR_FIRST, FILE_FIRST, FILE_NOW, FILE_SIZE, HEAP, HELPER_RUN, PROJECT_SCREEN, REFUSED, SECTOR, STATE, STATE_PTR, VOLUME_PTR, type FatCall } from "../map.js";
+import { BLOCK_LEN, CHUNK, DIR_FIRST, FILE_FIRST, FILE_NOW, FILE_SIZE, HEAP, HELPER_RUN, PROJECT_SCREEN, REFUSED, SECTOR, STATE, STATE_PTR, VOLUME_PTR, type CardCall } from "../map.js";
 import { crc32, u32le } from "../protocol.js";
 import { Place } from "./place.js";
 import { alike, checked, CORE, CORE_NEW, FOLDER, parts, projectPath, reachable, split } from "./names.js";
@@ -37,7 +38,7 @@ const notCalled = (e: unknown) => e instanceof CardError && (e.fault === "busy" 
 /** in a long folder: how many entries go by between two looks at the transport */
 const LOOK = 4;
 /** the routines that may take room on the card, and `open` for a new file: a longer folder takes some too */
-const TAKES: readonly FatCall[] = ["write", "mkdir", "rename"];
+const TAKES: readonly CardCall[] = ["write", "mkdir", "rename"];
 /** Clusters that `room` wants free beyond what a file takes: what follows in the same job must not find that they are gone (the installer's renames). */
 const SPARE = 16;
 /** The ways out, for an owner: the cause is where things lie, so a card laid out anew is the cure, if new files still find room before that place. */
@@ -133,16 +134,21 @@ export class Files implements OpenCard {
     const f = new Files(m, x, base, state, o, notes, can);
     try {
       await f.put0(HEAP.file, HEAP.info - HEAP.file); // FatFs trusts a pointer in these
-      await f.fat("unmount", 0);
-      await f.fat("off");
-      await f.fat("init");
-      if ((await f.fat("check", 0)) || (await f.fat("mount", 0))) throw new CardError("no-card", "There is no card in the Pyramid, or it can't be read");
-      await m.mounted(x);
+      await f.put0(HEAP.block, BLOCK_LEN); // the last word is the helper's from here on
+      if (await f.mount()) throw new CardError("no-card", "There is no card in the Pyramid, or it can't be read");
       return f;
     } catch (e) {
       await f.end();
       throw e;
     }
+  }
+  /** Not 0: no card, or it can't be read. */
+  private async mount(): Promise<number> {
+    if (this.can.freeCard) return this.fat("begin");
+    await this.fat("unmount", 0);
+    await this.fat("off");
+    await this.fat("init");
+    return (await this.fat("check", 0)) || this.fat("mount", 0);
   }
   /** Unmount and give the memory back. Never throws; what it can't do is noted. */
   async end() {
@@ -151,8 +157,11 @@ export class Files implements OpenCard {
     for (let i = 0, off = false; !off && i < 3 && !this.gone && !this.taken; i++) {
       try {
         await this.settle();
-        await this.fat("unmount", 0);
-        await this.fat("off");
+        if (this.can.freeCard) await this.fat("end");
+        else {
+          await this.fat("unmount", 0);
+          await this.fat("off");
+        }
         off = true;
       } catch (e) {
         if (e instanceof CardError && e.fault === "busy") break; // the unit is at the card itself, and has been for long
@@ -182,7 +191,7 @@ export class Files implements OpenCard {
       throw e;
     }
   }
-  private async fat(routine: FatCall, ...args: number[]): Promise<number> {
+  private async fat(routine: CardCall, ...args: number[]): Promise<number> {
     for (let i = 0; ; i++) {
       this.stillOn();
       if (this.taken) throw new CardError("busy", TAKEN);
@@ -195,7 +204,7 @@ export class Files implements OpenCard {
       else await sleep(WAIT);
     }
   }
-  private async once(routine: FatCall, args: readonly number[]): Promise<number> {
+  private async once(routine: CardCall, args: readonly number[]): Promise<number> {
     if (!this.safe && !this.seen && (TAKES.includes(routine) || (routine === "open" && args[2] !== READ))) throw new Error(`${routine}: nobody has looked where on the card this goes`);
     try {
       return await this.m.run(this.x, routine, args);

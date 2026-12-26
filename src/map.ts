@@ -88,6 +88,10 @@ export const FAT = {
   sector: 0x08022158,
 } as const;
 export type FatCall = keyof typeof FAT;
+/** In place of a routine, for the helper of M5 and later only: `begin` is unmount, off, init, check and mount in one call (0: mounted; 1 to 3: no card, or
+ *  it can't be read), `end` unmount and off in one. Between two calls the unit's own mounting of the card could come in. (emulator) */
+export const OWN = { begin: 0, end: 1 } as const;
+export type CardCall = FatCall | keyof typeof OWN;
 /** The driver moves one sector a call and ignores the count: more is silently wrong. */
 export const SECTOR = 512;
 
@@ -113,25 +117,29 @@ export const FILE_SIZE = 0x0c, FILE_FIRST = 0x10, FILE_NOW = 0x14, DIR_FIRST = 0
 
 const bytes = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], (h) => parseInt(h, 16));
 /** Our own code in borrowed memory: at +0 run(block), at +0x40 crc(ptr, len), which is zlib's CRC-32. The block, eight words: routine, four
- *  arguments, top of a stack of its own, result, and which mounting of the card is ours. Two of them, one for each kind of firmware (`Features.freeCard`).
+ *  arguments, top of a stack of its own, result, and one that is the helper's (`OUR_MOUNT`). Two of them, one for each kind of firmware (`Features.freeCard`).
  *
  *  For M3 and M4 (firmware/card-helper.s, 106 bytes; ignores the eighth word): nothing else runs on the unit during a card routine, not even
  *  its MIDI clock. */
 export const HELPER = bytes("70b5044647f26d03c0f6060398476d466669b546d4f800c06068a168e26823694cf0010ce047ad46a06147f2ad03c0f606039847a06970bd00bf00bf00bf00bf10b548f22034cef6b8546ff0000351b110f8012b534008225b0828bf6340013afad10139f3e7d84310bd");
-/** For M5 and later (firmware/card-helper-m5.s, 244 bytes): holds nothing up. So before each routine it looks whether the unit itself is at the card or
- *  about to be, and then calls nothing and answers with one of REFUSED. The same bytes as our Python tool's. (emulator only) */
-export const HELPER_FREE = bytes("70b5044600f031f870b96d46666926f00706d4f800c06068a168e26823694cf0010cb546e047ad46a06170bd00bf00bf00bf00bf00bf00bf00bf00bf00bf00bf10b548f22034cef6b8546ff0000351b110f8012b534008225b0828bf6340013afad10139f3e7d84310bd40f66853c1f200031b6893f83331042b37d04ff6a923c2f2020319785a7811432fd1e16941b1d3f803243ab315782db3d28889b2914221d14cf28c73c1f2000399681b68eff3108c72b66ff064004a6a8ab19a6bd9686ab104315d68a94228bf19680d68c5f30f254ff26a56013ab542f1d100e000208cf3108870476ff0650070476ff0630070470000");
+/** For M5 and later (firmware/card-helper-m5.s, 492 bytes): holds nothing up. So before each routine, `begin` and `end` too, it looks whether the unit
+ *  itself is at the card, asked to be, or in the middle of mounting or unmounting it, and then calls nothing and answers with one of REFUSED. The five
+ *  steps of `begin` and the two of `end` must not go through it one by one. The same bytes as our Python tool's. (emulator only) */
+export const HELPER_FREE = bytes("70b5044600f06bf880b96d46666926f0070694e80f10b546022826d340f0010e084611461a466346f047ad46a06170bd00bf00bf00bf00bf00bf00bf00bf00bf10b548f22034cef6b8546ff0000351b110f8012b534008225b0828bf6340013afad10139f3e7d84310bd0021e1610ca600b111a656f8043b53b1002043f00103984716f8043cdb07f4d00028f2d0cce7002021680029c8d100f014f8e261c4e734bd0208d8bc020800ca0508e9bc0208fdbc02080000000034bd0208d8bc0208000000004ff6ac63c2f202031a682ab11378d28842f4803203b90022704700b540f66853c1f200031b6893f83331042b75d04ff6a923c2f2020319785a7811436dd1eff3108c72b64ff61051c2f2020144f24945c4f24c550a4652688a4260d0d3685e6bae42f8d1196b01f503711b68dd6b03f14006ad0548bf04368e421bd8cd6844f62102c0f60402954214d14bf2bc72c0f602025d6bad1a122d41d39d6bad1a042d18bf122d3bd38e4204d051f8045cad1a122d34d36ff06500e16925684db151ea0503012b0cd0fff79bff914229d139b927e04ff60853c2f202031b68012b17d14cf28c73c1f2000399681b684a6a7ab19a6bd9684ff26a566ab104315d68a94228bf19680d68c5f30f25013ab542f3d16ff0640005e0002003e0eff3108c6ff063008cf3108800bd");
 export const REFUSED = {
-  /** SAVE/LOAD is up, or asked for */ page: 0xffffff9c,
-  /** the unit has a card command of its own waiting: ask again */ busy: 0xffffff9b,
+  /** SAVE/LOAD is up or asked for, or the card is being mounted or unmounted for it */ page: 0xffffff9c,
+  /** the unit has a card command of its own waiting, or (at `begin`) its display's task is at work: ask again */ busy: 0xffffff9b,
   /** the card was mounted anew since we did it: it isn't ours any more */ mount: 0xffffff9a,
 } as const;
-/** The eighth word: 0: don't look, for the way to our own mounting; else this and the number FatFs gave that (VOLUME.mount). */
+/** The eighth word: 0, or this and the number FatFs gave our mounting (VOLUME.mount). The helper for M5 and later puts it there itself, before anything
+ *  else on the unit can run. The page writes it once, as 0, before the first call, and never reads it. */
 export const OUR_MOUNT = 0x10000;
 export const HELPER_RUN = 0, HELPER_CRC = 0x40;
 /** Where things are in the borrowed memory. Below `file` is the helper, and nothing else is ever written there; the stack grows down from
  *  `stackTop` to `count`. */
-export const HEAP = { file: 0x100, dir: 0x140, info: 0x180, longName: 0x1c0, path: 0x2c0, path2: 0x340, block: 0x3c0, count: 0x3e0, stackTop: 0xc00, data: 0xc00 } as const;
+export const HEAP = { file: 0x200, dir: 0x240, info: 0x280, longName: 0x2c0, path: 0x3c0, path2: 0x440, block: 0x4c0, count: 0x4e0, stackTop: 0xc00, data: 0xc00 } as const;
+/** The block, and as much of it as is written before each call: all but the helper's own word. */
+export const BLOCK_LEN = 32, BLOCK_OURS = 28;
 export const CHUNK = 4096;
 export const HEAP_SIZE = HEAP.data + CHUNK;
 /** Left to the unit when we borrow. */
