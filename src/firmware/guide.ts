@@ -24,6 +24,8 @@ export const GONE = "We have taken our own Pyramid, an MK1, from our 4.03-M4 bac
 export const NEW_FILE_WORDS = "4.03-M6 runs on our own Pyramid, an MK1, but we didn't put it on with this page. The version before, 4.03-M4, we did, in just this way, and went back. What you do is at your own risk.";
 /** What an update takes with it, whoever's file it is. */
 export const ERASES = "Every firmware update erases the saved SETTINGS, the saved track names and channels, and the tuning of the CV outputs, also one with Squarp's own file. That is how the part that takes the file works; we read it in its code.";
+const CV = "Do you use the CV outputs? Then they have to be tuned again afterwards, with a voltmeter, as the Pyramid's manual describes.";
+const NOTED: Tick = { id: "noted", text: "I have noted my settings" };
 export const LABEL_MEANS =
   "Nobody has yet taken a Pyramid through these steps from this page. The same firmware files run on our own Pyramid. What you do is at your own risk.";
 
@@ -80,12 +82,14 @@ const FIT_USB: Step = {
     "What is new in it: the Pyramid catches SysEx dumps from other gear at MIDI IN or USB and saves them on its card, and sends such files again from its card. For you if you keep sounds or settings of other units as SysEx.",
     "What it mends: a read error on a failing card can no longer spoil the files beside the one being saved. Next to 4.03-M3 also: SAVE and LOAD say so when the card fails, where the Pyramid used to hang, and projects on a card with more than 4 GB on it are safe.",
     `${ERASES} Take photos of the SETTINGS pages before you begin, and of the tracks' names and channels if they aren't in a project.`,
+    `${CV} If you can't do that, don't update.`,
     "The page looks for itself whether there is room for the file in the first 4 GB of the card, and stops before anything is changed if there isn't: what takes the file at power-on couldn't read it there. Then it says what to do. If there are more than about 3 GB on the card, that is mostly this: format it, do the update with little on it, and copy the rest back afterwards.",
     "No card reader is needed: the page puts the file on the card over USB. Reckon on a few minutes. You will need Squarp's PyraOs.bin 4.03 again, since the page can't keep a copy of it.",
   ],
   ticks: [
     { id: "stopped", text: "The Pyramid is stopped, and no SAVE/LOAD page is open" },
     { id: "cardin", text: "The card is in, and it stays in until the page says so" },
+    NOTED,
   ],
 };
 const RISK: Step = {
@@ -108,7 +112,7 @@ const USB_ON: Step = {
   text: [
     "The Pyramid looks at its USB setting only when it is switched on. With USB off, this page can't reach it.",
     `${ERASES} They can't be copied to a computer: take photos of the SETTINGS pages, and of the tracks' names and channels if they aren't in a project.`,
-    "Do you use the CV outputs? Then they have to be tuned again afterwards, with a voltmeter, as the Pyramid's manual describes. If you can't do that, don't update.",
+    `${CV} If you can't do that, don't update.`,
   ],
   list: [
     "Hold 2ND and press FX to open SETTINGS, choose MISC, and set USB to ON.",
@@ -266,13 +270,14 @@ const BEFORE: Step = {
     GONE,
     "Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before. What goes is this page, which can no longer see or reach the Pyramid, and with it sending and catching SysEx.",
     `${ERASES} Take photos of the SETTINGS pages first.`,
+    `${CV} If you can't do that, stay on the firmware you have.`,
     "One thing must be right first. Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't. If there is more than that on yours, or was once, move to a card laid out anew with less on it before you go back.",
     "It puts each new thing further up than the last. So on a large card it can get there in time with little on it: with Squarp's firmware a card of 4 GB or less is the safe one.",
     "Copy the card to the computer first. The Card tab does it over USB.",
   ],
   ticks: [
     { id: "copied", text: "I have a copy of everything on the card that I want to keep" },
-    { id: "noted", text: "I have noted my settings" },
+    NOTED,
     { id: "risk", text: "I understand, and do this at my own risk" },
   ],
 };
@@ -283,6 +288,7 @@ const SEE: Step = {
   text: [
     LABEL_MEANS,
     "Find what your Pyramid does in the table below, and try what it says. If that doesn't help, these steps put Squarp's own firmware on. They work with a Pyramid that no longer starts, since the part that takes the file runs first and is never changed by an update.",
+    `${ERASES} So they are gone after these steps. ${CV}`,
     "You need its card, or any other one, and a card reader. The card must hold less than 4 GB: past that Squarp's firmware reads and writes in the wrong place, at the start of the card.",
     LOW_WORDS,
   ],

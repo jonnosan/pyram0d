@@ -77,8 +77,12 @@ The labels on the page come from the same list, `src/tried.ts`. The demo unit do
 | F10 | `src/tried.ts` | the one table of labels |
 | F11 | `kit/` | a copy of jtx-panel-kit from one commit; changed only there, then `tools/take-kit.sh` |
 
-Tests that need the maker's firmware read its path from `PYRAOS_STOCK` (and our image's from `PYRAOS_M6`), those with the emulator from
-`PYRAMID_EMU` and `PYRAOS_IMAGE` (a 4.03-M6 file; M4 does too); `PYRAOS_M3`, a 4.03-M3 file, adds the half of `tests/place-emulator.test.ts` that shows what M3 does
-past 4 GB. Without them they are skipped.
+Some tests need the maker's firmware, or an emulator that is in no public place. They read these from the environment, and are skipped without them:
+
+| ID | Tests | What they need |
+|---|---|---|
+| E1 | `firmware-patch` | `PYRAOS_STOCK`: Squarp's 4.03. With `PYRAOS_M6`, our image, the two are also compared byte for byte |
+| E2 | `unit-emulator`, `card-emulator`, `place-emulator` | `PYRAMID_EMU`: that emulator's folder. `PYRAOS_IMAGE`: a 4.03-M6 file; M4 does too. `PYRAOS_M3`, a 4.03-M3 file, adds the half of the last one that shows what M3 does past 4 GB |
+| E3 | `traffic-emulator` (sending and catching) | `PYRAMID_SYSEX`: the folder of the emulator that runs the whole firmware. `PYRAMID_PYTHON`: its Python. `PYRAOS_M6` |
 
 Licence: [MIT](LICENSE).

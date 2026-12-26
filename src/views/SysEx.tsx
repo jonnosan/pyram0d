@@ -5,7 +5,7 @@ import { shelf, type Kept } from "../files/shelf.js";
 import { traffic, whyNotSend, type Traffic } from "../files/traffic.js";
 import { count, kb, shown } from "../files/text.js";
 import { OURS } from "../firmware/index.js";
-import { damageWords, MOST, OUTPUTS, PAGE, secondsLeft, type Input, type Output } from "../librarian.js";
+import { badAdvice, damageWords, MOST, OUTPUTS, PAGE, secondsLeft, type Input, type Output } from "../librarian.js";
 import { Go, Untested } from "./bits.js";
 import { DropCard, PickFiles, Said, useWork } from "./files-common.js";
 
@@ -42,13 +42,13 @@ export function Live({ app, t }: { app: App; t: Traffic }) {
   const bad = got && (doing === "listening" || doing === "got") ? damageWords(got.damage) : "";
   return (
     <div class="card live" ref={box} id="syx-live" data-doing={doing}>
-      {t.found && doing !== "closing" && <p class="mute" id="syx-found">This page didn't begin it: it was going on already, or somebody began it on the Pyramid.</p>}
+      {t.found && doing !== "closing" && <p class="mute" id="syx-found">{t.found === "back" ? "The Pyramid answers again. It went on by itself." : "This page didn't begin it: it was going on already, or somebody began it on the Pyramid."}</p>}
       <p role="status"><b>{t.now}</b></p>
       {doing === "sending" && !!sent?.total && <><progress max={sent.total} value={sent.done} aria-label="Sent" /><p class="mute">{sent.state === PAGE.stopping ? "" : left(secondsLeft(sent))}</p></>}
       {doing === "listening" && !!got?.bytes && <p>Press Stop when the other unit has finished: the Pyramid can't know when a dump is over.</p>}
       {doing === "listening" && !got?.bytes && <p class="mute">{usb ? "It sends to the Pyramid's port, as to any other MIDI unit." : "Start it on the other unit; its manual calls it bulk dump, SysEx dump or transmit."} Notes and controllers from there don't reach the Pyramid meanwhile, but a clock does.</p>}
       {bad && <p class="bad" id="syx-damage">{doing === "got" ? "It came in damaged" : "Damaged"}: {bad}.</p>}
-      {bad && doing === "got" && <p id="syx-bad-words">Saved, its name ends in .BAD instead of .SYX, so that nobody sends it by mistake: the Pyramid doesn't, and this page doesn't. Mostly it is better to throw it away and repeat the dump.</p>}
+      {bad && doing === "got" && <p id="syx-bad-words">Saved, its name ends in .BAD instead of .SYX, so that nobody sends it by mistake: the Pyramid doesn't, and this page doesn't. {badAdvice(got?.damage ?? 0)}</p>}
       {said && <p class={said.bad ? "bad" : ""} id="syx-said">{said.text}</p>}
       {d && doing === "listening" && !got?.bytes && (
         <div class="row" id="syx-demo"><span class="mute">Demo:</span>
@@ -85,10 +85,11 @@ function Later({ app, what }: { app: App; what: "send" | "catch" }) {
   );
 }
 
-function Send({ app, t, f }: { app: App; t: Traffic; f: Kept | null }) {
+/** `here`: the chosen file is still on this computer only. */
+function Send({ app, t, f, here }: { app: App; t: Traffic; f: Kept | null; here: boolean }) {
   const [out, setOut] = useState<Output>(1);
   const can = !!app.unit?.info?.features?.sendsSysex;
-  const no = f ? whyNotSend(f) : "Click a file in the list first.", shut = t.shut;
+  const no = f ? whyNotSend(f) : here ? "This file is still on this computer. Put it on the card first: the Pyramid sends from its card." : "Click a file in the list first.", shut = t.shut;
   return (
     <>
       <h3>Send it from the Pyramid <Untested id="send" /></h3>
@@ -98,7 +99,7 @@ function Send({ app, t, f }: { app: App; t: Traffic; f: Kept | null }) {
             <label class="mute">Out of <select class="field" id="syx-out" value={out} onChange={(e) => setOut(e.currentTarget.value === "2" ? 2 : 1)}><option value={1}>MIDI A</option><option value={2}>MIDI B</option></select></label>
             <button class="btn" id="syx-send" disabled={!!no || !!shut} aria-describedby="syx-send-why" onClick={() => f && void t.send(f, out)}>Send</button>
           </div>
-          <p class="mute" id="syx-send-why">{no ?? shut ?? `Set the other unit to receive first. The Pyramid reads the file from its card and sends it out of ${OUTPUTS[out]}, with a pause of 0.1 s after each message. Notes for that output are held back meanwhile; the clock goes on.`}</p>
+          <p class="mute" id="syx-send-why">{no ?? shut ?? `Set the other unit to receive first. The Pyramid reads the file from its card and sends it out of ${OUTPUTS[out]}, with a pause of 0.1 s after each message. Notes for that output are dropped meanwhile; the clock goes on.`}</p>
           <p class="mute">USB isn't offered here: those bytes would only come to this computer, and Save to computer gives you the same file faster. To send to another program, use the Pyramid's own page: SAVE/LOAD, pad 1.</p>
         </>
       )}
@@ -178,7 +179,7 @@ export function SysexView({ app }: { app: App }) {
               {r.ours && <tr><td>For this Pyramid</td><td class="bad">It has messages of the kind our own firmware obeys (F0 7D). It will not be sent.</td></tr>}
             </tbody></table>
           )}
-          <Send app={app} t={t} f={sel && !s.here.includes(sel) ? sel : null} />
+          <Send app={app} t={t} f={sel && !s.here.includes(sel) ? sel : null} here={!!sel && s.here.includes(sel)} />
           <hr class="files-hr" />
           <Catch app={app} t={t} />
         </div>

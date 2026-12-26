@@ -36,7 +36,11 @@ describe("the words", () => {
     for (const w of ["card reader", "FAT32", "exactly PyraOs.bin", "big encoder", "off and on once more", "MISC", "SAVE SETTINGS", "RESET SETTINGS", "BACKUP folder", "MK2 and MK3", SHOWS.ours.name, "Nothing is uploaded"]) expect(all("install", "reader"), w).toContain(w);
     expect(all("back", "reader")).toContain("4 GB");
     expect(all("update", "usb")).toContain("hang until it is switched off");
-    for (const [r, v] of WAYS) if (r !== "recover") expect(all(r, v), `${r} ${v}`).toMatch(/Every firmware update erases the saved SETTINGS.*tuning of the CV outputs/);
+    for (const [r, v] of WAYS) {
+      expect(all(r, v), `${r} ${v}`).toMatch(/Every firmware update erases the saved SETTINGS.*tuning of the CV outputs/);
+      expect(all(r, v), `${r} ${v}`).toMatch(/voltmeter/);
+      if (r !== "recover") expect(stepsOf(r, v)!.flatMap((s) => s.ticks ?? []).some((t) => /I have noted my settings/.test(t.text)), `${r} ${v}`).toBe(true);
+    }
     expect(LIMITS[0]!.text).toContain("don't press SAVE again");
     expect(LIMITS[1]!.text).toContain("load again and don't save");
   });

@@ -450,6 +450,13 @@ def traffic(v):
     p.click("#syx-listen")
     doing(v, "listening")
     v.wait("#syx-live", "Listening to USB")
+    # the card is not the page's now: a file that is opened stays on this computer
+    p.locator("#syx-pick + input").set_input_files({"name": "later.syx", "mimeType": "application/octet-stream", "buffer": bytes([0xF0, 0x7E, 0x7F, 6, 1, 0xF7])})
+    p.locator(".pick", has_text="LATER.SYX").click()
+    v.wait("#syx-send-why", "still on this computer")
+    check(f"a file that isn't on the card yet: {v.text('#syx-send-why')}", p.locator("#syx-send").is_disabled())
+    v.shot("sysex-file-on-this-computer")
+    p.locator("[aria-label='Drop LATER.SYX from this list']").click()
     p.click("#demo-dump")
     v.wait("#syx-live", "Receiving from USB")
     v.tab("panel")

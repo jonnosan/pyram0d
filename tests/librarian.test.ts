@@ -1,11 +1,11 @@
 /** The unit's own SysEx pages as data: the list of addresses, the status blocks, the words, and what the fence lets through because of them. */
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AT, headOf, madeUpDump } from "../src/demo/pages.js";
+import { AT, headOf, LINES, madeUpDump } from "../src/demo/pages.js";
 import { whyNotSend } from "../src/files/traffic.js";
 import { sysexFiles } from "../src/files/sysex.js";
 import { Fence, Fenced } from "../src/fence.js";
-import { amount, canName, damageWords, librarian, notSavedWords, receiving, refusal, sending, sentWords, type Receiving, type Sending } from "../src/librarian.js";
+import { amount, badAdvice, canName, damageWords, librarian, notSavedWords, receiving, refusal, sending, sentWords, type Receiving, type Sending } from "../src/librarian.js";
 import { ADDON, HEAD, HEAD_LEN } from "../src/map.js";
 
 const head = (catches = true, change: (b: Uint8Array) => void = () => undefined) => {
@@ -105,9 +105,15 @@ describe("the status, in numbers and in words", () => {
     for (const bit of [1, 2, 4, 8, 16, 32, 64]) expect(damageWords(bit).length).toBeGreaterThan(5);
     expect(damageWords(5)).toContain("; ");
     for (const c of [0x81, 0x82, 0x83, 0x84, 0x99]) expect(refusal(c)).toMatch(/The Pyramid/);
-    for (let e = 1; e <= 9; e++) expect(notSavedWords(r({ error: e }))).toMatch(/^Not saved: .+still in the Pyramid's memory/);
+    for (let e = 1; e <= 9; e++) expect(notSavedWords(r({ error: e }))).toMatch(/^Not saved: .+still in the Pyramid's memory.+press Save again/);
+    for (const e of [5, 6]) expect(notSavedWords(r({ error: e }))).toMatch(/Leave the Pyramid on\. Take the card out/); // the page itself can't make room then
+    expect([badAdvice(4), badAdvice(4, true)].every((x) => /repeat the dump/.test(x))).toBe(true);
+    for (const x of [badAdvice(16 + 8), badAdvice(16, true)]) expect(x).toMatch(/^(?!.*repeat the dump).*120,000/);
     expect(notSavedWords(r({ error: 4, left: true, name: "DUMP003" }))).toContain("DUMP003.TMP");
     expect(amount(1, 1)).toBe("1 message, 1 byte");
+  });
+  it("the demo's bottom lines go on its display whole", () => {
+    for (const l of Object.values(LINES)) expect(l.length, l).toBeLessThanOrEqual(21);
   });
   it("which files are offered", () => {
     const f = (name: string, bytes: Uint8Array, size = bytes.length) => ({ name, size, report: sysexFiles.inspect(bytes) });

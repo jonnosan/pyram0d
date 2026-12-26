@@ -32,7 +32,12 @@ const FOLDER = "/SYX/";
 /** bytes a ms, with the breath the unit leaves for its clock */
 const RATE = 2.95, DIN = 3.125, GAP = 100, ROOM = 112_640, NOISY = 500, ROWS = 4;
 const CARD = 3, NO_FILE = 4, TOO_LARGE = 5, EMPTY = 7, NOT_SYSEX = 8, STOPPED = 11, CUT = 12;
-const LOST_CUT = 4, OPEN_END = 8;
+const LOST_CUT = 4, OPEN_END = 8, FULL = 16;
+/** The bottom lines: the unit's own words, as far as they go into 21 letters of this display's font. The unit has a narrower one. */
+export const LINES = {
+  list: "CLICK SEND  STOP BACK", result: "CLICK LIST  STOP BACK", loading: "STOP CANCEL", waiting: "ENC1 INPUT  STOP BACK", receiving: "STOP WHEN DUMP ENDS", got: "CLICK SAVE STOP THROW",
+  again: "CLICK AGAIN STOP BACK", both: "PAD 1 SEND  2 RECEIVE", send: "PAD 1 SEND SYSEX",
+} as const;
 
 export class Pages {
   state: number = PAGE.none;
@@ -110,7 +115,7 @@ export class Pages {
   private take(t: number) {
     const s = this.stream;
     if (!s) return;
-    const n = Math.min(s.bytes.length, Math.max(0, Math.floor((t - s.from) * DIN * this.host.speed)));
+    const came = Math.min(s.bytes.length, Math.max(0, Math.floor((t - s.from) * DIN * this.host.speed))), n = Math.min(came, ROOM);
     if (!n) return;
     this.kept = s.bytes.subarray(0, n);
     this.lastByte = Math.min(t, s.from + this.ms(s.bytes.length / DIN));
@@ -118,6 +123,12 @@ export class Pages {
     const r = sysexFiles.inspect(this.kept), open = r.messages.at(-1);
     this.rx.messages = r.messages.filter((m) => m.whole).length;
     this.rx.damage = r.messages.some((m) => !m.whole && m !== open) ? LOST_CUT : 0;
+    if (came > ROOM) { // it stops by itself
+      this.rx.damage |= FULL | (this.kept.at(-1) === 0xf7 ? 0 : OPEN_END);
+      this.stream = null;
+      this.state = PAGE.got;
+      this.guard = t + this.ms(2000);
+    }
   }
   /** After a dump the input is still the page's own for half a second. */
   noisy = (t: number) => t - this.lastByte < this.ms(NOISY);
@@ -168,6 +179,7 @@ export class Pages {
       this.send1(t);
     } else if (isListening(this.state)) {
       this.take(t);
+      if (!isListening(this.state)) return; // full, just now
       const s = this.stream, whole = !!s && this.rx.bytes === s.bytes.length;
       this.stream = null;
       if (!this.rx.bytes) return this.close();
@@ -303,18 +315,18 @@ export class Pages {
           if (from + i === this.at) p.fill(0, 11 + i * 10, 128, 10);
           p.text(3, 13 + i * 10, f, { inverse: from + i === this.at, most: 20 });
         });
-        return mid(55, "CLICK SEND  STOP BACK");
+        return mid(55, LINES.list);
       }
       mid(12, this.txName);
       if (s === PAGE.result) {
         mid(23, !tx.error ? "SENT" : tx.error === STOPPED || tx.error === CUT ? "STOPPED" : "NOT SENT", 2);
         mid(42, tx.error && tx.error !== STOPPED && tx.error !== CUT ? { 2: "NO SYX FILES", 3: "CARD ERROR", 4: "NO SUCH FILE", 5: "TOO LARGE", 7: "FILE IS EMPTY", 8: "NOT A SYSEX FILE" }[tx.error] ?? "" : `${tx.messages} MSGS ${tx.done} BYTES`);
-        return mid(55, "CLICK LIST  STOP BACK");
+        return mid(55, LINES.result);
       }
       mid(23, s === PAGE.loading ? "LOADING" : "SENDING", 2);
       p.box(8, 41, 112, 7);
       if (tx.total) p.fill(9, 42, Math.round((110 * tx.done) / tx.total), 5);
-      return mid(55, tx.all ? `MSG ${Math.min(tx.messages + 1, tx.all)} OF ${tx.all}` : "STOP CANCEL");
+      return mid(55, tx.all ? `MSG ${Math.min(tx.messages + 1, tx.all)} OF ${tx.all}` : LINES.loading);
     }
     head("RECEIVE SYSEX", INPUTS[rx.input] === "USB" ? "USB IN" : "MIDI IN");
     const count = `${rx.messages} MSGS ${rx.bytes} BYTES`;
@@ -323,16 +335,16 @@ export class Pages {
       if (rx.bytes) mid(12, count);
       mid(23, rx.bytes ? "RECEIVING" : "WAITING", 2);
       mid(42, rx.damage ? "DAMAGED: .BAD" : rx.bytes ? "" : "NOW START THE DUMP");
-      return mid(55, rx.bytes ? "STOP WHEN IT IS OVER" : "ENC1 INPUT  STOP BACK");
+      return mid(55, rx.bytes ? LINES.receiving : LINES.waiting);
     }
     mid(12, count);
     if (s === PAGE.got) {
       mid(23, rx.error ? "NOT SAVED" : rx.damage ? "DAMAGED" : "RECEIVED", 2);
       mid(42, rx.error ? { 3: "NO CARD", 4: "CARD ERROR", 5: "CARD FULL", 6: "NO NAME LEFT" }[rx.error] ?? "" : rx.damage ? "WILL END IN .BAD" : "");
-      return mid(55, "CLICK SAVE STOP FORGET");
+      return mid(55, LINES.got);
     }
     mid(23, s === PAGE.saving ? "SAVING" : s === PAGE.saved ? "SAVED" : "SORRY", 2);
-    if (s === PAGE.saved) (mid(42, rx.name), mid(55, "CLICK AGAIN STOP BACK"));
+    if (s === PAGE.saved) (mid(42, rx.name), mid(55, LINES.again));
   }
 }
 

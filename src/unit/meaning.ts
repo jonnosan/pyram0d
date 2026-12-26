@@ -1,10 +1,10 @@
 /** What each message on the cable means, in words, for the MIDI log. Reads of the screen, the lights and the state are regular reading;
  *  the bulk of card work is one counting line, and of its messages only the head is kept: the rest is what is in somebody's files. */
 import type { Describe, Meaning } from "../../kit/src/core/log.js";
-import { INPUTS, NAME_LEN, OUTPUTS, RECEIVING_LEN, refusal, SENDING_LEN, type Entry, type Librarian } from "../librarian.js";
+import { INPUTS, NAME_LEN, NOW_AT, NOW_LEN, OUTPUTS, PAGE, receiving, RECEIVING_LEN, refusal, sending, SENDING_LEN, sentWords, whyNotSaved, type Entry, type Librarian } from "../librarian.js";
 import { panelWord, type PanelWord } from "../keys.js";
 import * as at from "../map.js";
-import { decode, u32le } from "../protocol.js";
+import { decode, PEEK_MAX, u32le } from "../protocol.js";
 
 const KEY: Record<string, string> = { second: "2ND", prev: "<", next: ">", record: "REC", enc: "DATA", time: "SIGNATURE" };
 export const keyWords = (k: string) => KEY[k] ?? (/^pad/.test(k) ? `pad ${k.slice(3)}` : /^enc/.test(k) ? `encoder ${k.slice(3)}` : k.toUpperCase());
@@ -25,6 +25,26 @@ const ENTRY: Readonly<Record<Entry, (a0: number) => string>> = {
 export function describer(lent: () => { address: number; length: number } | null, pages: () => Librarian | null = () => null): Describe {
   // one question at a time: an answer belongs to the last one
   let asked: Meaning = { text: "" }, askedAt = 0, volume = 0, entry: Entry | null = null;
+  let told = "", start: Uint8Array = new Uint8Array(0);
+  /** An answer to SEND or SAVE only says that the unit will try. How it ended stands in the status, which is read all the time: the first time it
+   *  says so is worth a line. */
+  const outcome = (d: Uint8Array): string | null => {
+    const l = pages();
+    let key = "", text = "";
+    if (l && askedAt === l.sending + NOW_AT && d.length === NOW_LEN) {
+      const s = sending(d);
+      if (s.state === PAGE.result) [key, text] = [`sent ${s.job} ${s.error}`, sentWords(s, "the file").text];
+    } else if (l && askedAt === l.receiving) start = d; // it comes in two answers
+    else if (l && l.receiving !== null && askedAt === l.receiving + PEEK_MAX && start.length + d.length === RECEIVING_LEN) {
+      const r = receiving(Uint8Array.from([...start, ...d]));
+      if (r.state === PAGE.saving) told = ""; // what stood there was of the try before
+      if (r.state === PAGE.got && r.error) [key, text] = [`dump ${r.count} ${r.error}`, `the dump was not saved: ${whyNotSaved(r.error)}`];
+      if (r.state === PAGE.saved) [key, text] = [`dump ${r.count} saved`, `the dump was saved as ${r.name}`];
+    }
+    if (!key || key === told) return null;
+    told = key;
+    return text;
+  };
   const question = (address: number): Meaning => {
     const h = lent();
     if (h && within(address, h.address, h.length)) return { text: "read what the card work left in borrowed memory", group: BULK, hidden: HEAD };
@@ -77,8 +97,10 @@ export function describer(lent: () => { address: number; length: number } | null
     if (asked.group) return { ...asked, text: "answer", hidden: HEAD };
     if (entry && m.op === "callResult") {
       const took = entry === "send" || entry === "listen" ? m.value === 0 : m.value === 1;
-      return { text: took ? `done: ${asked.text}` : entry === "send" || entry === "listen" ? `it said no: ${refusal(m.value)}` : `nothing to do: ${asked.text}` };
+      return { text: took ? `it will: ${asked.text}` : entry === "send" || entry === "listen" ? `it said no: ${refusal(m.value)}` : `nothing to do: ${asked.text}` };
     }
+    const end = m.op === "peekData" ? outcome(m.data) : null;
+    if (end) return { text: end };
     const text = /^read|\?$/.test(asked.text) ? `answer to: ${asked.text}` : `done: ${asked.text}`;
     return { text, ...(asked.poll ? { poll: true } : {}) };
   };

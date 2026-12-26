@@ -54,7 +54,7 @@ export function HelpView({ app }: { app: App }) {
           <ul>
             <li><b>Send:</b> on the SysEx tab read the card, click a file, choose MIDI A or B, press Send. <Untested id="send" /></li>
             <li><b>Catch:</b> choose MIDI IN, press Listen, start the dump on the other unit, press Stop when it has finished, then Save. <Untested id="catch" /></li>
-            <li>Both need the Pyramid stopped. While they run, Start and Stop from other gear are held back; the clock goes on.</li>
+            <li>Both need the Pyramid stopped. While they run, Start and Stop from other gear are ignored; the clock goes on.</li>
             <li><b>.BAD:</b> something was wrong with the dump, and the page says what. Such a file is kept for you to look at and is never sent. Repeat the dump.</li>
             <li><b>MIDI IN or USB?</b> MIDI IN is for a unit on a MIDI lead. USB is for a program on this computer that sends to the Pyramid.</li>
             <li>The Pyramid does all of it by itself: if you close this page, it goes on. A dump that isn't saved is lost when the Pyramid is switched off. When you connect again, the page says what is still going on.</li>

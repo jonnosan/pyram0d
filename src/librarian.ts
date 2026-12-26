@@ -130,13 +130,23 @@ const DAMAGE: readonly (readonly [bit: number, text: string])[] = [
 /** What is wrong with a dump, in words; "" when it came in whole. */
 export const damageWords = (bits: number) => DAMAGE.filter(([b]) => bits & b).map(([, t]) => t).join("; ");
 
+/** What to do about a damaged dump. One that was too large comes in no better the second time. */
+export const badAdvice = (bits: number, saved = false) =>
+  bits & 16 ? `The dump is larger than what fits, so the same again would be cut off again. The Pyramid takes ${n(MOST)} bytes at most, and less with a large project loaded. Load a smaller project, or let the other unit send it in parts.`
+    : saved ? "If you can, listen again and repeat the dump." : "Mostly it is better to throw it away and repeat the dump.";
+
 const NOT_SAVED: Readonly<Record<number, string>> = {
   1: "the Pyramid hasn't enough free memory", 2: "the card was busy", 3: "there is no card in the Pyramid", 4: "the card reports an error", 5: "the card is full",
-  6: "DUMP001 to DUMP999 are all taken. Take some off the card", 7: "what came back from the card wasn't the same", 8: "the player runs: stop it",
+  6: "DUMP001 to DUMP999 are all taken", 7: "what came back from the card wasn't the same", 8: "the player runs: stop it",
 };
+const MAKE_ROOM = (what: string) => `Leave the Pyramid on. Take the card out and ${what} in a computer, or put another card in. Then press Save again.`;
+/** What helps, where it isn't plain. The page can't do it: while the dump waits, the card isn't the page's. */
+const THEN: Readonly<Record<number, string>> = {
+  3: "Leave the Pyramid on, put a card in, and press Save again.", 5: MAKE_ROOM("make room on it"), 6: MAKE_ROOM("take DUMP files off it"),
+};
+export const whyNotSaved = (error: number) => NOT_SAVED[error] ?? (error ? `the Pyramid gives a reason this page doesn't know (${error})` : "the Pyramid didn't say why");
 export function notSavedWords(r: Receiving): string {
-  const why = NOT_SAVED[r.error] ?? (r.error ? `the Pyramid gives a reason this page doesn't know (${r.error})` : "the Pyramid didn't say why");
-  return `Not saved: ${why}. The dump is still in the Pyramid's memory, so you can put that right and save again.${r.left ? ` ${r.name}.TMP is left on the card, not whole: delete it with a computer some time.` : ""}`;
+  return `Not saved: ${whyNotSaved(r.error)}. The dump is still in the Pyramid's memory. ${THEN[r.error] ?? "Leave the Pyramid on, put that right, and press Save again."}${r.left ? ` ${r.name}.TMP is left on the card, not whole: delete it with a computer some time.` : ""}`;
 }
 /** Seconds a job still takes: at the speed the Pyramid sends at, with its pause of 0.1 s after each message. */
 export const secondsLeft = (s: Sending) => (s.total ? (s.total - s.done) / 2950 + 0.1 * Math.max(0, s.all - s.messages) : 0);

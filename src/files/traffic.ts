@@ -9,9 +9,10 @@
  *  - What this page opened it closes again: the SysEx page by STOP, SAVE/LOAD by LIVE. Where it can't, it says so, and what to press. */
 import { NoAnswer, Refused, type Exchange } from "../../kit/src/core/session.js";
 import { sleep } from "../../kit/src/core/timer.js";
+import { Fenced } from "../fence.js";
 import { LostReply, type App, type SysexReport, type Unit } from "../contracts.js";
 import {
-  amount, canName, damageWords, INPUTS, isListening, isReceiving, isSending, MOST, NAME_AT, NAME_MOST, NOW_AT, NOW_LEN, notSavedWords, OUTPUTS, PAGE, receiving, RECEIVING_LEN, refusal, sending, sentWords,
+  amount, badAdvice, canName, damageWords, INPUTS, isListening, isReceiving, isSending, MOST, NAME_AT, NAME_MOST, NOW_AT, NOW_LEN, notSavedWords, OUTPUTS, PAGE, receiving, RECEIVING_LEN, refusal, sending, sentWords,
   type Entry, type Input, type Output, type Receiving, type Sending,
 } from "../librarian.js";
 import { PROJECT_SCREEN, STATE, STATE_PTR } from "../map.js";
@@ -40,6 +41,10 @@ const TIMES: TrafficTimes = { look: 200, wait: 60, open: 6000, soon: 2500, after
 
 /** Something the visitor should read, not a fault of ours. */
 class Say extends Error {}
+/** SEND or LISTEN was refused: nothing of this page's runs on the unit. */
+class No extends Say {}
+/** Something runs on the unit that isn't the page's to end. */
+class Taken extends Error {}
 const GONE = "The Pyramid stopped answering.";
 const HANDS = "If the Pyramid still shows its SysEx page or SAVE/LOAD, press STOP on it, then LIVE.";
 
@@ -62,8 +67,8 @@ export class Traffic {
   sent: Sending | null = null;
   got: Receiving | null = null;
   said: { text: string; bad: boolean; after: "send" | "listen" } | null = null;
-  /** it was going on already when this page met the unit, or was begun at the unit itself */
-  found = false;
+  /** "there": it was going on already when this page met the unit, or was begun at the unit itself. "back": begun here, and met again after a silence */
+  found: "" | "there" | "back" = "";
   private times: TrafficTimes;
   private readonly ears = new Set<() => void>();
   private unit: Unit | null = null;
@@ -79,7 +84,7 @@ export class Traffic {
   /** job number of the file that goes out; -1: whichever */
   private job = -1;
   /** what was going on when the unit fell silent: at its next answer the page goes on from there */
-  private broken: { doing: "sending" | "listening"; job: number; file: string } | null = null;
+  private broken: { doing: "sending" | "listening"; job: number; count: number; file: string; ours: boolean } | null = null;
   private asking = false;
 
   constructor(private readonly app: App, times: Partial<TrafficTimes> = {}) {
@@ -150,11 +155,12 @@ export class Traffic {
       const now = isReceiving(s.state) ? "listening" : isSending(s.state) ? "sending" : null;
       if (!now && !broken) {
         if (s.state && this.doing !== "open") this.mine = false;
-        this.found = s.state !== PAGE.none;
+        this.found = s.state === PAGE.none ? "" : this.found || "there";
         if (this.doing !== (s.state ? "open" : "")) this.set(s.state ? "open" : "");
         return;
       }
-      this.found = true;
+      const same = broken && (now ?? broken.doing) === broken.doing && (broken.doing === "sending" ? s.job === broken.job : r?.count === broken.count);
+      this.found = same && broken.ours ? "back" : "there";
       this.mine = false;
       this.said = null;
       this.job = broken?.doing === "sending" ? broken.job : -1;
@@ -178,7 +184,8 @@ export class Traffic {
   private drop() {
     this.turn++;
     this.following = false;
-    this.found = this.mine = this.saving = this.dropped = false;
+    this.found = "";
+    this.mine = this.saving = this.dropped = false;
     this.saveAsked = 0;
     this.sent = this.got = null;
     this.file = "";
@@ -220,9 +227,9 @@ export class Traffic {
           // Over USB it answers nothing while it is inside a message, and a slow card can hold an answer up
           const phase = u.session.status.phase;
           if (phase === "unplugged" || phase === "closed" || performance.now() - heard > this.times.lost) {
-            const after = busy === "sending" ? "send" : "listen", { job, file } = this;
+            const after = busy === "sending" ? "send" : "listen", { job, file } = this, count = this.got?.count ?? 0, ours = this.found !== "there";
             this.drop();
-            this.broken = { doing: busy === "sending" ? "sending" : "listening", job, file };
+            this.broken = { doing: busy === "sending" ? "sending" : "listening", job, count, file, ours };
             return this.say(busy === "sending" ? `${GONE} It may go on sending by itself. When it answers again, this page says how it stands.`
               : `${GONE} If it is still on, it still listens, or has the dump. When it answers again, this page says how it stands.`, true, after);
           }
@@ -247,14 +254,18 @@ export class Traffic {
   /** One look: what it means after the one before. True: nothing runs any more. */
   private see(s: Sending, r: Receiving | null): boolean {
     if (this.doing === "sending") {
-      if (isReceiving(s.state)) return (this.set("listening"), false); // somebody has gone on at the unit
+      if (isReceiving(s.state)) { // somebody has gone on at the unit
+        [this.job, this.file, this.sent, this.found, this.mine] = [-1, "", null, "there", false];
+        this.set("listening");
+        return false;
+      }
       this.sent = s;
       if (isSending(s.state) && (this.job < 0 || s.job === this.job)) return (this.tell(), false);
       if (this.job > 0 && s.job === 0) return (this.say(`The Pyramid was switched off and on: ${this.file} did not go out whole.`, true, "send"), true);
       if (this.job >= 0 && s.job !== this.job) {
         this.say(`Another file was sent from the Pyramid itself, so this page can't say how ${this.file} ended.`, true, "send");
         if (!isSending(s.state)) return true;
-        [this.job, this.file, this.found, this.mine] = [s.job, "", true, false];
+        [this.job, this.file, this.found, this.mine] = [s.job, "", "there", false];
         return false;
       }
       const w = sentWords(s, this.file || "The file");
@@ -295,7 +306,7 @@ export class Traffic {
   private wasSaved(r: Receiving, name: string) {
     this.arrived = { name, size: r.bytes };
     const bad = damageWords(r.damage);
-    this.say(bad ? `Saved as ${name}, ${amount(r.messages, r.bytes)}, but it came in damaged: ${bad}. A name that ends in .BAD says so, and the Pyramid never sends such a file. If you can, listen again and repeat the dump.`
+    this.say(bad ? `Saved as ${name}, ${amount(r.messages, r.bytes)}, but it came in damaged: ${bad}. A name that ends in .BAD says so, and the Pyramid never sends such a file. ${badAdvice(r.damage, true)}`
       : `Saved on the card as ${name}: ${amount(r.messages, r.bytes)}. The Pyramid read it back and found it the same.`, !!bad, "listen");
   }
 
@@ -307,10 +318,7 @@ export class Traffic {
     this.job = -1;
     this.saving = this.dropped = false;
     if (mine) await this.leave(u, usb);
-    else {
-      this.set("");
-      await this.meet(u); // its page may still be up
-    }
+    else await this.letGo(u); // its page may still be up
     if (arrived && this.unit === u) await shelf(this.app).arrived(arrived.name, arrived.size);
   }
 
@@ -358,13 +366,31 @@ export class Traffic {
     await this.keys(u.chord("second", "time"));
     if (!(await this.until(u, this.times.open, async () => (await this.screen(u)).up))) throw new Say("SAVE/LOAD didn't open on the Pyramid. Is there a card in it? Press LIVE on it, and try again.");
   }
-  /** Closes the unit's SysEx page, then SAVE/LOAD. */
-  private async leave(u: Unit, usb: boolean) {
+  /** Presses nothing more, and shows what the unit does now. True: something runs there, and this page follows it. */
+  private async letGo(u: Unit): Promise<boolean> {
+    const { said, turn } = this;
+    this.mine = false;
+    await this.meet(u);
+    if (this.unit !== u || this.turn !== turn) return false;
+    if (!this.following) {
+      if (this.doing !== "open") this.set("");
+      return false;
+    }
+    this.said = said;
+    this.tell();
+    return true;
+  }
+  /** Closes the unit's SysEx page, then SAVE/LOAD. Only a page with nothing running: somebody at the unit may have begun something this very
+   *  moment, and to a dump that is waiting there STOP means throw it away. So the unit is asked before every key. True: something runs there. */
+  private async leave(u: Unit, usb: boolean): Promise<boolean> {
     const after = this.said?.after ?? "listen";
     this.set("closing");
     try {
-      const page = async () => (await this.status(u))[0].state;
-      const gone = async () => (await page()) === PAGE.none;
+      const gone = async () => {
+        const { state } = (await this.status(u))[0];
+        if (isSending(state) || isReceiving(state)) throw new Taken();
+        return state === PAGE.none;
+      };
       for (let i = 0; i < 3 && !(await gone()); i++) {
         await this.keys(u.press("stop"));
         if (await this.until(u, this.times.soon / 2, gone)) break;
@@ -372,22 +398,25 @@ export class Traffic {
       if (!(await this.until(u, this.times.soon / 2, gone))) throw new Say(HANDS);
       // the unit draws its own page again first, and after a dump over USB it goes on shutting that input for a moment
       await sleep(usb ? this.times.after : this.times.after / 2);
-      for (let i = 0; i < 2 && (await this.screen(u)).up; i++) {
+      for (let i = 0; i < 2 && (await this.screen(u)).up && (await gone()); i++) {
         await this.keys(u.press("live"));
         await this.until(u, this.times.soon / 2, async () => !(await this.screen(u)).up);
       }
       if ((await this.screen(u)).up) throw new Say("The Pyramid still shows SAVE/LOAD: press LIVE on it.");
     } catch (e) {
-      if (this.unit !== u) return;
+      if (this.unit !== u) return false;
+      if (e instanceof Taken) return await this.letGo(u);
       const why = e instanceof Say ? e.message : e instanceof NoAnswer || e instanceof LostReply || e instanceof Refused ? HANDS : null;
       if (why === null) throw e;
       this.say(`${this.said ? `${this.said.text} ` : ""}${why}`, true, after);
     } finally {
-      if (this.unit === u) {
-        this.mine = this.found = false;
+      if (this.unit === u && !this.following) {
+        this.mine = false;
+        this.found = "";
         this.set("");
       }
     }
+    return false;
   }
 
   // ---------------------------------------------------------------- what the visitor asks for
@@ -406,7 +435,7 @@ export class Traffic {
         if (await this.until(u, this.times.soon, taken)) return;
         throw new Say(`The Pyramid said yes, but didn't begin. Did somebody press a button on it? Try again.`);
       }
-      if ((r !== 0x81 && r !== 0x83) || i === 8) throw new Say(refusal(r));
+      if ((r !== 0x81 && r !== 0x83) || i === 8) throw new No(refusal(r));
       await sleep(4 * this.times.wait);
     }
   }
@@ -416,8 +445,9 @@ export class Traffic {
     if (!u || no) return void (no && this.say(no, true, which));
     const turn = ++this.turn;
     this.said = null;
-    this.sent = this.got = null;
-    this.found = this.mine = false;
+    this.sent = this.got = this.broken = null;
+    this.found = "";
+    this.mine = false;
     this.set("opening");
     try {
       if (!(await this.read(u, (x) => u.memory.librarian(x)))) throw new Say("This page can't find the SysEx pages of the firmware on this Pyramid. Load the page again: there may be a newer one.");
@@ -427,9 +457,11 @@ export class Traffic {
       if (this.unit !== u || this.turn !== turn) return;
       const text = e instanceof Say || e instanceof Refused ? e.message : e instanceof NoAnswer || e instanceof LostReply ? GONE : e instanceof Error ? e.message : "Something went wrong.";
       this.say(text, true, which);
-      if (this.mine) await this.leave(u, false);
-      else this.set("");
-      return;
+      const what = which === "send" ? `${this.file || "The file"} was not sent` : "This page doesn't listen";
+      if (!(await (this.mine ? this.leave(u, false) : this.letGo(u)))) return;
+      if (e instanceof No) return this.say(`${what}: somebody began something else on the Pyramid itself.`, true, which);
+      this.found = "back"; // the answer was missed, and it may well be what was asked for
+      return this.say("", false, which);
     }
     if (this.unit !== u || this.turn !== turn) return;
     this.mine = true;
@@ -466,18 +498,28 @@ export class Traffic {
   }
   /** One of the entries that only say yes or no. What comes of it shows in the status, whatever becomes of the answer. */
   private async tellUnit(which: Entry) {
-    const u = this.unit;
+    const u = this.unit, { mine, turn } = this;
     if (!u) return false;
     this.mine = true;
     try {
-      return (await this.read(u, (x) => u.memory.enter(x, which))) === 1;
+      return (await this.read(u, async (x) => {
+        if (!u.info) throw new NoAnswer(); // after a longer silence, who it is comes first
+        if (!u.memory.pages) await u.memory.librarian(x);
+        return u.memory.enter(x, which);
+      })) === 1;
     } catch (e) {
       if (e instanceof LostReply) return true;
-      if (e instanceof NoAnswer) return false; // `follow` says so
-      throw e;
+      if (!(e instanceof NoAnswer || e instanceof Refused || e instanceof Fenced)) throw e;
+      // it never went out
+      if (this.unit === u && this.turn === turn) {
+        this.mine = mine;
+        this.say("The Pyramid wasn't answering just then, so your click didn't reach it. Press the button again.", true, this.doing === "sending" ? "send" : "listen");
+      }
+      return false;
     }
   }
   async stop() {
+    this.hush();
     if (this.doing === "sending") await this.tellUnit("sendStop");
     else if (this.doing === "listening") await this.tellUnit("listenStop");
   }
@@ -487,6 +529,7 @@ export class Traffic {
     this.saveAsked = performance.now();
     this.tell();
     if (!(await this.tellUnit("save"))) this.saveAsked = 0;
+    else if (this.saveAsked) this.saveAsked = performance.now(); // the click may have waited for the unit to answer
   }
   async throwAway() {
     if (this.doing !== "got" || this.saveAsked) return;

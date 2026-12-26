@@ -12,7 +12,7 @@ import { crc32, decode, encode } from "../protocol.js";
 import { CardDrive, Crash, FS, type FatHost } from "./fat.js";
 import { coreFile, firmwareIn, firstCard, instruments, readCore, readTrack, shownName, standIn, trackFile, type Runs } from "./files.js";
 import { Machine, type Shelf } from "./machine.js";
-import { AT, entryAt, headOf, madeUpDump, Pages } from "./pages.js";
+import { AT, entryAt, headOf, LINES, madeUpDump, Pages } from "./pages.js";
 import { Picture } from "./draw.js";
 import { draw, screenName } from "./screens.js";
 import { NAME_LEN, RECEIVING_LEN, SENDING_LEN } from "../librarian.js";
@@ -364,7 +364,7 @@ class DemoUnit implements Demo {
     this.put(at.HELD, [pads & 255, pads >> 8, 0, 0, 0, 0, 0, 0, ...keys.map((k) => k.reduce((v, n, i) => v | (m.held.has(n) ? 1 << i : 0), 0))]);
     if (t - this.drawn.t < 40 && this.drawn.turns === m.turns) return;
     this.drawn = { t, turns: m.turns };
-    const picture = this.pages.up ? this.picture() : (this.o.screens?.[screenName(m)] ?? draw(m, t, this.pages.catches ? "1 SEND  2 CATCH SYSEX" : this.pages.sends ? "PAD 1  SEND SYSEX" : ""));
+    const picture = this.pages.up ? this.picture() : (this.o.screens?.[screenName(m)] ?? draw(m, t, this.pages.catches ? LINES.both : this.pages.sends ? LINES.send : ""));
     this.put(at.DRAWING, picture);
     this.put(at.SCREEN, picture);
   }

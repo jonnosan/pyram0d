@@ -148,6 +148,8 @@ What it mends: a read error on a failing card can no longer spoil the files besi
 
 Every firmware update erases the saved SETTINGS, the saved track names and channels, and the tuning of the CV outputs, also one with Squarp's own file. That is how the part that takes the file works; we read it in its code. Take photos of the SETTINGS pages before you begin, and of the tracks' names and channels if they aren't in a project.
 
+Do you use the CV outputs? Then they have to be tuned again afterwards, with a voltmeter, as the Pyramid's manual describes. If you can't do that, don't update.
+
 The page looks for itself whether there is room for the file in the first 4 GB of the card, and stops before anything is changed if there isn't: what takes the file at power-on couldn't read it there. Then it says what to do. If there are more than about 3 GB on the card, that is mostly this: format it, do the update with little on it, and copy the rest back afterwards.
 
 No card reader is needed: the page puts the file on the card over USB. Reckon on a few minutes. You will need Squarp's PyraOs.bin 4.03 again, since the page can't keep a copy of it.
@@ -156,6 +158,7 @@ Before you go on:
 
 - [ ] The Pyramid is stopped, and no SAVE/LOAD page is open
 - [ ] The card is in, and it stays in until the page says so
+- [ ] I have noted my settings
 
 ### 2. What can go wrong
 
@@ -233,6 +236,8 @@ We have taken our own Pyramid, an MK1, from our 4.03-M4 back to Squarp's firmwar
 Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before. What goes is this page, which can no longer see or reach the Pyramid, and with it sending and catching SysEx.
 
 Every firmware update erases the saved SETTINGS, the saved track names and channels, and the tuning of the CV outputs, also one with Squarp's own file. That is how the part that takes the file works; we read it in its code. Take photos of the SETTINGS pages first.
+
+Do you use the CV outputs? Then they have to be tuned again afterwards, with a voltmeter, as the Pyramid's manual describes. If you can't do that, stay on the firmware you have.
 
 One thing must be right first. Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't. If there is more than that on yours, or was once, move to a card laid out anew with less on it before you go back.
 
@@ -315,6 +320,8 @@ Going back gives you Squarp's firmware exactly as it was. Projects saved with ou
 
 Every firmware update erases the saved SETTINGS, the saved track names and channels, and the tuning of the CV outputs, also one with Squarp's own file. That is how the part that takes the file works; we read it in its code. Take photos of the SETTINGS pages first.
 
+Do you use the CV outputs? Then they have to be tuned again afterwards, with a voltmeter, as the Pyramid's manual describes. If you can't do that, stay on the firmware you have.
+
 One thing must be right first. Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't. If there is more than that on yours, or was once, move to a card laid out anew with less on it before you go back.
 
 It puts each new thing further up than the last. So on a large card it can get there in time with little on it: with Squarp's firmware a card of 4 GB or less is the safe one.
@@ -371,6 +378,8 @@ To put ours on again, start at the first step.
 Nobody has yet taken a Pyramid through these steps from this page. The same firmware files run on our own Pyramid. What you do is at your own risk.
 
 Find what your Pyramid does in the table below, and try what it says. If that doesn't help, these steps put Squarp's own firmware on. They work with a Pyramid that no longer starts, since the part that takes the file runs first and is never changed by an update.
+
+Every firmware update erases the saved SETTINGS, the saved track names and channels, and the tuning of the CV outputs, also one with Squarp's own file. That is how the part that takes the file works; we read it in its code. So they are gone after these steps. Do you use the CV outputs? Then they have to be tuned again afterwards, with a voltmeter, as the Pyramid's manual describes.
 
 You need its card, or any other one, and a card reader. The card must hold less than 4 GB: past that Squarp's firmware reads and writes in the wrong place, at the start of the card.
 

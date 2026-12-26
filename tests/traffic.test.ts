@@ -284,7 +284,7 @@ describe("accidents", () => {
       // the same unit, a new page
       const b = new Traffic(a.m, FAST);
       await until(() => b.doing === "got");
-      expect([b.found, b.got?.messages, isTraffic(busy(a)!)]).toEqual([true, 24, true]);
+      expect([b.found, b.got?.messages, isTraffic(busy(a)!)]).toEqual(["there", 24, true]);
       await b[how]();
       await until(() => b.doing === "");
       expect(b.said?.text).toContain(how === "save" ? "Saved on the card as DUMP001.SYX" : "thrown away");
@@ -313,7 +313,7 @@ describe("accidents", () => {
     r.d.hand("second", "down"), r.d.hand("time", "press"), r.d.hand("second", "up");
     r.d.hand("pad1", "press");
     await until(() => r.t.doing === "open");
-    expect([r.t.found, busy(r)]).toEqual([true, null]);
+    expect([r.t.found, busy(r)]).toEqual(["there", null]);
     await r.t.close();
     clean(r);
   });
@@ -327,12 +327,139 @@ describe("accidents", () => {
     expect(r.t.said?.text).toMatch(/stopped answering/);
     r.d.faults.silent = false;
     await until(() => r.t.doing === "listening", 8000);
-    expect(r.t.got?.messages).toBe(24);
+    expect([r.t.got?.messages, r.t.found]).toEqual([24, "back"]); // this page did begin it
     await r.t.stop();
     await until(() => r.t.doing === "got");
     await r.t.throwAway();
     await until(() => r.t.doing === "");
     clean(r);
+  }, 20_000);
+  it("somebody presses pad 2 just as SEND or LISTEN is asked for: that dump stays, and can be saved", async () => {
+    for (const which of ["send", "listen"] as const) {
+      const r = await rig(), send = r.d.send.bind(r.d);
+      let first = true;
+      r.d.send = (raw, when) => {
+        const x = decode(raw);
+        if (first && x?.op === "call" && x.target === r.u.memory.pages?.entries[which]) {
+          first = false;
+          r.d.hand("pad2", "press");
+          setTimeout(() => r.d.dump(), 10);
+        }
+        send(raw, when);
+      };
+      await (which === "send" ? r.t.send(file(r.d, "TUNINGS.SYX"), 1) : r.t.listen(1));
+      expect([r.t.doing, r.t.found, r.up()], which).toEqual(["listening", "there", true]);
+      expect(r.t.said?.text).toBe(`${which === "send" ? "TUNINGS.SYX was not sent" : "This page doesn't listen"}: somebody began something else on the Pyramid itself.`);
+      await until(() => r.t.got?.messages === 24);
+      await sleep(150); // longer than the pause in which a second STOP does nothing
+      expect(r.t.got?.state).toBe(PAGE.listening);
+      await r.t.stop();
+      await until(() => r.t.doing === "got");
+      await r.t.save();
+      await until(() => r.t.doing === "");
+      expect(r.t.said?.text).toContain("Saved on the card as DUMP001.SYX: 24 messages");
+      await until(() => !busy(r)); // the list is read again
+      clean(r);
+    }
+  }, 20_000);
+  it("somebody clicks for another dump while the page closes the one before: nothing is thrown away", async () => {
+    const r = await rig(), run = r.t.listen(1);
+    await until(() => r.t.got?.state === PAGE.listening);
+    r.d.dump();
+    await until(() => r.t.got?.messages === 24);
+    await r.t.stop();
+    await until(() => r.t.doing === "got");
+    let again = false;
+    r.t.subscribe(() => {
+      if (r.t.doing !== "closing" || again) return;
+      again = true;
+      r.d.hand("enc", "press");
+      setTimeout(() => r.d.dump(), 5);
+    });
+    await r.t.save();
+    await run;
+    expect([r.t.doing, r.t.found]).toEqual(["listening", "there"]);
+    expect(r.t.said?.text).toContain("DUMP001.SYX");
+    await until(() => r.t.got?.messages === 24);
+    await r.t.stop();
+    await until(() => r.t.doing === "got");
+    await r.t.save();
+    await until(() => r.t.doing === "");
+    expect([...r.d.card.keys()].filter((k) => /DUMP/.test(k))).toEqual(["/SYX/DUMP001.SYX", "/SYX/DUMP002.SYX"]);
+    await until(() => !busy(r));
+    clean(r);
+  }, 20_000);
+  it("a click while the unit is silent: said that it didn't arrive, nothing thrown away, and the next one works", async () => {
+    for (const which of ["stop", "save", "throwAway"] as const) {
+      const r = await rig("4.03-M6", undefined, {});
+      (r.t as unknown as { times: { lost: number } }).times.lost = 6000;
+      const run = r.t.listen(1);
+      await until(() => r.t.got?.state === PAGE.listening);
+      r.d.dump();
+      await until(() => r.t.got?.messages === 24);
+      if (which !== "stop") {
+        await r.t.stop();
+        await until(() => r.t.doing === "got");
+      }
+      const calls = r.calls().length;
+      r.d.faults.silent = true;
+      await sleep(2600); // so long that the page asks anew who it is
+      const click = r.t[which]();
+      setTimeout(() => (r.d.faults.silent = false), 50);
+      await click;
+      await until(() => r.u.info);
+      if (r.calls().length === calls) { // it never went out
+        expect(r.t.said?.text, which).toMatch(/click didn't reach it/);
+        expect([r.t.waiting, r.t.doing]).toEqual([false, which === "stop" ? "listening" : "got"]);
+        await r.t[which]();
+      }
+      expect(r.calls().length, which).toBe(calls + 1);
+      if (which === "stop") {
+        await until(() => r.t.doing === "got");
+        await r.t.throwAway();
+      }
+      await run;
+      expect(r.t.said?.text).toMatch(which === "save" ? /DUMP001\.SYX/ : /^The dump was thrown away\. /);
+      clean(r);
+    }
+  }, 40_000);
+  it("a dump that doesn't fit ends by itself, and nobody is told to repeat it", async () => {
+    const r = await rig(), run = r.t.listen(1), one = file(r.d, "TUNINGS.SYX").size;
+    await until(() => r.t.got?.state === PAGE.listening);
+    const large = new Uint8Array(one * 15), whole = r.d.card.get("/SYX/TUNINGS.SYX")!;
+    for (let i = 0; i < 15; i++) large.set(whole, i * one);
+    (r.d as unknown as { pages: { dump(at: number, b: Uint8Array, t: number): boolean } }).pages.dump(1, large, performance.now());
+    await until(() => r.t.doing === "got");
+    expect(r.t.got!.damage & 16).toBe(16);
+    await r.t.save();
+    await run;
+    expect(r.t.said?.text).toMatch(/DUMP001\.BAD.*larger than what fits.*in parts/);
+    expect(r.t.said?.text).not.toMatch(/repeat the dump/);
+    clean(r);
+  }, 20_000);
+  it("the log says how it ended, not only that the unit will try", async () => {
+    const r = await rig(), run = r.t.listen(1), lines = () => r.u.log.entries.map((e) => e.text);
+    await until(() => r.t.got?.state === PAGE.listening);
+    r.d.dump();
+    await until(() => r.t.got?.messages === 24);
+    await r.t.stop();
+    await until(() => r.t.doing === "got");
+    r.d.faults.cardRoom = 100;
+    await r.t.save();
+    await until(() => r.t.said?.text.includes("full"));
+    r.d.faults.cardOut = true;
+    await r.t.save();
+    await until(() => r.t.said?.text.includes("no card"));
+    r.d.faults.cardOut = false;
+    r.d.faults.cardRoom = 1e6;
+    await r.t.save();
+    await run;
+    expect(lines()).toContain("it will: save the dump on the card");
+    expect(lines().filter((l) => /^the dump was/.test(l))).toEqual(["the dump was not saved: the card is full", "the dump was not saved: there is no card in the Pyramid", "the dump was saved as DUMP001.SYX"]);
+    expect(lines().join()).not.toContain("done: save");
+    await r.t.send(file(r.d, "TUNINGS.SYX"), 1);
+    expect(lines()).toContain("it will: send that file out of MIDI A");
+    expect(lines().filter((l) => /^the file was sent out/.test(l))).toHaveLength(1);
   }, 20_000);
   it("switched off with the dump in it: the page says that it is gone", async () => {
     const r = await rig(), run = r.t.listen(1);

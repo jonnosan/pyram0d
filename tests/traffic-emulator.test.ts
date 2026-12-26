@@ -164,4 +164,31 @@ describe.skipIf(!there)("the page and the real 4.03-M6", () => {
     expect(Object.keys(await card()).sort()).toEqual(["DUMP001.SYX", "DUMP002.SYX", "DUMP003.BAD", "LONG.SYX", "SHORT.SYX"]);
     await still();
   }, 300_000);
+  it("pad 2 pressed on the unit just as the page's SEND goes out: that dump stays, and can be saved", async () => {
+    const send = f.send.bind(f), times = (t as unknown as { times: typeof SLOW }).times, was = { ...times };
+    Object.assign(times, { soon: 2500, wait: 60 }); // as in the page: a second STOP comes after the time in which it does nothing
+    let first = true;
+    f.send = (m) => {
+      const x = decode(m);
+      if (first && x?.op === "call" && x.target === u.memory.pages?.entries.send) {
+        first = false;
+        for (const l of ["key P2", "run 100", `in ${dump.toString("hex")}`, "run 900"]) void f.do(l);
+      }
+      send(m);
+    };
+    await t.send(await file("SHORT.SYX"), 1);
+    f.send = send;
+    Object.assign(times, was);
+    expect(t.said?.text).toMatch(/SHORT\.SYX was not sent: somebody began/);
+    expect([t.doing, t.found]).toEqual(["listening", "there"]);
+    await until(() => t.got?.bytes === dump.length);
+    await f.do("run 800");
+    await t.stop();
+    await until(() => t.doing === "got");
+    await t.save();
+    await until(() => t.doing === "");
+    expect(t.said?.text).toContain("Saved on the card as DUMP");
+    expect(Object.values(await card()).filter((x) => x === dump.toString("hex"))).toHaveLength(3);
+    await still();
+  }, 300_000);
 });
