@@ -20,7 +20,7 @@ const PER = 64, SECTORS = 16 * 2 ** 21, FAT_AT = 8192 + 32, FAT_LONG = Math.floo
 const EDGE = 2 + Math.floor((PAST - DATA) / PER);
 const card16 = (next: number, wrap: boolean) => ({ gb: 16, per: PER, next, taken: [], files: { "PYRAOS.BIN": 700 }, wrap });
 
-describe.skipIf(!there).each([["4.03-M4", IMAGE, false], ["4.03-M3", M3, true]] as const)("where a file comes to lie, on %s itself", (version, image, wrap) => {
+describe.skipIf(!there).each([["4.03-M6", IMAGE, false], ["4.03-M3", M3, true]] as const)("where a file comes to lie, on %s itself", (version, image, wrap) => {
   const run = image !== "" && existsSync(image);
   const b = new Bridge(image, card16(50, wrap));
   let card: CardService, memory: UnitMemory, session: Session;
@@ -84,7 +84,7 @@ describe.skipIf(!there).each([["4.03-M4", IMAGE, false], ["4.03-M3", M3, true]] 
     expect(got.table).toEqual([0x0fffffff, 5003, 0x0fffffff, 0]);
   }, 300_000);
 
-  it.runIf(run)("a new file: low, and said to be; or not at all with M3, and seen to be too far up with M4", async () => {
+  it.runIf(run)("a new file: low, and said to be; or not at all with M3, and seen to be too far up with M6", async () => {
     for (const [next, taken, fits] of [[50, [], true], [EDGE - 40, [], true], [EDGE - 2, [], false], [EDGE + 50, [], false], [50, [[51, EDGE + 9 - 51]], false], [50, [[EDGE - 2, 3]], false], [0xffffffff, [], true]] as const) {
       await b.another({ next, taken });
       const before = await b.card(), e = await put(), what = `next ${next}`;
@@ -104,7 +104,7 @@ describe.skipIf(!there).each([["4.03-M4", IMAGE, false], ["4.03-M3", M3, true]] 
   }, 600_000);
 
   it.runIf(run)("the installer: put on where it can be read at power-on, or refused with the card as it was", async () => {
-    const image = made(40_000, 5), install = makeInstallerWith({ identify: async () => ({ is: "ours", version: "4.03-M4" }), build: () => Promise.reject(new Error("not used")) })(card);
+    const image = made(40_000, 5), install = makeInstallerWith({ identify: async () => ({ is: "ours", version: "4.03-M6" }), build: () => Promise.reject(new Error("not used")) })(card);
     for (const next of [60, EDGE - 1, EDGE + 1, EDGE + 131_072]) {
       await b.another({ next });
       const before = await b.card(), e: unknown = await install.putOnCard(image, keepName(1)).then(() => null, (x: unknown) => x), now = await b.card();
@@ -118,7 +118,7 @@ describe.skipIf(!there).each([["4.03-M4", IMAGE, false], ["4.03-M3", M3, true]] 
     expect(LIVE_FILE).toBe("/PyraOs.bin");
   }, 600_000);
 
-  it.runIf(run && version === "4.03-M4")("back to Squarp's: not while a folder lies past them, however little there is; and it is done when none does", async () => {
+  it.runIf(run && version === "4.03-M6")("back to Squarp's: not while a folder lies past them, however little there is; and it is done when none does", async () => {
     const image = made(40_000, 5), install = makeInstallerWith({ identify: async () => ({ is: "stock" }), build: () => Promise.reject(new Error("not used")) })(card);
     await b.another({ next: EDGE + 50 });
     await card.use("t", (f) => f.folder("/BACKUP"));
@@ -133,7 +133,7 @@ describe.skipIf(!there).each([["4.03-M4", IMAGE, false], ["4.03-M3", M3, true]] 
   }, 1_200_000);
 
   it.runIf(run)("a FAT16 card whose first folder is nearly full: refused with the card as it was, or put on", async () => {
-    const image = made(9000, 5), install = makeInstallerWith({ identify: async () => ({ is: "ours", version: "4.03-M4" }), build: () => Promise.reject(new Error("not used")) })(card);
+    const image = made(9000, 5), install = makeInstallerWith({ identify: async () => ({ is: "ours", version: "4.03-M6" }), build: () => Promise.reject(new Error("not used")) })(card);
     for (const free of [0, 2, 4, 6, 7, 12]) {
       await b.another({ fat16: free });
       const before = await b.card(), e: unknown = await install.putOnCard(image, keepName(1)).then(() => null, (x: unknown) => x), now = await b.card(), what = `${free} free`;

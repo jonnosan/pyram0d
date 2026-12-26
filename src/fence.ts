@@ -1,7 +1,8 @@
 /** What this page may do to a unit's memory: read a fixed list, follow four known pointers, write only into memory the unit's
- *  own allocator lent us, and call a fixed list with arguments that make sense. Anything else throws `Fenced` before a message
+ *  own allocator lent us (and, for SysEx, one file name into the place our firmware keeps for it), and call a fixed list with arguments that make sense. Anything else throws `Fenced` before a message
  *  is made. `Memory` asks it for every message; nothing else in the page makes messages for a unit. */
 import { panelWord } from "./keys.js";
+import { canName, NAME_LEN, RECEIVING_LEN, SENDING_LEN, type Entry, type Librarian } from "./librarian.js";
 import * as at from "./map.js";
 
 export class Fenced extends RangeError {
@@ -20,6 +21,7 @@ export const inRam = (address: number, length = 1) => inside({ address: at.RAM.f
 
 const READ: readonly Span[] = [
   { address: at.ADDON, length: 16 },
+  { address: at.HEAD, length: at.HEAD_LEN },
   { address: at.SCREEN, length: at.SCREEN_LEN },
   { address: at.DRAWING, length: at.SCREEN_LEN },
   { address: at.LAMPS, length: at.LAMPS_LEN },
@@ -44,6 +46,7 @@ export type Followed = keyof typeof FOLLOW;
 export class Fence {
   private followed = new Map<Followed, Span>();
   private lent: Span | null = null;
+  private lib: Librarian | null = null;
 
   /** The unit said this pointer holds `value`. False (and no way there) unless it points into main memory. */
   follow(which: Followed, value: number): boolean {
@@ -59,6 +62,17 @@ export class Fence {
     if (block && (block.address % 4 !== 0 || !inRam(block.address, block.length))) throw new Fenced(`borrowed memory at ${hex(block.address)}`);
     this.lent = block;
   }
+  /** The unit's own list of where its SysEx pages are (`librarian` has looked at it). Null: it has none. */
+  adopt(l: Librarian | null) {
+    this.lib = l;
+  }
+  get librarian(): Librarian | null {
+    return this.lib;
+  }
+  private get pages(): Span[] {
+    const l = this.lib;
+    return l ? [{ address: l.sending, length: SENDING_LEN }, { address: l.name, length: NAME_LEN }, ...(l.receiving === null ? [] : [{ address: l.receiving, length: RECEIVING_LEN }])] : [];
+  }
   get heap(): Span | null {
     return this.lent;
   }
@@ -66,10 +80,11 @@ export class Fence {
   forget() {
     this.followed.clear();
     this.lent = null;
+    this.lib = null;
   }
 
   read(address: number, length: number) {
-    if ([...READ, ...this.followed.values(), ...(this.lent ? [this.lent] : [])].some((s) => inside(s, address, length))) return;
+    if ([...READ, ...this.pages, ...this.followed.values(), ...(this.lent ? [this.lent] : [])].some((s) => inside(s, address, length))) return;
     throw new Fenced(`reading ${hex(address)} (+${length})`);
   }
   /** `helper`: the one write of our own helper into the start of the block. */
@@ -77,6 +92,17 @@ export class Fence {
     const h = this.lent;
     if (h && inside(helper ? { address: h.address, length: at.HELPER.length } : { address: h.address + at.HEAP.block, length: h.length - at.HEAP.block }, address, length)) return;
     throw new Fenced(`writing ${hex(address)} (+${length})`);
+  }
+  /** Where a file's name goes, before SEND. Only a name, only there. */
+  name(name: string): number {
+    if (!this.lib || !canName(name)) throw new Fenced(`the file name ${name.slice(0, 20)}`);
+    return this.lib.name;
+  }
+  /** The address of one of the SysEx pages' entries. Over USB nothing is sent: those bytes would come back to this page. */
+  enter(which: Entry, a0: number): number {
+    const target = this.lib && Object.hasOwn(this.lib.entries, which) ? this.lib.entries[which] : undefined;
+    if (target === undefined || !(which === "send" || which === "listen" ? a0 === 1 || a0 === 2 : a0 === 0)) throw new Fenced(`the SysEx page's ${which} with ${a0}`);
+    return target;
   }
   /** The calls that need no borrowed memory. MALLOC, FREE and the helper are `Memory`'s own. */
   call(target: number, a0: number, a1: number) {

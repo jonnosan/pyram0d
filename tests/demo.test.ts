@@ -89,7 +89,7 @@ const peek = (r: Rig, a: number, n: number) => r.session.run((x) => r.memory.pee
 
 describe("the demo unit answers as our firmware does", () => {
   it("says its version; the original says nothing at all", async () => {
-    for (const firmware of ["4.03-M3", "4.03-M4"] as const) {
+    for (const firmware of ["4.03-M3", "4.03-M4", "4.03-M5", "4.03-M6"] as const) {
       const r = rig({ firmware });
       expect(new TextDecoder().decode(await peek(r, at.VERSION_AT, 7))).toBe(firmware);
     }
@@ -265,7 +265,7 @@ describe("its card, through the same addresses and calls", () => {
       const root = await c.list("0:/");
       expect(root.map(([n]) => n)).toEqual(["PyraOs.bin", "PYRA_NIGHTBUS", "PYRA_SLOW TIDE", "PYRA_COPPER", "demosynth.txt", "demodrum.txt", "SYX"]);
       expect(root.find(([n]) => n === "SYX")?.[2]).toBe(true);
-      expect((await c.list("0:/SYX")).map(([n]) => n)).toEqual([".", "..", "IDENTITY.SYX", "TUNING.SYX", "CUTSHORT.SYX"]);
+      expect((await c.list("0:/SYX")).map(([n]) => n)).toEqual([".", "..", "IDENTITY.SYX", "TUNING.SYX", "TUNINGS.SYX", "CUTSHORT.SYX"]);
       expect(await c.get("0:/pyra_nightbus/CORE.PYR")).toEqual(r.demo.card.get("/PYRA_NIGHTBUS/core.pyr"));
       expect(await c.do("mkdir", await c.path("0:/PYRA_X"))).toBe(0);
       expect(await c.do("mkdir", await c.path("0:/pyra_x"))).toBe(8);
@@ -340,15 +340,15 @@ describe("its card, through the same addresses and calls", () => {
 
 describe("from the original to ours and back", () => {
   it("knows the stand-ins, the practice files and a built file, and nothing else", async () => {
-    for (const v of ["original", "4.03-M3", "4.03-M4"] as const) expect(firmwareIn(standIn(v))).toBe(v);
+    for (const v of ["original", "4.03-M3", "4.03-M4", "4.03-M5", "4.03-M6"] as const) expect(firmwareIn(standIn(v))).toBe(v);
     expect(firmwareIn(demoStock())).toBe("original");
     const ours = await demoPatcher.build(demoStock(), demoPatch);
-    expect(firmwareIn(ours)).toBe("4.03-M4");
+    expect(firmwareIn(ours)).toBe("4.03-M6");
     expect(firmwareIn(ours.subarray(0, 20_000))).toBeNull();
     expect(firmwareIn(new TextEncoder().encode("<html>"))).toBeNull();
     const built = new Uint8Array(0x8b000 + 64).fill(255);
-    built.set([...at.ADDON_SIG, 0, 0, ...new TextEncoder().encode("4.03-M4\0")], 0x8b000);
-    expect(firmwareIn(built)).toBe("4.03-M4");
+    built.set([...at.ADDON_SIG, 0, 0, ...new TextEncoder().encode("4.03-M6\0")], 0x8b000);
+    expect(firmwareIn(built)).toBe("4.03-M6");
   });
   it("is flashed with the encoder held, answers after it was switched off and on again, and goes back the same way", async () => {
     const r = rig({ firmware: "original" });
@@ -363,11 +363,11 @@ describe("from the original to ours and back", () => {
     flash(new Uint8Array(99));
     expect(r.demo.firmware).toBe("original");
     flash(await demoPatcher.build(demoStock(), demoPatch));
-    expect(r.demo.firmware).toBe("4.03-M4");
+    expect(r.demo.firmware).toBe("4.03-M6");
     await expect(peek(r, at.VERSION_AT, 7)).rejects.toThrow();
     r.demo.switchOff();
     r.demo.switchOn();
-    expect(new TextDecoder().decode(await peek(r, at.VERSION_AT, 7))).toBe("4.03-M4");
+    expect(new TextDecoder().decode(await peek(r, at.VERSION_AT, 7))).toBe("4.03-M6");
     r.demo.usb = false;
     r.demo.switchOff();
     r.demo.switchOn();

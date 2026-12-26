@@ -20,6 +20,7 @@ import { NoAnswer, Refused, Session, type Exchange, type Phase, type RunOptions 
 import { sleep } from "../../kit/src/core/timer.js";
 import { slideX, slideY } from "../fence.js";
 import { keyCode, keyName, pressWord, releaseWord, turnCode, type Encoder } from "../keys.js";
+import { INPUTS, isReceiving, PAGE, receiving, RECEIVING_LEN, STATE_AT } from "../librarian.js";
 import * as at from "../map.js";
 import { PING, UnitMemory } from "../memory.js";
 import { RULES } from "../panel.js";
@@ -97,7 +98,7 @@ class LiveUnit implements Unit {
     this.kind = o.kind;
     this.every = { ...EVERY, ...o.every };
     this.hidden = o.hidden ?? (() => typeof document !== "undefined" && document.visibilityState === "hidden");
-    this.log = new Log(describer(() => this.memory?.heap ?? null));
+    this.log = new Log(describer(() => this.memory?.heap ?? null, () => this.memory?.pages ?? null));
     this.session = new Session(tap(port, (dir, m) => this.log.add(dir, m)), PING, o.timeoutMs ?? 300);
     this.memory = new UnitMemory(this.session, o.times);
     this.keys = new Keys(
@@ -163,9 +164,19 @@ class LiveUnit implements Unit {
     this.memory.forget();
     this.stateAt = null;
     const version = plain(await this.memory.peek(x, at.VERSION_AT, at.VERSION_LEN));
-    const features = featuresOf(version);
+    let features = featuresOf(version);
+    let dump = false;
+    if (features?.sendsSysex) {
+      const l = await this.memory.librarian(x);
+      features = { ...features, sendsSysex: !!l, catchesSysex: features.catchesSysex && l?.receiving != null };
+      if (l?.receiving != null) {
+        // While it catches a dump over USB, anything but a few questions would become a part of that dump
+        const r = receiving(await this.memory.peek(x, l.receiving, RECEIVING_LEN));
+        dump = INPUTS[r.input] === "USB" && isReceiving(r.state);
+      }
+    }
     // of a version this page doesn't know, no address is sure: nothing more is asked
-    const hardware = features ? (await this.memory.call(x, at.HW_VERSION)) & 255 : 0;
+    const hardware = features && !dump ? (await this.memory.call(x, at.HW_VERSION)) & 255 : 0;
     if (features) this.stateAt = await this.memory.pointer(x, "state", at.STATE_PTR);
     this.info = { version, features, hardware };
     this.quietSince = null;
@@ -267,6 +278,7 @@ class LiveUnit implements Unit {
       // these two point somewhere else each time another track or sequence is chosen
       const seq = await m.pointer(x, "sequence", d + S.sequencePtr), track = await m.pointer(x, "track", d + S.trackPtr);
       const name = plain(await m.peek(x, at.PROJECT, at.PROJECT_LEN));
+      const pages = this.features?.sendsSysex ? m.pages : null;
       const bpm = u16le(near) / 10;
       const state: PanelState = {
         mode: MODES[near[S.mode - S.bpm] ?? 255] ?? null,
@@ -276,6 +288,7 @@ class LiveUnit implements Unit {
         track: track === null ? null : range((await m.peek(x, track + at.TRACK_NUMBER, 1))[0] ?? 0, 1, 64),
         sequence: seq === null ? null : range((await m.peek(x, seq, 1))[0] ?? 0, 1, 32),
         project: /^0:\/+PYRA_([^/]*)/.exec(name)?.[1] ?? "",
+        sysex: pages ? ((await m.peek(x, pages.sending + STATE_AT, 1))[0] ?? PAGE.none) : PAGE.none,
       };
       return state;
     }, { low })) as PanelState;

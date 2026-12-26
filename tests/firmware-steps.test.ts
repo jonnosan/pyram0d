@@ -17,7 +17,7 @@ const walkTo = async (j: Journey, id: string) => {
     if (j.at === "put") j.via === "usb" ? await j.putOnCard() : (j.didSave(), j.look("PyraOs.bin", j.toSave()!.bytes));
     tickAll(j);
     if (j.at === "flash") j.say(j.wants);
-    if (j.at === "ask") j.answered(j.wants === "ours" ? "4.03-M4" : null);
+    if (j.at === "ask") j.answered(j.wants === "ours" ? "4.03-M6" : null);
     if (!j.next()) throw new Error(`stuck at ${j.at}: ${j.missing(j.at)}`);
   }
 };
@@ -36,12 +36,13 @@ describe("the words", () => {
     for (const w of ["card reader", "FAT32", "exactly PyraOs.bin", "big encoder", "off and on once more", "MISC", "SAVE SETTINGS", "RESET SETTINGS", "BACKUP folder", "MK2 and MK3", SHOWS.ours.name, "Nothing is uploaded"]) expect(all("install", "reader"), w).toContain(w);
     expect(all("back", "reader")).toContain("4 GB");
     expect(all("update", "usb")).toContain("hang until it is switched off");
+    for (const [r, v] of WAYS) if (r !== "recover") expect(all(r, v), `${r} ${v}`).toMatch(/Every firmware update erases the saved SETTINGS.*tuning of the CV outputs/);
     expect(LIMITS[0]!.text).toContain("don't press SAVE again");
     expect(LIMITS[1]!.text).toContain("load again and don't save");
   });
   it("carry the label on every way that our own unit has not gone", () => {
-    for (const [r, v] of WAYS) expect(newJourney(r, v, false).label, r).toBe(r === "install" || r === "back" ? null : "UNTESTED ON A UNIT"); // as tried.ts has it
-    expect(TRIED).toEqual({ install: "unit", update: "untested", back: "unit", recover: "untested" });
+    for (const [r, v] of WAYS) expect(newJourney(r, v, false).label, r).toBe(r === "back" ? null : "UNTESTED ON A UNIT"); // as tried.ts has it
+    expect(TRIED).toEqual({ install: "untested", update: "untested", back: "unit", recover: "untested" });
     for (const [r, v] of WAYS) expect(JSON.stringify(stepsOf(r, v)), r).toContain("at your own risk");
   });
   it("have each trouble once, with something to try", () => {
@@ -56,10 +57,10 @@ describe("which ways", () => {
   it("depends on what answers", () => {
     expect(ways(null)).toEqual(["install reader", "back reader", "recover reader"]);
     expect(ways(info("4.03-M3"))).toEqual(["update usb", "back usb", "back reader", "recover reader"]);
-    expect(ways(info("4.03-M4"))).toEqual(["back usb", "back reader", "recover reader"]);
-    expect(ways(info("4.03-M5"))).toEqual(["back usb", "back reader", "recover reader"]); // never "update" to an older one
+    for (const v of ["4.03-M4", "4.03-M5"]) expect(ways(info(v))).toEqual(["update usb", "back usb", "back reader", "recover reader"]);
+    expect(ways(info("4.03-M6"))).toEqual(["back usb", "back reader", "recover reader"]); // it has the newest
     expect(ways(info("4.03-M9"))).toEqual(["back reader", "recover reader"]);
-    for (const i of [null, info("4.03-M3"), info("4.03-M4"), info("x")]) for (const w of waysFor(i)) expect(stepsOf(w.route, w.via)).not.toBeNull();
+    for (const i of [null, info("4.03-M3"), info("4.03-M4"), info("4.03-M6"), info("x")]) for (const w of waysFor(i)) expect(stepsOf(w.route, w.via)).not.toBeNull();
     expect(() => newJourney("install", "usb", true)).toThrow();
     expect(() => newJourney("recover", "usb", true)).toThrow();
   });
@@ -97,7 +98,7 @@ describe("the steps", () => {
   it("back isn't offered the file before the 4 GB question is answered", async () => {
     const j = newJourney("back", "reader", true);
     await j.pick(stock);
-    j.tick("copied", true), j.tick("risk", true), j.tick("low", true);
+    j.tick("copied", true), j.tick("noted", true), j.tick("risk", true), j.tick("low", true);
     expect(j.toSave()).toBeNull();
     j.tick("under4gb", true);
     expect(Buffer.from(j.toSave()!.bytes).equals(Buffer.from(stock))).toBe(true);
@@ -113,7 +114,7 @@ describe("the steps", () => {
     expect(j.file).toMatchObject({ is: "ready", what: "ours" });
     const b = newJourney("back", "reader", true);
     await b.pick(ours);
-    expect(b.file).toMatchObject({ is: "bad", why: expect.stringContaining("our own 4.03-M4") });
+    expect(b.file).toMatchObject({ is: "bad", why: expect.stringContaining("our own 4.03-M6") });
   });
   it("of two files chosen quickly, the second counts", async () => {
     const j = newJourney("install", "reader", true);
@@ -229,13 +230,13 @@ describe("did it take", () => {
     return j.verdict();
   };
   it("needs the display and the answer, both", async () => {
-    expect((await asked("install", "ours", "4.03-M4")).done).toBe(true);
+    expect((await asked("install", "ours", "4.03-M6")).done).toBe(true);
     expect((await asked("install", "ours", undefined)).done).toBe(false);
     expect(await asked("install", "ours", null)).toMatchObject({ done: false, troubles: ["off-on", "no-answer"] });
-    expect(await asked("install", "ours", "4.03-M3")).toMatchObject({ done: false, troubles: ["still-old"] });
-    expect((await asked("install", "M3", "4.03-M4")).say).toContain("two Pyramids");
+    for (const v of ["4.03-M3", "4.03-M4", "4.03-M5"]) expect(await asked("install", "ours", v), v).toMatchObject({ done: false, troubles: ["still-old"] });
+    expect((await asked("install", "older", "4.03-M6")).say).toContain("two Pyramids");
     expect((await asked("install", "stock", null)).troubles[0]).toBe("still-old");
-    expect((await asked("install", null, "4.03-M4")).done).toBe(false);
+    expect((await asked("install", null, "4.03-M6")).done).toBe(false);
   });
   it("going back: the display is enough, an answer is a sign that it isn't gone", async () => {
     expect((await asked("back", "stock", undefined)).done).toBe(true);

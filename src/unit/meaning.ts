@@ -1,6 +1,7 @@
 /** What each message on the cable means, in words, for the MIDI log. Reads of the screen, the lights and the state are regular reading;
  *  the bulk of card work is one counting line, and of its messages only the head is kept: the rest is what is in somebody's files. */
 import type { Describe, Meaning } from "../../kit/src/core/log.js";
+import { INPUTS, NAME_LEN, OUTPUTS, RECEIVING_LEN, refusal, SENDING_LEN, type Entry, type Librarian } from "../librarian.js";
 import { panelWord, type PanelWord } from "../keys.js";
 import * as at from "../map.js";
 import { decode, u32le } from "../protocol.js";
@@ -11,22 +12,39 @@ export const panelWords = (w: PanelWord) => (w.does === "turn" ? `${keyWords(w.e
 const HEAD = 10, BULK = "Card work";
 const within = (a: number, from: number, length: number) => a >= from && a < from + length;
 
-/** `lent`: the memory borrowed just now, if any. */
-export function describer(lent: () => { address: number; length: number } | null): Describe {
+const ENTRY: Readonly<Record<Entry, (a0: number) => string>> = {
+  send: (a) => `send that file out of ${OUTPUTS[a] ?? a}`,
+  sendStop: () => "stop sending",
+  listen: (a) => `listen for a dump at ${INPUTS[a] ?? a}`,
+  listenStop: () => "stop listening",
+  save: () => "save the dump on the card",
+  drop: () => "throw the dump away",
+};
+
+/** `lent`: the memory borrowed just now, if any. `pages`: where the unit's own SysEx pages are, if it has them. */
+export function describer(lent: () => { address: number; length: number } | null, pages: () => Librarian | null = () => null): Describe {
   // one question at a time: an answer belongs to the last one
-  let asked: Meaning = { text: "" }, askedAt = 0, volume = 0;
+  let asked: Meaning = { text: "" }, askedAt = 0, volume = 0, entry: Entry | null = null;
   const question = (address: number): Meaning => {
     const h = lent();
     if (h && within(address, h.address, h.length)) return { text: "read what the card work left in borrowed memory", group: BULK, hidden: HEAD };
     if (within(address, at.SCREEN, at.SCREEN_LEN) || within(address, at.DRAWING, at.SCREEN_LEN)) return { text: "read the screen", poll: true };
     if (within(address, at.LAMPS, at.LAMPS_LEN) || Object.values(at.PINS).some((p) => p === address)) return { text: "read the lights", poll: true };
     if (within(address, at.VOLUME_PTR, 4) || (volume && within(address, volume, at.VOLUME_LEN))) return { text: "how is the card laid out?", group: BULK };
+    const l = pages();
+    if (l && within(address, l.sending, SENDING_LEN)) return { text: "read how far sending SysEx is", poll: true };
+    if (l && within(address, l.name, NAME_LEN)) return { text: "read the name of the file to send" };
+    if (l && l.receiving !== null && within(address, l.receiving, RECEIVING_LEN)) return { text: "read how far the dump is", poll: true };
+    if (within(address, at.HEAD, at.HEAD_LEN)) return { text: "where are its SysEx pages?" };
     if (address === at.ADDON) return { text: "is our firmware there?" };
     if (within(address, at.ADDON, 16)) return { text: "which version?" };
     if (within(address, at.DEFS, at.DEFS_LEN) || within(address, at.DEF_NAMES, at.DEF_NAMES_EACH * at.DEF_PLACES)) return { text: "read the instruments it loaded" };
     return { text: "read the state", poll: true };
   };
   const call = (target: number, a0: number, a1: number): Meaning => {
+    const known = (Object.entries(pages()?.entries ?? {}) as [Entry, number][]).find(([, a]) => a === target);
+    entry = known?.[0] ?? null;
+    if (known) return { text: ENTRY[known[0]](a0) };
     const h = lent();
     if (h && within(target, h.address, h.length)) return { text: target === h.address ? "do a step on the card" : "is it whole? (checksum)", group: BULK };
     if (target === at.PANEL) {
@@ -42,10 +60,11 @@ export function describer(lent: () => { address: number; length: number } | null
   };
   return (dir, raw) => {
     const m = decode(raw);
-    if (!m) return { text: raw[0] === 0xf0 ? "unknown SysEx" : "unknown" };
+    if (!m) return { text: raw[0] === 0xf0 ? "unknown SysEx, none of ours" : "unknown" };
     if (dir === "out") {
       if (m.op === "peek") return (askedAt = m.address), (asked = question(m.address));
       if (m.op === "call") return (asked = call(m.target, m.a0, m.a1));
+      if (m.op === "poke" && m.address === pages()?.name) return { text: `the file to send: ${String.fromCharCode(...m.data).replace(/\0.*$/s, "").replace(/[^\x20-\x7e]/g, "?")}` };
       if (m.op === "poke") return { text: "put a block into borrowed memory", group: BULK, hidden: HEAD };
       return { text: "unknown" };
     }
@@ -56,6 +75,10 @@ export function describer(lent: () => { address: number; length: number } | null
     if (m.op !== "peekData" && m.op !== "callResult") return { text: "unknown" };
     if (askedAt === at.VOLUME_PTR && m.op === "peekData") volume = u32le(m.data);
     if (asked.group) return { ...asked, text: "answer", hidden: HEAD };
+    if (entry && m.op === "callResult") {
+      const took = entry === "send" || entry === "listen" ? m.value === 0 : m.value === 1;
+      return { text: took ? `done: ${asked.text}` : entry === "send" || entry === "listen" ? `it said no: ${refusal(m.value)}` : `nothing to do: ${asked.text}` };
+    }
     const text = /^read|\?$/.test(asked.text) ? `answer to: ${asked.text}` : `done: ${asked.text}`;
     return { text, ...(asked.poll ? { poll: true } : {}) };
   };

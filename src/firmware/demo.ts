@@ -16,7 +16,7 @@ export function demoStock(): Uint8Array {
   return out;
 }
 export const demoPatch: FirmwarePatch = {
-  version: "4.03-M4",
+  version: "4.03-M6",
   stock: { name: "PyraOs.bin", length: LENGTH, sha256: "d293a05721dbf41457258620355a02d67c47ba36bfbaea21b998ed71eae163e2" },
   edits: [{ what: "the demo's change", at: 1000, length: 4, was: { at: 968, length: 64, sha256: "2f5f3e6900d3783462b17c966ca7386f1fc52d5cf61827bdc9263e7736f481c7" }, now: "64656d6f" }],
   padTo: LENGTH + 96,

@@ -3,7 +3,7 @@ import type { App } from "../contracts.js";
 import { LIMITS, OURS, SHOWS } from "../firmware/index.js";
 import { labelOf, TRIALS, type Trial } from "../tried.js";
 import { Wordmark } from "../wordmark.js";
-import { BugReport, FirmwareSource, Go, Notes, Out, PageSource, SquarpPage, Troubles } from "./bits.js";
+import { BugReport, FirmwareSource, Go, Notes, Out, PageSource, SquarpPage, Troubles, Untested } from "./bits.js";
 
 const GH = "https://github.com/";
 export function HelpView({ app }: { app: App }) {
@@ -15,7 +15,7 @@ export function HelpView({ app }: { app: App }) {
           <p><b>Without a Pyramid:</b> choose the demo unit on the start page. It works in every browser.</p>
           <p><b>With one:</b></p>
           <ol>
-            <li>Our firmware must be on it. SETTINGS, INFO (hold 2ND and press FX) says {SHOWS.ours.name}, or 4.03-M3. If not, see <button class="link" onClick={() => app.go("Firmware")}>Firmware</button>.</li>
+            <li>Our firmware must be on it. SETTINGS, INFO (hold 2ND and press FX) says PYRAM0D, or 4.03-M3; the newest is {SHOWS.ours.name}. If not, see <button class="link" onClick={() => app.go("Firmware")}>Firmware</button>.</li>
             <li>On the Pyramid hold 2ND, press FX, choose MISC and set USB to ON; then SAVE, SAVE SETTINGS. It looks at this only when it is switched on.</li>
             <li>Connect its USB socket to the computer, with a lead that carries data. No driver is needed.</li>
             <li>Open this page in Chrome or Edge, on a computer or on Android, choose Connect, and allow MIDI. Then choose the Pyramid for both directions. Firefox may work and is untested.</li>
@@ -41,17 +41,34 @@ export function HelpView({ app }: { app: App }) {
             <li>this page can see its screen and lights, press its buttons and reach its card;</li>
             <li>SAVE FAILED and LOAD FAILED appear when the card fails; Squarp's 4.03 hangs, or says nothing;</li>
             <li>projects on a card with more than 4 GB on it are safe (an update file must still lie in its first 4 GB);</li>
-            <li>a card that is pulled out no longer hangs it for ever.</li>
+            <li>a card that is pulled out no longer hangs it for ever;</li>
+            <li>it sends SysEx files from its card: SAVE/LOAD (2ND and SIGNATURE), then pad 1;</li>
+            <li>it catches SysEx dumps from other gear and saves them on its card: SAVE/LOAD, then pad 2.</li>
           </ul>
           <p>The newest is {OURS}. SETTINGS, INFO says which one is on, and the top of this page too. This page is version {__VERSION__}.</p>
           <div class="row"><Go app={app} to="Firmware">Put it on, update it, or go back</Go> <FirmwareSource>Its source code</FirmwareSource></div>
+        </section>
+        <section class="card" id="help-sysex">
+          <h2>SysEx: send and catch</h2>
+          <p>SysEx is how other gear sends its sounds and settings over MIDI. The Pyramid can keep such files on its card, send one to a unit, and catch what a unit sends.</p>
+          <ul>
+            <li><b>Send:</b> on the SysEx tab read the card, click a file, choose MIDI A or B, press Send. <Untested id="send" /></li>
+            <li><b>Catch:</b> choose MIDI IN, press Listen, start the dump on the other unit, press Stop when it has finished, then Save. <Untested id="catch" /></li>
+            <li>Both need the Pyramid stopped. While they run, Start and Stop from other gear are held back; the clock goes on.</li>
+            <li><b>.BAD:</b> something was wrong with the dump, and the page says what. Such a file is kept for you to look at and is never sent. Repeat the dump.</li>
+            <li><b>MIDI IN or USB?</b> MIDI IN is for a unit on a MIDI lead. USB is for a program on this computer that sends to the Pyramid.</li>
+            <li>The Pyramid does all of it by itself: if you close this page, it goes on. A dump that isn't saved is lost when the Pyramid is switched off. When you connect again, the page says what is still going on.</li>
+            <li>The Pyramid's own buttons work too: STOP ends it, a click of DATA saves a dump. A second STOP throws it away.</li>
+          </ul>
         </section>
         <section class="card" id="help-limits">
           <h2>Limits</h2>
           <ul>
             <li>The page plays no sound, and neither does a Pyramid.</li>
             <li>Card work waits until the Pyramid is stopped, and while it runs the panel waits.</li>
-            <li>The page can't send or catch SysEx yet: that needs firmware that isn't made.</li>
+            <li>One SysEx file has at most 120,000 bytes, both ways, and less with a large project loaded: it must fit in the Pyramid's memory.</li>
+            <li>The page doesn't send files that look like firmware updates, damaged ones, or any with our own messages in them. It can't know every maker's updates.</li>
+            <li>The Pyramid can't know when a dump is over: you press Stop. A message that got lost whole on the way, nobody notices: look at the number of messages.</li>
             <li>It can't read the Pyramid's settings or the tuning of its CV outputs, so it can't save them.</li>
             <li>It can't know whether your browser really kept a file it was given. Look before you delete anything.</li>
             <li>It sees where on the card a file comes to lie only when it goes over USB. With a card reader it goes by what you say.</li>

@@ -52,13 +52,13 @@ const word = (k: string, up = false) => {
 
 describe("connecting", () => {
   it("says which version, and sends nothing before it is asked to", async () => {
-    for (const firmware of ["4.03-M3", "4.03-M4"] as const) {
+    for (const firmware of ["4.03-M3", "4.03-M4", "4.03-M5", "4.03-M6"] as const) {
       const { unit, heard, demo } = rig({ firmware });
       await wait(20);
       expect(heard).toEqual([]);
       expect(unit.info).toBeNull();
       const i = await unit.connect();
-      expect([i.version, i.features?.safeCard, i.hardware]).toEqual([firmware, firmware === "4.03-M4", 0x84]);
+      expect([i.version, i.features?.safeCard, i.hardware]).toEqual([firmware, firmware !== "4.03-M3", 0x84]);
       expect(heard[0]?.m).toEqual({ op: "peek", address: at.ADDON, length: 4 });
       expect(demo.mistakes).toEqual([]);
     }
@@ -87,14 +87,14 @@ describe("connecting", () => {
     await expect(unit.connect()).rejects.toThrow();
     demo.card.set("/PyraOs.bin", new Uint8Array(0));
     const { standIn } = await import("../src/demo/index.js");
-    demo.card.set("/PyraOs.bin", standIn("4.03-M4"));
+    demo.card.set("/PyraOs.bin", standIn("4.03-M6"));
     demo.switchOff();
     demo.switchOn({ encoderHeld: true });
     await wait(120);
     expect(unit.info).toBeNull();
     demo.switchOff();
     demo.switchOn();
-    await vi.waitFor(() => expect(unit.info?.version).toBe("4.03-M4"), { timeout: 1000 });
+    await vi.waitFor(() => expect(unit.info?.version).toBe("4.03-M6"), { timeout: 1000 });
     await vi.waitFor(() => expect(unit.state?.mode).toBe("LIVE"));
   });
   it("gone for longer than a moment, it is asked again who it is", async () => {
@@ -110,7 +110,7 @@ describe("connecting", () => {
     demo.switchOff();
     await wait(2300);
     demo.switchOn();
-    await vi.waitFor(() => expect(infos).toEqual([null, "4.03-M4"]), { timeout: 1000 });
+    await vi.waitFor(() => expect(infos).toEqual([null, "4.03-M6"]), { timeout: 1000 });
   });
 });
 
@@ -131,14 +131,14 @@ describe("reading", () => {
   it("the state follows the unit, also what lies behind pointers that move", async () => {
     const { unit, demo } = rig();
     await unit.connect();
-    expect(await unit.readState()).toEqual({ mode: "LIVE", playing: false, projectScreen: false, bpm: 120, track: 1, sequence: 1, project: "" });
+    expect(await unit.readState()).toEqual({ mode: "LIVE", playing: false, projectScreen: false, bpm: 120, track: 1, sequence: 1, project: "", sysex: 0 });
     let told = 0;
     unit.on("state", () => told++);
     for (const k of ["track:down", "pad7:press", "track:up", "seq:down", "pad3:press", "seq:up", "step:press", "bpm:down", "enc+:press", "bpm:up", "play:press"]) {
       const [key = "", does = ""] = k.split(":");
       demo.hand(key, does as "press");
     }
-    expect(await unit.readState()).toEqual({ mode: "STEP", playing: true, projectScreen: false, bpm: 121, track: 7, sequence: 3, project: "" });
+    expect(await unit.readState()).toEqual({ mode: "STEP", playing: true, projectScreen: false, bpm: 121, track: 7, sequence: 3, project: "", sysex: 0 });
     await unit.readState(); // the same again: nobody is told
     expect(told).toBe(1);
     demo.hand("second", "down");
@@ -439,7 +439,7 @@ describe("keys", () => {
       }
       const n = heard.length;
       demo.faults.silent = false;
-      await vi.waitFor(() => expect(unit.info?.version).toBe(other ? "4.03-M9" : "4.03-M4"), { timeout: 3000 });
+      await vi.waitFor(() => expect(unit.info?.version).toBe(other ? "4.03-M9" : "4.03-M6"), { timeout: 3000 });
       await wait(200);
       const after = heard.slice(n).map(({ m }) => m).filter((m) => !(m.op === "peek" && m.address === at.ADDON));
       expect(after[0]).toMatchObject({ op: "peek", address: at.VERSION_AT });
@@ -496,7 +496,7 @@ it("on the owner's ports: unplugged, nothing is sent; back, it is asked again", 
   await ports.choose("output", "1");
   const unit = unitOn(ports, { hidden: () => false, timeoutMs: 60, every: { retry: 20 } });
   units.push(unit);
-  expect((await unit.connect()).version).toBe("4.03-M4");
+  expect((await unit.connect()).version).toBe("4.03-M6");
   there = false;
   changes.forEach((f) => f(null));
   await vi.waitFor(() => expect(unit.session.status.phase).toBe("unplugged"));
@@ -507,5 +507,5 @@ it("on the owner's ports: unplugged, nothing is sent; back, it is asked again", 
   expect(sent).toBe(n);
   there = true;
   changes.forEach((f) => f(null));
-  await vi.waitFor(() => expect(unit.info?.version).toBe("4.03-M4"), { timeout: 1000 });
+  await vi.waitFor(() => expect(unit.info?.version).toBe("4.03-M6"), { timeout: 1000 });
 });

@@ -5,7 +5,7 @@
  *  - What is taken away is: a file or folder this very job made; or one the caller has a copy of, compared on the card first.
  *  - A routine's answer that got lost isn't asked for by running it again: the helper keeps its result in the block, and that is read.
  *  - Once the unit is known to be gone (`gone`), or to have been switched off and on, nothing more is sent; the error says what may be left.
- *  - Firmware that loses its way past 4 GB (all but M4) opens nothing that lies there, and takes no room on the card before `ready` has seen that
+ *  - Firmware that loses its way past 4 GB (before M4) opens nothing that lies there, and takes no room on the card before `ready` has seen that
  *    what it takes will lie before that place (place.ts). Nobody is asked: the card's own records say it. */
 import { NoAnswer, type Exchange } from "../../kit/src/core/session.js";
 import { CardError, LostReply, MOST_ON_CARD, NotWhole, Restarted, type CardEntry, type CardFault, type CardJob, type CardPath, type Memory, type OpenCard, type Project } from "../contracts.js";
@@ -34,7 +34,7 @@ const TAKES: readonly FatCall[] = ["write", "mkdir", "rename"];
 const SPARE = 16;
 /** The ways out, for an owner: the cause is where things lie, so a card laid out anew is the cure, if new files still find room before that place. */
 const layOut = (rest: string) => `Copy everything on the card to a computer, format the card there (FAT32), and copy back less than 3 GB, PyraOs.bin first: with more than that on it, a new file would lie too far up again. ${rest}Or take a card of 4 GB or less`;
-export const LAY_OUT_ANEW = layOut("The rest can follow once 4.03-M4 is on the Pyramid. ");
+export const LAY_OUT_ANEW = layOut("The rest can follow once 4.03-M6 is on the Pyramid. ");
 /** ... when Squarp's firmware is to go back on: the rest stays off. */
 export const LAY_OUT_STOCK = layOut("");
 

@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""Writes src/firmware/patch-4.03-M4.json: how to make our firmware from the maker's own file. Opens no MIDI port.
+"""Writes src/firmware/patch-4.03-M6.json: how to make our firmware from the maker's own file. Opens no MIDI port.
 
     python3 tools/make_patch.py STOCK.bin OURS.bin [--check]
 
@@ -18,9 +18,9 @@ import json
 import pathlib
 import sys
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "src/firmware/patch-4.03-M4.json"
+OUT = pathlib.Path(__file__).resolve().parent.parent / "src/firmware/patch-4.03-M6.json"
 STOCK = (567504, "d81eb2e7be582c41dd7ede38075c4cb47e3dcc6e9ad085bba9c0273255266472")
-OURS = (570932, "52458be6078fcd326b2dfd7492d04e48533506cff160bc5d2e58ca5235924d2b")
+OURS = (590780, "bb0392226f6bcd553d68c50cd4dcd1f9cb373cfe516fd308a904f320244659cc")
 PAD_TO = 0x8B000
 COMMON = 6
 NEAR = 64
@@ -28,19 +28,29 @@ NEAR = 64
 # (offset in the file, length, what it does). A difference outside these places stops the script.
 SITES = [
     (0x0AAD0, 4, "panel scan: our messages are sent and calls are run from here"),
+    (0x0C538, 4, "drawing the screen: our two SysEx pages"),
+    (0x12FF0, 4, "USB out: a file from the card goes out undisturbed"),
+    (0x13088, 4, "USB out: a file from the card goes out undisturbed"),
     (0x18698, 4, "LOAD from the list: looks whether the card failed"),
     (0x186B0, 4, "LOAD from the list: looks whether the card failed"),
+    (0x1B618, 4, "power-on: our memory is cleared"),
     (0x1B870, 2, "start screen: a wider box behind the name"),
     (0x1B890, 4, "start screen: our name"),
-    (0x1C7E8, 4, "keys: a copy of what is pressed, when asked for"),
+    (0x1C7E8, 4, "keys: ours on our SysEx pages, and a copy of what is pressed when asked for"),
     (0x41AA4, 4, "INFO screen: our name before the version"),
     (0x4CAAC, 8, "card, reading: addresses past 4 GB"),
     (0x4CACE, 4, "card, reading: the wait ends"),
     (0x4CB0E, 8, "card, writing: addresses past 4 GB"),
     (0x4CB30, 4, "card, writing: the wait ends"),
+    (0x5A144, 4, "card: a folder is read again after a read that failed"),
     (0x5B5C0, 4, "card files: a copy of what is written, when asked for"),
     (0x5EFB0, 4, "USB in: our messages"),
+    (0x5F272, 4, "song position from outside: held back while we send or receive"),
+    (0x5FDA8, 4, "start and stop from outside: held back while we send or receive"),
+    (0x60378, 4, "MIDI in: looks whether a byte was lost"),
     (0x6037C, 4, "MIDI in: our messages"),
+    (0x603DA, 4, "MIDI B out: a file from the card goes out undisturbed"),
+    (0x60498, 4, "MIDI A out: a file from the card goes out undisturbed"),
     (0x70E90, 4, "SAVE: looks whether the card failed"),
     (0x70EDE, 4, "SAVE: looks whether the card failed"),
     (0x70F62, 4, "SAVE: looks whether the card failed"),
@@ -122,7 +132,7 @@ def main():
     if ours[len(stock):PAD_TO].strip(b"\xff"):
         sys.exit("something between the maker's file and our code")
     p = {
-        "version": "4.03-M4",
+        "version": "4.03-M6",
         "stock": {"name": "PyraOs.bin", "length": STOCK[0], "sha256": STOCK[1]},
         "edits": edits(stock, ours),
         "padTo": PAD_TO,

@@ -11,7 +11,7 @@ export function StartView({ app }: { app: App }) {
   const mine = (
     <div class="card" key="mine">
       <h2>My Pyramid is ready</h2>
-      <p class="mute">It shows PYRAM0D M4 or 4.03-M3 when it starts.</p>
+      <p class="mute">SETTINGS, INFO on it says PYRAM0D, or 4.03-M3.</p>
       {no ? <p id="no-midi">{no}</p>
         : real?.info?.features ? <Go app={app} to="Panel" id="mine" main>Open its panel</Go>
         : real && app.silentSince !== null && real.session.status.phase !== "unplugged" ? <p id="see-above">The page is asking on the ports you chose. If nothing answers, it says so above, and you can choose others there.</p>
@@ -35,7 +35,7 @@ export function StartView({ app }: { app: App }) {
         {no ? [demo, mine] : [mine, demo]}
         <div class="card" key="original">
           <h2>My Pyramid still has its original firmware</h2>
-          <p class="mute">About 10 minutes with its SD card. There is a way back, not tried on a unit yet. <Untested id="install" /></p>
+          <p class="mute">About 10 minutes with its SD card. There is a way back. An update erases the saved settings: the steps say what to note. <Untested id="install" /></p>
           <button class="btn main" id="original" onClick={() => {
             // straight to the first step, unless something is connected that has our firmware or was begun already
             const b = bench(app);

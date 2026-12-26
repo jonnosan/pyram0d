@@ -1,5 +1,5 @@
 /** The unit driver against the real firmware's panel, in jtx-studio's emulator (tests/emulator/panel_bridge.py). Needs local files that are in no
- *  public place: without PYRAMID_EMU (that emulator's folder) and PYRAOS_IMAGE (a 4.03-M4 file) it is skipped. */
+ *  public place: without PYRAMID_EMU (that emulator's folder) and PYRAOS_IMAGE (a 4.03-M6 file; M4 does too) it is skipped. */
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -35,7 +35,7 @@ describe.skipIf(!there)("the driver on the firmware itself, emulated", () => {
   };
 
   it("connects; the screen that is read is the one that was drawn", async () => {
-    expect((await unit.connect()).version).toBe("4.03-M4");
+    expect((await unit.connect()).version).toMatch(/^4\.03-M[46]$/);
     await unit.readScreen();
     const [sent, drawn] = await unit.session.run(async (x) => [await unit.memory.peek(x, at.SCREEN, 1024), await unit.memory.peek(x, at.DRAWING, 1024)]) as [Uint8Array, Uint8Array];
     expect(sent.filter(Boolean).length).toBeGreaterThan(100);

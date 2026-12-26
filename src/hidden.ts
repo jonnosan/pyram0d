@@ -8,7 +8,7 @@ interface Doc {
   addEventListener(t: "visibilitychange", fn: () => void): void;
   removeEventListener(t: "visibilitychange", fn: () => void): void;
 }
-export const TITLES = { working: "Still working, leave this tab open: pyram0d", ended: "Card work has ended: pyram0d" } as const;
+export const TITLES = { working: "Still working, leave this tab open: pyram0d", ended: "The work has ended: pyram0d" } as const;
 
 /** `away(true)` once the tab was hidden during a job, `away(false)` when that job has ended. */
 export function hiddenJobs(busy: Busy, away: (on: boolean) => void, doc: Doc = document): () => void {

@@ -7,7 +7,7 @@ import { TRIALS, type Trial } from "../src/tried.js";
 
 const WAYS: [Route, Via, string][] = [
   ["install", "reader", "Putting it on a Pyramid with its original firmware"],
-  ["update", "usb", "Updating from 4.03-M3, over USB"],
+  ["update", "usb", "Updating from 4.03-M3, M4 or M5, over USB"],
   ["back", "reader", "Going back to Squarp's firmware, with a card reader"],
   ["back", "usb", "Going back to Squarp's firmware, over USB"],
   ["recover", "reader", "It doesn't start any more"],

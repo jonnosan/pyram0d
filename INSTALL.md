@@ -7,6 +7,8 @@ Squarp's file: <https://squarp.net/legacy/pyramid/firmware/>. Not made, checked 
 
 ## Putting it on a Pyramid with its original firmware
 
+**UNTESTED ON A UNIT**
+
 ### 1. Is this for you?
 
 For a Squarp Pyramid that runs PyraOS 4.03, the last version Squarp made. Not for a Hapax, a Hermod or any other box.
@@ -17,7 +19,9 @@ To see the version, hold 2ND and press FX, then choose INFO. If it is older, fir
 
 You need the Pyramid's SD card and, this first time, a card reader: Squarp's firmware can't take a file over USB. Later updates go over the USB lead. It takes about 10 minutes.
 
-We expect your projects, your settings and everything the Pyramid does to stay as they are. We have gone there and back on our own Pyramid.
+Your projects are on the card and stay as they are, and the Pyramid plays as before.
+
+Every firmware update erases the saved SETTINGS, the saved track names and channels, and the tuning of the CV outputs, also one with Squarp's own file. That is how the part that takes the file works; we read it in its code. You set them again afterwards, so note them first: a later step says when.
 
 Before you go on:
 
@@ -26,9 +30,9 @@ Before you go on:
 
 ### 2. What can go wrong
 
-We have taken our own Pyramid, an MK1, to our firmware and back to Squarp's with this page. What you do is at your own risk.
+4.03-M6 runs on our own Pyramid, an MK1, but we didn't put it on with this page. The version before, 4.03-M4, we did, in just this way, and went back. What you do is at your own risk.
 
-Only the Pyramid's own program is replaced, and only when you switch on with the big encoder held down. The part that does this at power-on is not in the file and is never changed by it. So a program that doesn't start can always be replaced in the same way, with ours or with Squarp's.
+What is replaced is the Pyramid's own program, and with it the saved settings and the CV tuning go. It happens only when you switch on with the big encoder held down. The part that does this at power-on is not in the file and is never changed by it. So a program that doesn't start can always be replaced in the same way, with ours or with Squarp's.
 
 Don't switch off or pull the lead or the card while it is updating. If it happens all the same: switch on again with the encoder held.
 
@@ -38,19 +42,21 @@ Before you go on:
 
 - [ ] I understand, and do this at my own risk
 
-### 3. Switch USB on, and note your settings
+### 3. Note your settings, and switch USB on
 
 The Pyramid looks at its USB setting only when it is switched on. With USB off, this page can't reach it.
 
-Your settings can't be copied to a computer. We expect them to stay: they are kept apart from the program. Take photos of the SETTINGS pages all the same.
+Every firmware update erases the saved SETTINGS, the saved track names and channels, and the tuning of the CV outputs, also one with Squarp's own file. That is how the part that takes the file works; we read it in its code. They can't be copied to a computer: take photos of the SETTINGS pages, and of the tracks' names and channels if they aren't in a project.
+
+Do you use the CV outputs? Then they have to be tuned again afterwards, with a voltmeter, as the Pyramid's manual describes. If you can't do that, don't update.
 
 1. Hold 2ND and press FX to open SETTINGS, choose MISC, and set USB to ON.
-2. In SETTINGS > SAVE choose SAVE TRACKS, then SAVE SETTINGS. Without that the setting is lost at power-off.
+2. In SETTINGS > SAVE choose SAVE TRACKS, then SAVE SETTINGS. Without that the setting is lost at power-off. After the update USB was on by itself on our own Pyramid; if it isn't on yours, set it once more.
 3. Take care not to choose RESET SETTINGS there: it doesn't ask, and it erases the tuning of the CV outputs.
 
 Before you go on:
 
-- [ ] USB is ON and the settings are saved
+- [ ] I have noted my settings, and USB is ON
 
 ### 4. Copy your card first
 
@@ -106,13 +112,14 @@ Before you go on:
 
 ### 7. Switch on with the big encoder held down
 
-At the end INFO must say PYRAM0D M4 and PYRAOS 4.03. Its zero has a line through it. The name is on the display at power-on too, but only for a moment.
+At the end INFO must say PYRAM0D M6 and PYRAOS 4.03. Its zero has a line through it. The name is on the display at power-on too, but only for a moment.
 
 1. Switch the Pyramid off.
 2. Hold the big encoder down (menu encoder, in Squarp's words), and no other button, and switch on. FX held at power-on would erase the tuning of the CV outputs.
 3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait until it runs as usual.
 4. Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that.
 5. Look which firmware it has now: hold 2ND and press FX to open SETTINGS, and choose INFO.
+6. Set your SETTINGS again from your photos, then SETTINGS > SAVE: SAVE TRACKS first, then SAVE SETTINGS. The update has erased them. If you use the CV outputs, tune them again.
 
 ### 8. Is it there?
 
@@ -127,17 +134,21 @@ If something that sounds is connected, turn it down first.
 3. Press PLAY, watch the lights run, and press STOP.
 4. Open the Card tab and save the whole card to this computer: from now on that goes without a card reader.
 
-## Updating from 4.03-M3, over USB
+## Updating from 4.03-M3, M4 or M5, over USB
 
 **UNTESTED ON A UNIT**
 
 ### 1. Is this for you?
 
-For a Pyramid that already has our firmware 4.03-M3 and is connected to this page. This puts 4.03-M4 on.
+For a Pyramid that already has our firmware, 4.03-M3, M4 or M5, and is connected to this page. This puts 4.03-M6 on.
 
-What it mends: on a failing card SAVE and LOAD now say so where the Pyramid used to hang, and projects on a card with more than 4 GB on it are safe.
+What is new in it: the Pyramid catches SysEx dumps from other gear at MIDI IN or USB and saves them on its card, and sends such files again from its card. For you if you keep sounds or settings of other units as SysEx.
 
-The page looks for itself whether there is room for the file in the first 4 GB of the card, and stops before anything is changed if there isn't. 4.03-M3 would write it in the wrong place, and what takes the file at power-on couldn't read it. Then it says what to do. If there are more than about 3 GB on the card, that is mostly this: format it, do the update with little on it, and copy the rest back afterwards.
+What it mends: a read error on a failing card can no longer spoil the files beside the one being saved. Next to 4.03-M3 also: SAVE and LOAD say so when the card fails, where the Pyramid used to hang, and projects on a card with more than 4 GB on it are safe.
+
+Every firmware update erases the saved SETTINGS, the saved track names and channels, and the tuning of the CV outputs, also one with Squarp's own file. That is how the part that takes the file works; we read it in its code. Take photos of the SETTINGS pages before you begin, and of the tracks' names and channels if they aren't in a project.
+
+The page looks for itself whether there is room for the file in the first 4 GB of the card, and stops before anything is changed if there isn't: what takes the file at power-on couldn't read it there. Then it says what to do. If there are more than about 3 GB on the card, that is mostly this: format it, do the update with little on it, and copy the rest back afterwards.
 
 No card reader is needed: the page puts the file on the card over USB. Reckon on a few minutes. You will need Squarp's PyraOs.bin 4.03 again, since the page can't keep a copy of it.
 
@@ -148,9 +159,9 @@ Before you go on:
 
 ### 2. What can go wrong
 
-Nobody has yet taken a Pyramid through these steps from this page. The same firmware file runs on our own Pyramid. What you do is at your own risk.
+Nobody has yet taken a Pyramid through these steps from this page. The same firmware files run on our own Pyramid. What you do is at your own risk.
 
-Only the Pyramid's own program is replaced, and only when you switch on with the big encoder held down. The part that does this at power-on is not in the file and is never changed by it. So a program that doesn't start can always be replaced in the same way, with ours or with Squarp's.
+What is replaced is the Pyramid's own program, and with it the saved settings and the CV tuning go. It happens only when you switch on with the big encoder held down. The part that does this at power-on is not in the file and is never changed by it. So a program that doesn't start can always be replaced in the same way, with ours or with Squarp's.
 
 Don't switch off or pull the lead or the card while it is updating. If it happens all the same: switch on again with the encoder held.
 
@@ -185,19 +196,20 @@ On Windows: It lands in Downloads, maybe shown as PyraOs without .bin. If you ha
 
 The page writes the file under another name, reads it back whole, and only then gives it its real name. The file that was there is kept as PyraOs-old.bin. Before and after, it looks whether the file lies in the first 4 GB of the card, where it can be read at power-on. It takes some minutes.
 
-Leave the panel alone and the card in while it runs. With 4.03-M3, pulling the card makes the Pyramid hang until it is switched off.
+Leave the panel alone and the card in while it runs. With 4.03-M3, pulling the card makes the Pyramid hang until it is switched off. Close its SAVE/LOAD page first.
 
 You can stop at any time but the last few seconds. The Pyramid keeps running on what it has, and starting again goes on where it was.
 
 ### 6. Switch on with the big encoder held down
 
-At the end INFO must say PYRAM0D M4 and PYRAOS 4.03. Its zero has a line through it. The name is on the display at power-on too, but only for a moment.
+At the end INFO must say PYRAM0D M6 and PYRAOS 4.03. Its zero has a line through it. The name is on the display at power-on too, but only for a moment.
 
 1. Switch the Pyramid off.
 2. Hold the big encoder down (menu encoder, in Squarp's words), and no other button, and switch on. FX held at power-on would erase the tuning of the CV outputs.
 3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait until it runs as usual.
 4. Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that.
 5. Look which firmware it has now: hold 2ND and press FX to open SETTINGS, and choose INFO.
+6. Set your SETTINGS again from your photos, then SETTINGS > SAVE: SAVE TRACKS first, then SAVE SETTINGS. The update has erased them. If you use the CV outputs, tune them again.
 
 ### 7. Is it there?
 
@@ -216,9 +228,11 @@ If something that sounds is connected, turn it down first.
 
 ### 1. Before you go back
 
-We have taken our own Pyramid, an MK1, to our firmware and back to Squarp's with this page. What you do is at your own risk.
+We have taken our own Pyramid, an MK1, from our 4.03-M4 back to Squarp's firmware with this page. What you do is at your own risk.
 
-Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before, and we expect your settings to stay. What goes is this page: it can no longer see or reach the Pyramid.
+Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before. What goes is this page, which can no longer see or reach the Pyramid, and with it sending and catching SysEx.
+
+Every firmware update erases the saved SETTINGS, the saved track names and channels, and the tuning of the CV outputs, also one with Squarp's own file. That is how the part that takes the file works; we read it in its code. Take photos of the SETTINGS pages first.
 
 One thing must be right first. Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't. If there is more than that on yours, or was once, move to a card laid out anew with less on it before you go back.
 
@@ -239,6 +253,7 @@ Before you go on:
 - [ ] There is less than 4 GB on the card
 - [ ] The card is 4 GB or smaller, or it is freshly formatted and PyraOs.bin goes on it before anything else
 - [ ] I have a copy of everything on the card that I want to keep
+- [ ] I have noted my settings
 - [ ] I understand, and do this at my own risk
 
 ### 2. Get PyraOS 4.03 from Squarp
@@ -271,13 +286,14 @@ Before you go on:
 
 ### 4. Switch on with the big encoder held down
 
-At the end INFO must say 4.03, without PYRAM0D and without M3 or M4.
+At the end INFO must say 4.03, without PYRAM0D and without M3.
 
 1. Switch the Pyramid off.
 2. Hold the big encoder down (menu encoder, in Squarp's words), and no other button, and switch on. FX held at power-on would erase the tuning of the CV outputs.
 3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait until it runs as usual.
 4. Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that.
 5. Look which firmware it has now: hold 2ND and press FX to open SETTINGS, and choose INFO.
+6. Set your SETTINGS again from your photos, then SETTINGS > SAVE: SAVE TRACKS first, then SAVE SETTINGS. The update has erased them. If you use the CV outputs, tune them again.
 
 ### 5. Is it gone?
 
@@ -293,9 +309,11 @@ To put ours on again, start at the first step.
 
 ### 1. Before you go back
 
-We have taken our own Pyramid, an MK1, to our firmware and back to Squarp's with this page. What you do is at your own risk.
+We have taken our own Pyramid, an MK1, from our 4.03-M4 back to Squarp's firmware with this page. What you do is at your own risk.
 
-Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before, and we expect your settings to stay. What goes is this page: it can no longer see or reach the Pyramid.
+Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before. What goes is this page, which can no longer see or reach the Pyramid, and with it sending and catching SysEx.
+
+Every firmware update erases the saved SETTINGS, the saved track names and channels, and the tuning of the CV outputs, also one with Squarp's own file. That is how the part that takes the file works; we read it in its code. Take photos of the SETTINGS pages first.
 
 One thing must be right first. Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't. If there is more than that on yours, or was once, move to a card laid out anew with less on it before you go back.
 
@@ -308,6 +326,7 @@ Over USB the page measures the card itself before it changes anything: it stops 
 Before you go on:
 
 - [ ] I have a copy of everything on the card that I want to keep
+- [ ] I have noted my settings
 - [ ] I understand, and do this at my own risk
 
 ### 2. Get PyraOS 4.03 from Squarp
@@ -318,19 +337,20 @@ Download PyraOs.bin 4.03 from Squarp's page. Take 4.03: the older versions there
 
 The page writes the file under another name, reads it back whole, and only then gives it its real name. The file that was there is kept as PyraOs-old.bin. Before and after, it looks whether the file lies in the first 4 GB of the card, where it can be read at power-on. It takes some minutes.
 
-Leave the panel alone and the card in while it runs. With 4.03-M3, pulling the card makes the Pyramid hang until it is switched off.
+Leave the panel alone and the card in while it runs. With 4.03-M3, pulling the card makes the Pyramid hang until it is switched off. Close its SAVE/LOAD page first.
 
 You can stop at any time but the last few seconds. The Pyramid keeps running on what it has, and starting again goes on where it was.
 
 ### 4. Switch on with the big encoder held down
 
-At the end INFO must say 4.03, without PYRAM0D and without M3 or M4.
+At the end INFO must say 4.03, without PYRAM0D and without M3.
 
 1. Switch the Pyramid off.
 2. Hold the big encoder down (menu encoder, in Squarp's words), and no other button, and switch on. FX held at power-on would erase the tuning of the CV outputs.
 3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait until it runs as usual.
 4. Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that.
 5. Look which firmware it has now: hold 2ND and press FX to open SETTINGS, and choose INFO.
+6. Set your SETTINGS again from your photos, then SETTINGS > SAVE: SAVE TRACKS first, then SAVE SETTINGS. The update has erased them. If you use the CV outputs, tune them again.
 
 ### 5. Is it gone?
 
@@ -348,7 +368,7 @@ To put ours on again, start at the first step.
 
 ### 1. What do you see?
 
-Nobody has yet taken a Pyramid through these steps from this page. The same firmware file runs on our own Pyramid. What you do is at your own risk.
+Nobody has yet taken a Pyramid through these steps from this page. The same firmware files run on our own Pyramid. What you do is at your own risk.
 
 Find what your Pyramid does in the table below, and try what it says. If that doesn't help, these steps put Squarp's own firmware on. They work with a Pyramid that no longer starts, since the part that takes the file runs first and is never changed by an update.
 
@@ -397,13 +417,14 @@ Before you go on:
 
 ### 4. Switch on with the big encoder held down
 
-At the end INFO must say 4.03, without PYRAM0D and without M3 or M4.
+At the end INFO must say 4.03, without PYRAM0D and without M3.
 
 1. Switch the Pyramid off.
 2. Hold the big encoder down (menu encoder, in Squarp's words), and no other button, and switch on. FX held at power-on would erase the tuning of the CV outputs.
 3. Keep holding until the display shows that something is happening, then let go. Don't switch off: wait until it runs as usual.
 4. Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that.
 5. Look which firmware it has now: hold 2ND and press FX to open SETTINGS, and choose INFO.
+6. Set your SETTINGS again from your photos, then SETTINGS > SAVE: SAVE TRACKS first, then SAVE SETTINGS. The update has erased them. If you use the CV outputs, tune them again.
 
 ### 5. Is it gone?
 
@@ -419,19 +440,20 @@ To put ours on again, start at the first step.
 
 | ID | What you see | What to try, most likely first | Where we know it from |
 |---|---|---|---|
-| N1 | INFO says PYRAM0D M4, but the page doesn't see the Pyramid | 1. Switch it off and on once more, without the encoder.<br>2. Set SETTINGS > MISC > USB to ON, choose SAVE SETTINGS, and switch it off and on: it looks at that only at power-on.<br>3. Try another USB lead: some only charge.<br>4. Close other music programs: one of them may have the port. | seen on our own Pyramid |
+| N1 | INFO says PYRAM0D M6, but the page doesn't see the Pyramid | 1. Switch it off and on once more, without the encoder.<br>2. Set SETTINGS > MISC > USB to ON, choose SAVE SETTINGS, and switch it off and on: it looks at that only at power-on.<br>3. Try another USB lead: some only charge.<br>4. Close other music programs: one of them may have the port. | seen on our own Pyramid |
 | N2 | INFO still shows the old firmware: the update didn't start | 1. Switch off, hold the big encoder down first, then switch on, and keep holding.<br>2. Look at the file: exactly PyraOs.bin, in the card itself and not in a folder.<br>3. Look at the card: FAT32 and not exFAT.<br>4. Copy the card, format it (FAT32), and put only PyraOs.bin on it. Or try another card. | from Squarp's own instructions |
-| N3 | The page says that nothing answers | 1. Look in SETTINGS > INFO (hold 2ND and press FX). Without PYRAM0D, M3 or M4 there, it is Squarp's firmware, which doesn't answer.<br>2. USB may have been OFF at power-on: set it to ON, choose SAVE SETTINGS, and switch off and on.<br>3. Use Chrome or Edge, and allow MIDI when it asks.<br>4. Try another lead, straight to the computer. | read from the firmware, never seen |
+| N3 | The page says that nothing answers | 1. Look in SETTINGS > INFO (hold 2ND and press FX). Without PYRAM0D or M3 there, it is Squarp's firmware, which doesn't answer.<br>2. USB may have been OFF at power-on: set it to ON, choose SAVE SETTINGS, and switch off and on.<br>3. Use Chrome or Edge, and allow MIDI when it asks.<br>4. Try another lead, straight to the computer. | read from the firmware, never seen |
 | N4 | The page doesn't take the file you chose | 1. Download 4.03 again from Squarp's page: every version there is called PyraOs.bin.<br>2. Choose the file as it was downloaded, not one that a program has opened and saved. | read from the firmware, never seen |
 | N5 | It stops at READY TO JUMP, with a line that starts with JUMPING TO | 1. Copy the card to the computer, format it (FAT32), and put only PyraOs.bin on it. Then again with the encoder held.<br>2. Try another card. | an owner's report, not seen by us |
 | N6 | It says that it finds no card or no PyraOs | 1. Push the card in until it clicks.<br>2. Look at the name: exactly PyraOs.bin, not in a folder.<br>3. Format the card as FAT32, or try another one. | read from the firmware, never seen |
 | N7 | It says ERASE ERROR or FLASH ERROR | 1. Switch off, and on again with the encoder held.<br>2. Use the power supply and not a USB port for it.<br>3. Try Squarp's own file. | read from the firmware, never seen |
 | N8 | The display stays dark, or it stays on its first picture | 1. Switch on with the encoder held, with Squarp's PyraOs.bin on a freshly formatted card.<br>2. Try another card and another power supply.<br>3. If the display stays dark with the encoder held too, the update isn't what is in the way: one owner had that, and no cause was found. It may need a repair. | an owner's report, not seen by us |
 | N9 | Putting the file on over USB stopped half-way | 1. Start it again: it goes on from what is on the card. Until it says that it is done, don't switch on with the encoder held.<br>2. With a card reader: if PyraOs.bin is missing, rename PyraOs-old.bin to it. That is the file you had. | seen with the firmware running in an emulator |
-| N10 | The Pyramid hangs after the card was pulled out | 1. Switch it off and on. Squarp's firmware and our 4.03-M3 wait for the card for ever; 4.03-M4 gives up after a while and says so. | seen with the firmware running in an emulator |
+| N10 | The Pyramid hangs after the card was pulled out | 1. Switch it off and on. Squarp's firmware and our 4.03-M3 wait for the card for ever; the later ones give up after a while and say so. | seen with the firmware running in an emulator |
 | N11 | SAVE FAILED | 1. Don't press SAVE again. The second one would put the half-made project in the place of the good copy in BACKUP.<br>2. Use SAVE AS with a new name, or put in another card and save there.<br>3. Later, with a card reader: the last good copy is in the BACKUP folder. | seen with the firmware running in an emulator |
 | N12 | LOAD FAILED | 1. What is in the Pyramid now is not the whole project: don't save it.<br>2. Load it again. If it fails again, copy the card to a computer and try another card.<br>3. It can take 20 seconds before it says so. If it never ends, switch it off: nothing on the card is changed. | seen with the firmware running in an emulator |
-| N13 | The CV outputs are out of tune | 1. RESET SETTINGS was chosen, or FX was held at power-on. Both erase the tuning, with Squarp's firmware too. Tune them again as the Pyramid's manual describes. | read from the firmware, never seen |
+| N13 | The CV outputs are out of tune | 1. The firmware was updated, RESET SETTINGS was chosen, or FX was held at power-on. Each of them erases the tuning, with Squarp's firmware too. Tune them again as the Pyramid's manual describes. | read from the firmware, never seen |
+| N14 | The settings are gone after an update | 1. Every update erases them, with Squarp's file too. Set them again, and choose SAVE TRACKS and then SAVE SETTINGS. | read from the firmware, never seen |
 
 ## What to know about the firmware
 
@@ -440,4 +462,6 @@ To put ours on again, start at the first step.
 - LOAD can take 20 seconds to say that it failed. A bad spot in the middle of a track can keep it going for ever, as with Squarp's firmware: switch it off, the card is not changed. (seen with the firmware running in an emulator)
 - SAVE doesn't notice that the card is full, as with Squarp's firmware. (read from the firmware, never seen)
 - What takes an update at power-on reads right only in the first 4 GB of a card, with every firmware. Over USB the page sees to it; with a card reader, format a larger card first and put PyraOs.bin on it before anything else. (read from the firmware, never seen)
+- Every firmware update erases the saved SETTINGS, the saved track names and the tuning of the CV outputs, with Squarp's file too. (read from the firmware, never seen)
+- A dump that begins just after the end of another one, on the same WAITING page, can be saved as .BAD though it is whole. Press STOP, and pad 2 again. (read from the firmware, never seen)
 - A project that is loaded at power-on (AUTOLOAD) and comes in damaged is not reported. (read from the firmware, never seen)

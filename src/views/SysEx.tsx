@@ -1,8 +1,12 @@
-/** The SYX folder of the card. Files are looked into and moved; nothing here sends SysEx out of the Pyramid, which needs later firmware. */
+/** The SYX folder of the card, and the Pyramid's own two SysEx jobs with it: sending a file, and catching a dump from another unit. */
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { App, SysexReport } from "../contracts.js";
 import { shelf, type Kept } from "../files/shelf.js";
+import { traffic, whyNotSend, type Traffic } from "../files/traffic.js";
 import { count, kb, shown } from "../files/text.js";
-import { Untested } from "./bits.js";
+import { OURS } from "../firmware/index.js";
+import { damageWords, MOST, OUTPUTS, PAGE, secondsLeft, type Input, type Output } from "../librarian.js";
+import { Go, Untested } from "./bits.js";
 import { DropCard, PickFiles, Said, useWork } from "./files-common.js";
 
 const time = (s: number) => (s < 1 ? "under 1 s" : s < 120 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
@@ -14,12 +18,122 @@ function wholeness(r: SysexReport) {
   return `${r.messages.length}${bad ? `, ${bad} of them damaged` : ""}${r.stray ? `, and ${count(r.stray, "byte")} that belong${r.stray === 1 ? "s" : ""} to none` : ""}`;
 }
 
+const left = (s: number) => (s < 90 ? `about ${Math.max(1, Math.ceil(s))} s left` : `about ${Math.round(s / 60)} minutes left`);
+
+/** What the Pyramid does with SysEx just now, and what can be done about it. On every tab when it was going on before this page came. */
+export function Live({ app, t }: { app: App; t: Traffic }) {
+  const [sure, setSure] = useState(false);
+  const { doing, got, sent, said } = t, d = app.demo;
+  const usb = got?.input === 2;
+  // on a phone the button that began it is far below: what goes on, and Stop, come into sight
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (doing === "opening") box.current?.scrollIntoView({ block: "nearest" });
+  }, [doing]);
+  if (!doing) return said ? (
+    <div class={`files-said ${said.bad ? "bad" : ""}`} role="status" id="syx-said">
+      <p>{said.text}</p>
+      <div class="row">
+        {said.after === "listen" && app.unit?.info?.features?.catchesSysex && <button class="btn small" id="syx-again" disabled={!!t.shut} onClick={() => void t.listen(usb ? 2 : 1)}>Listen again</button>}
+        <button class="btn small" id="syx-said-ok" onClick={() => t.hush()}>OK</button>
+      </div>
+    </div>
+  ) : null;
+  const bad = got && (doing === "listening" || doing === "got") ? damageWords(got.damage) : "";
+  return (
+    <div class="card live" ref={box} id="syx-live" data-doing={doing}>
+      {t.found && doing !== "closing" && <p class="mute" id="syx-found">This page didn't begin it: it was going on already, or somebody began it on the Pyramid.</p>}
+      <p role="status"><b>{t.now}</b></p>
+      {doing === "sending" && !!sent?.total && <><progress max={sent.total} value={sent.done} aria-label="Sent" /><p class="mute">{sent.state === PAGE.stopping ? "" : left(secondsLeft(sent))}</p></>}
+      {doing === "listening" && !!got?.bytes && <p>Press Stop when the other unit has finished: the Pyramid can't know when a dump is over.</p>}
+      {doing === "listening" && !got?.bytes && <p class="mute">{usb ? "It sends to the Pyramid's port, as to any other MIDI unit." : "Start it on the other unit; its manual calls it bulk dump, SysEx dump or transmit."} Notes and controllers from there don't reach the Pyramid meanwhile, but a clock does.</p>}
+      {bad && <p class="bad" id="syx-damage">{doing === "got" ? "It came in damaged" : "Damaged"}: {bad}.</p>}
+      {bad && doing === "got" && <p id="syx-bad-words">Saved, its name ends in .BAD instead of .SYX, so that nobody sends it by mistake: the Pyramid doesn't, and this page doesn't. Mostly it is better to throw it away and repeat the dump.</p>}
+      {said && <p class={said.bad ? "bad" : ""} id="syx-said">{said.text}</p>}
+      {d && doing === "listening" && !got?.bytes && (
+        <div class="row" id="syx-demo"><span class="mute">Demo:</span>
+          <button class="btn small" id="demo-dump" onClick={() => d.dump({ at: usb ? 2 : 1 })}>Start a dump on the other unit</button>
+          <button class="btn small" id="demo-dump-bad" onClick={() => d.dump({ at: usb ? 2 : 1, damaged: true })}>Start one that comes in damaged</button></div>
+      )}
+      <div class="row">
+        {(doing === "sending" || doing === "listening") && <button class="btn main" id="syx-stop" onClick={() => void t.stop()}>{doing === "listening" && got?.bytes ? "Stop: the dump is over" : "Stop"}</button>}
+        {doing === "got" && !sure && <>
+          <button class={`btn ${bad ? "" : "main"}`} id="syx-save" disabled={t.waiting} onClick={() => void t.save()}>{t.waiting ? "Saving…" : bad ? "Save it as .BAD" : "Save on the card"}</button>
+          <button class="btn" id="syx-throw" disabled={t.waiting} onClick={() => setSure(true)}>Throw away…</button>
+        </>}
+        {doing === "got" && sure && <>
+          <span>Throw the dump away? It can't be got back.</span>
+          <button class="btn" id="syx-throw-yes" onClick={() => { setSure(false); void t.throwAway(); }}>Yes, throw it away</button>
+          <button class="btn" id="syx-throw-no" onClick={() => setSure(false)}>No, keep it</button>
+        </>}
+        {doing === "open" && <button class="btn" id="syx-close" onClick={() => void t.close()}>Close it</button>}
+      </div>
+    </div>
+  );
+}
+
+/** What the page says when the firmware can't. */
+function Later({ app, what }: { app: App; what: "send" | "catch" }) {
+  const v = app.unit?.info?.version;
+  return (
+    <p class="mute" id={`syx-${what}-later`}>
+      {!app.unit ? "Connect your Pyramid, or start the demo."
+        : !v ? "The Pyramid isn't answering."
+        : !app.unit.info?.features ? "This page doesn't know the firmware on this Pyramid, so it offers nothing here."
+        : <>This Pyramid has {shown(v)}. {what === "send" ? "Sending needs 4.03-M5 or later" : "Catching dumps needs 4.03-M6"}: the Firmware tab puts {OURS} on, over this same lead. <Go app={app} to="Firmware" id={`syx-${what}-update`}>Update it</Go></>}
+    </p>
+  );
+}
+
+function Send({ app, t, f }: { app: App; t: Traffic; f: Kept | null }) {
+  const [out, setOut] = useState<Output>(1);
+  const can = !!app.unit?.info?.features?.sendsSysex;
+  const no = f ? whyNotSend(f) : "Click a file in the list first.", shut = t.shut;
+  return (
+    <>
+      <h3>Send it from the Pyramid <Untested id="send" /></h3>
+      {!can ? <Later app={app} what="send" /> : (
+        <>
+          <div class="row">
+            <label class="mute">Out of <select class="field" id="syx-out" value={out} onChange={(e) => setOut(e.currentTarget.value === "2" ? 2 : 1)}><option value={1}>MIDI A</option><option value={2}>MIDI B</option></select></label>
+            <button class="btn" id="syx-send" disabled={!!no || !!shut} aria-describedby="syx-send-why" onClick={() => f && void t.send(f, out)}>Send</button>
+          </div>
+          <p class="mute" id="syx-send-why">{no ?? shut ?? `Set the other unit to receive first. The Pyramid reads the file from its card and sends it out of ${OUTPUTS[out]}, with a pause of 0.1 s after each message. Notes for that output are held back meanwhile; the clock goes on.`}</p>
+          <p class="mute">USB isn't offered here: those bytes would only come to this computer, and Save to computer gives you the same file faster. To send to another program, use the Pyramid's own page: SAVE/LOAD, pad 1.</p>
+        </>
+      )}
+    </>
+  );
+}
+
+function Catch({ app, t }: { app: App; t: Traffic }) {
+  const [from, setFrom] = useState<Input>(1);
+  const can = !!app.unit?.info?.features?.catchesSysex, shut = t.shut;
+  return (
+    <>
+      <h2>Catch a dump <Untested id="catch" /></h2>
+      <p class="mute">The Pyramid listens, you start the dump on the other unit, and it is kept on the card as a new file: DUMP001.SYX and so on.</p>
+      {!can ? <Later app={app} what="catch" /> : (
+        <>
+          <div class="row">
+            <label class="mute">In from <select class="field" id="syx-in" value={from} onChange={(e) => setFrom(e.currentTarget.value === "2" ? 2 : 1)}><option value={1}>MIDI IN</option><option value={2}>USB</option></select></label>
+            <button class="btn" id="syx-listen" disabled={!!shut} aria-describedby="syx-listen-why" onClick={() => void t.listen(from)}>Listen</button>
+          </div>
+          <p class="mute" id="syx-listen-why">{shut ?? (from === 1
+            ? `Connect the other unit's MIDI OUT to the Pyramid's MIDI IN. At most ${MOST.toLocaleString("en")} bytes, less with a large project loaded.`
+            : "For a dump that another program on this computer sends to the Pyramid, such as a librarian or a DAW. While it runs, the buttons on the Panel tab wait. On Windows two programs often can't use the Pyramid at once. To put a file from this computer on the card, use Put files on the card: that is safer and faster.")}</p>
+        </>
+      )}
+    </>
+  );
+}
+
 export function SysexView({ app }: { app: App }) {
-  const s = useWork(shelf(app));
+  const s = useWork(shelf(app)), t = useWork(traffic(app));
   const files = s.files, sel = s.selected, r = sel?.report, shut = s.closed;
   const row = (f: Kept, here: boolean) => (
     <tr key={`${here}${f.name}`} class={f === sel ? "sel" : ""}>
-      <td><button class="pick" aria-pressed={f === sel} disabled={!!s.busy} onClick={() => void s.look(f)}>{shown(f.name)}{here && <small>on this computer</small>}</button></td>
+      <td><button class="pick" aria-pressed={f === sel} disabled={!!s.busy} onClick={() => void s.look(f)}>{shown(f.name)}{here && <small>on this computer</small>}{!here && /\.bad$/i.test(f.name) && <small>came in damaged</small>}</button></td>
       <td>{holds(f.report) || <span class="mute">not opened</span>}</td>
       <td class="size">{kb(f.size)}</td>
       <td>{here
@@ -32,6 +146,7 @@ export function SysexView({ app }: { app: App }) {
   );
   return (
     <>
+      <Live app={app} t={t} />
       <Said w={s} />
       <div class="two">
         <DropCard take={(f) => void s.take(f)}>
@@ -60,25 +175,15 @@ export function SysexView({ app }: { app: App }) {
               <tr><td>Messages</td><td class={r.whole ? "" : "bad"}>{wholeness(r)}</td></tr>
               <tr><td>Time to send</td><td>{time(r.seconds.flat)} at MIDI speed, {time(r.seconds.paused)} with a pause of 0.1 s after each message</td></tr>
               <tr><td>Firmware update?</td><td class={r.firmware ? "bad" : ""}>{r.firmware ? `Looks like one: ${r.firmware}.` : "It doesn't look like one."}</td></tr>
-              {r.ours && <tr><td>For this Pyramid</td><td class="bad">It has messages of the kind our own firmware obeys (F0 7D). It will not be offered for sending.</td></tr>}
+              {r.ours && <tr><td>For this Pyramid</td><td class="bad">It has messages of the kind our own firmware obeys (F0 7D). It will not be sent.</td></tr>}
             </tbody></table>
           )}
-          <div class="row">
-            <label class="mute">Out of <select class="field" disabled><option>MIDI A</option><option>MIDI B</option><option>USB</option></select></label>
-            <button class="btn" id="syx-send" disabled aria-describedby="syx-send-why">Send it from the Pyramid</button> <span class="untested">NEEDS LATER FIRMWARE</span>
-          </div>
-          <p class="mute" id="syx-send-why">Waits for firmware 4.03-M5, which isn't made yet.</p>
+          <Send app={app} t={t} f={sel && !s.here.includes(sel) ? sel : null} />
           <hr class="files-hr" />
-          <h2>Catch a dump</h2>
-          <p class="mute">The Pyramid listens, you start the dump on the other unit, and it is kept on the card as a new file, DUMP001.SYX and so on.</p>
-          <div class="row">
-            <label class="mute">In from <select class="field" disabled><option>MIDI IN</option><option>USB</option></select></label>
-            <button class="btn" id="syx-listen" disabled aria-describedby="syx-listen-why">Listen</button> <span class="untested">NEEDS LATER FIRMWARE</span>
-          </div>
-          <p class="mute" id="syx-listen-why">Waits for firmware 4.03-M6, which isn't made yet.</p>
+          <Catch app={app} t={t} />
         </div>
       </div>
-      <p class="mute">Files that look like firmware updates can be kept on the card but will not be sent: some units need exact pauses, and a bad send can leave one dead. This page can't know every maker's updates, so look at what a file is before you send it with anything.</p>
+      <p class="mute">Files that look like firmware updates can be kept on the card, but this page will not send them: some units need exact pauses, and a bad send can leave one dead. This page can't know every maker's updates, so look at what a file is before you send it. The Pyramid's own SEND page (SAVE/LOAD, pad 1) sends any whole file and asks nothing.</p>
     </>
   );
 }

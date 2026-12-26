@@ -1,7 +1,7 @@
-/** Our firmware from the owner's copy of the maker's file. Only our bytes are in this repo (patch-4.03-M4.json, made by
+/** Our firmware from the owner's copy of the maker's file. Only our bytes are in this repo (patch-4.03-M6.json, made by
  *  tools/make_patch.py); every step is checked by SHA-256, and nothing is given that isn't exactly the file it should be. */
 import type { FileKind, FirmwarePatch, PatchCheck, Patcher } from "../contracts.js";
-import m4 from "./patch-4.03-M4.json";
+import m6 from "./patch-4.03-M6.json";
 
 export class FirmwareError extends Error {
   constructor(message: string) {
@@ -20,12 +20,14 @@ export function fromHex(hex: string): Uint8Array {
 }
 
 /** What can be put on, newest last. */
-export const patches: readonly FirmwarePatch[] = [m4 as FirmwarePatch];
+export const patches: readonly FirmwarePatch[] = [m6 as FirmwarePatch];
 
 /** Older images of ours, known so that a file of one can be named. They can't be made here. */
 const EARLIER: Readonly<Record<string, string>> = {
   baa3bbc47af21985a8c8b45a22ef6143da32f69f523a509ee84d34e74cb21838: "4.03-M2",
   "1561fb094ce0d97efa35532d9303e5a321c4966601343b7bd47c2e222f90e9c9": "4.03-M3",
+  "52458be6078fcd326b2dfd7492d04e48533506cff160bc5d2e58ca5235924d2b": "4.03-M4",
+  "6810bbb809174f9c5dad3a985abcd62ede0496952c9ba949c9aa15cc517be0b3": "4.03-M5",
 };
 
 function whyNot(b: Uint8Array, stockLength: number): string {

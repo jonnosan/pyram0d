@@ -51,9 +51,9 @@ describe("on the demo unit", () => {
     d.start();
     d.usb = true;
     const j = await install(d);
-    expect(d.firmware).toBe("4.03-M4");
+    expect(d.firmware).toBe("4.03-M6");
     j.say("ours");
-    j.answered("4.03-M4");
+    j.answered("4.03-M6");
     expect(j.verdict().done).toBe(true);
 
     const b = newJourney("back", "usb", true);
@@ -64,7 +64,7 @@ describe("on the demo unit", () => {
     expect(b.next()).toBe(true);
     await finish(b.putOnCard());
     expect(b.put).toEqual({ is: "done" });
-    expect(d.firmware).toBe("4.03-M4"); // putting it on the card changes nothing yet
+    expect(d.firmware).toBe("4.03-M6"); // putting it on the card changes nothing yet
     expect(d.card.has("/PyraOs-old.bin")).toBe(true);
     restart(d, true);
     restart(d);

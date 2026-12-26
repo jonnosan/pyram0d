@@ -1,4 +1,4 @@
-/** Everything of PyraOS 4.03 (with our add-on, M3 or M4) that this page reads, writes or calls: the fixed list. `fence.ts` lets nothing else through.
+/** Everything of PyraOS 4.03 (with our add-on, M3 to M6) that this page reads, writes or calls: the fixed list. `fence.ts` lets nothing else through.
  *  All are facts about addresses; none of the maker's bytes are here. "unit" = seen on a real one, "emulator" = in the firmware
  *  run off line, "code" = read from it. */
 
@@ -6,7 +6,14 @@
 export const ADDON = 0x0809b000;
 export const ADDON_SIG = [0xc0, 0xb2, 0x01, 0xb5] as const;
 export const VERSION_AT = 0x0809b006;
-export const VERSION_LEN = 7; // "4.03-M4"
+export const VERSION_LEN = 7; // "4.03-M6"
+
+/** The add-on's own list for a computer, from 4.03-M5 on: `JTX5`, the send page's status, the place for a file's name, SEND, STOP, and a number for
+ *  how all of it is laid out; in M6 also the receive page's status and its four entries. The addresses are read from there, never assumed (unit). */
+export const HEAD = 0x0809b010, HEAD_LEN = 0x2c;
+/** What such an address must lie in: our code, and the memory of ours that the firmware itself never uses. */
+export const ADDON_CODE = { from: ADDON, to: 0x080e0000 } as const;
+export const ADDON_RAM = { from: 0x1000e400, to: 0x10010000 } as const;
 
 /** The picture that was last sent to the display: 1 KB, columns first, byte x*8 + (y >> 3), bit y & 7. (code) */
 export const SCREEN = 0x1000cbdc;
@@ -38,6 +45,7 @@ export const STATE = {
   /** pointer to the sequence; its first byte is the number (emulator) */ sequencePtr: 0x25,
   /** 4 = the project screen is open (unit) */ screen: 0x133,
   /** BPM x 10, 2 bytes (unit) */ bpm: 0x1b9,
+  /** 0: SAVE/LOAD shows its first page, SAVE, SAVE AS, NEW, LOAD (code) */ projectPage: 0x2d5,
   /** 0 LIVE, 1 STEP, 2 TRACK, 3 SEQ (unit) */ mode: 0x1cb,
   /** not 0 while the transport runs (unit) */ playing: 0x1d6,
   /** MIDI clock goes out on A, B, USB: a byte each (unit) */ clockOut: 0x1dc,

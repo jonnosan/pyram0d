@@ -4,6 +4,8 @@ import type { CardPath, Version } from "../contracts.js";
 import { ADDON, ADDON_SIG, VERSION_AT, VERSION_LEN } from "../map.js";
 
 export type Runs = "original" | Version;
+/** How a unit with this firmware calls itself on its display. */
+export const shownName = (runs: Runs) => (runs === "original" ? "4.03" : runs === "4.03-M3" ? runs : `PYRAM0D ${runs.slice(5)}`);
 const text = (s: string) => new TextEncoder().encode(s);
 const ascii = (b: ArrayLike<number>) => Array.from(b, (c) => String.fromCharCode(c)).join("");
 
@@ -22,10 +24,10 @@ const PRACTICE = { starts: "Demo unit only. This is not firmware.", original: 24
 /** What the demo's boot loader makes of a file: one of the stand-ins, a practice file, a file built by this page, the size of the original,
  *  or null. */
 export function firmwareIn(b: Uint8Array): Runs | null {
-  const known = (v: string): Runs | null => (v === "original" || v === "4.03-M3" || v === "4.03-M4" ? v : null);
+  const known = (v: string): Runs | null => (v === "original" || v === "4.03-M3" || v === "4.03-M4" || v === "4.03-M5" || v === "4.03-M6" ? v : null);
   if (ascii(b.subarray(0, STANDS.length)) === STANDS) return known(ascii(b.subarray(STANDS.length, STANDS.length + 12)).split("\n")[0] ?? "");
   if (ascii(b.subarray(0, PRACTICE.starts.length)) === PRACTICE.starts)
-    return b.length === PRACTICE.original ? "original" : b.length === PRACTICE.ours && ascii(b.subarray(-3)) === PRACTICE.ends ? "4.03-M4" : null;
+    return b.length === PRACTICE.original ? "original" : b.length === PRACTICE.ours && ascii(b.subarray(-3)) === PRACTICE.ends ? "4.03-M6" : null;
   const at = ADDON - APP;
   if (ADDON_SIG.every((x, i) => b[at + i] === x)) return known(ascii(b.subarray(VERSION_AT - APP, VERSION_AT - APP + VERSION_LEN)));
   return b.length === STOCK_LENGTH ? "original" : null;
@@ -118,6 +120,8 @@ export function firstCard(runs: Runs): Map<CardPath, Uint8Array> {
   const tuning = [0xf0, 0x7e, 0x7f, 8, 1, 0, ...text("DEMO EQUAL TEMPR"), ...Array.from({ length: 128 }, (_, n) => [n, 0, 0]).flat(), 0];
   card.set("/SYX/IDENTITY.SYX", Uint8Array.from([0xf0, 0x7e, 0x7f, 6, 1, 0xf7]));
   card.set("/SYX/TUNING.SYX", Uint8Array.from([...tuning, 0xf7]));
+  // Twenty at once, long enough to watch them go
+  card.set("/SYX/TUNINGS.SYX", Uint8Array.from(Array.from({ length: 20 }, (_, n) => [...tuning.slice(0, 5), n, ...tuning.slice(6), 0xf7]).flat()));
   card.set("/SYX/CUTSHORT.SYX", Uint8Array.from(tuning.slice(0, 200)));
   return card;
 }

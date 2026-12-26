@@ -1,4 +1,5 @@
-/** The SysEx tab's state: the files of the card's SYX folder, and those from the computer that wait to go there. Nothing here sends SysEx. */
+/** The SysEx tab's state: the files of the card's SYX folder, and those from the computer that wait to go there. Sending and
+ *  catching are traffic.ts. */
 import { CardError, SYSEX_FOLDER, type CardPath, type OpenCard, type SysexReport } from "../contracts.js";
 import { saveFile } from "./save.js";
 import { sysexFiles } from "./sysex.js";
@@ -31,7 +32,7 @@ export class Shelf extends Work {
   private async fill(c: OpenCard, known: readonly Kept[] = []) {
     const card = this.app.card, old = [...known, ...(this.read ? this.kept : [])];
     const found = (await c.list("/")).some((e) => e.folder && equal(`/${e.name}`, SYSEX_FOLDER)) ? await c.list(SYSEX_FOLDER) : [];
-    this.kept = found.filter((e) => !e.folder && !e.name.startsWith(".") && /\.syx$/i.test(e.name))
+    this.kept = found.filter((e) => !e.folder && !e.name.startsWith(".") && /\.(syx|bad)$/i.test(e.name))
       .map((e) => old.find((o) => o.name === e.name && o.size === e.size) ?? { name: e.name, size: e.size, bytes: null, report: null });
     this.from = card;
   }
@@ -39,13 +40,21 @@ export class Shelf extends Work {
     this.from = null; // what was looked into may have changed
     return this.job("Reading the SYX folder", (c) => this.fill(c));
   }
+  /** The Pyramid has just saved a dump. If the card can't be read now, the list takes the name on its word. */
+  async arrived(name: string, size: number) {
+    if (await this.job("Reading the SYX folder", (c) => this.fill(c))) return;
+    if (this.read && !this.kept.some((k) => equal(k.name, name))) this.kept = [...this.kept, { name, size, bytes: null, report: null }];
+    this.say(`${name} is on the card, but this list couldn't be read again: ${this.said?.text ?? ""}`, true);
+  }
   private async fetch(f: Kept): Promise<boolean> {
     if (f.bytes) return true;
-    return this.job(`Reading ${shown(f.name)}`, async (c) => {
-      const bytes = await c.get(at(f.name));
-      f.report = sysexFiles.inspect(bytes);
-      f.bytes = bytes;
-    });
+    let bytes: Uint8Array = new Uint8Array(0);
+    if (!(await this.job(`Reading ${shown(f.name)}`, async (c) => void (bytes = await c.get(at(f.name)))))) return false;
+    // not before the job is over: who sees what is in it may go on at once
+    f.report = sysexFiles.inspect(bytes);
+    f.bytes = bytes;
+    this.tell();
+    return true;
   }
   async look(f: Kept) {
     this.chosen = f;

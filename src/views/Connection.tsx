@@ -3,7 +3,10 @@ import { useEffect, useReducer } from "preact/hooks";
 import { PortPicker } from "../../kit/src/view/PortPicker.js";
 import type { App } from "../contracts.js";
 import { shown } from "../files/text.js";
+import { traffic } from "../files/traffic.js";
 import { Go } from "./bits.js";
+import { useWork } from "./files-common.js";
+import { Live } from "./SysEx.js";
 
 /** The owner's choice of ports, with a word on which one is likely. */
 export function Ports({ app }: { app: App }) {
@@ -63,7 +66,7 @@ function Trouble({ app }: { app: App }) {
     <div class="trouble" id="silent">
       <h2>Nothing answers on this port</h2>
       <ol>
-        <li><b>It has Squarp's own firmware.</b> Look in SETTINGS, INFO (hold 2ND and press FX): without PYRAM0D, M3 or M4 there, it can't answer this page. <button class="link" id="to-firmware" onClick={() => app.go("Firmware")}>Put ours on</button>.</li>
+        <li><b>It has Squarp's own firmware.</b> Look in SETTINGS, INFO (hold 2ND and press FX): without PYRAM0D or M3 there, it can't answer this page. <button class="link" id="to-firmware" onClick={() => app.go("Firmware")}>Put ours on</button>.</li>
         <li><b>USB was OFF when it was switched on.</b> On the Pyramid: 2ND and FX, MISC, USB to ON; then SAVE, SAVE SETTINGS. Switch it off and on. This page can't change that setting, since it needs USB to reach it.</li>
         <li><b>It was just updated.</b> Switch it off and on once more.</li>
         <li><b>It is another port.</b> Choose the Pyramid's own, for both directions.</li>
@@ -85,5 +88,10 @@ export function Connection({ app }: { app: App }) {
       <div class="row"><Go app={app} to="Card">Look at the card</Go><Go app={app} to="Firmware">Firmware</Go><button class="btn" id="unfinished-ok" onClick={() => app.seenUnfinished()}>I have seen to it</button></div>
     </div>
   );
-  return <>{unfinished}<Trouble app={app} /></>;
+  const t = useWork(traffic(app));
+  // Its own tab shows it anyway. Elsewhere only what the owner may not know of: it was going on before this page came
+  const found = app.tab !== "SysEx" && t.found && t.doing !== "" && (
+    <div id="sysex-going-on"><Live app={app} t={t} /></div>
+  );
+  return <>{unfinished}<Trouble app={app} />{found}</>;
 }

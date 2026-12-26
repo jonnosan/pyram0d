@@ -10,9 +10,12 @@ import { keyCode, panelWord, pressWord, releaseWord, turnCode, ENCODERS } from "
 import * as at from "../map.js";
 import { crc32, decode, encode } from "../protocol.js";
 import { CardDrive, Crash, FS, type FatHost } from "./fat.js";
-import { coreFile, firmwareIn, firstCard, instruments, readCore, readTrack, standIn, trackFile, type Runs } from "./files.js";
+import { coreFile, firmwareIn, firstCard, instruments, readCore, readTrack, shownName, standIn, trackFile, type Runs } from "./files.js";
 import { Machine, type Shelf } from "./machine.js";
+import { AT, entryAt, headOf, madeUpDump, Pages } from "./pages.js";
+import { Picture } from "./draw.js";
 import { draw, screenName } from "./screens.js";
+import { NAME_LEN, RECEIVING_LEN, SENDING_LEN } from "../librarian.js";
 
 export { standIn };
 
@@ -31,7 +34,7 @@ const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.leng
 const hex = (n: number) => `0x${n.toString(16)}`;
 /** Everything on the page's list that isn't in main memory: a real unit answers from more, and faults on what isn't there at all. */
 const HERE: readonly [number, number][] = [
-  [at.ADDON, 16], [at.SCREEN, at.SCREEN_LEN], [at.DRAWING, at.SCREEN_LEN], [at.LAMPS, at.LAMPS_LEN], [at.STATE_PTR, 4], [at.PROJECT, at.PROJECT_LEN], [at.LOADED, at.LOADED_LEN],
+  [at.ADDON, 16], [at.HEAD, at.HEAD_LEN], [at.SCREEN, at.SCREEN_LEN], [at.DRAWING, at.SCREEN_LEN], [at.LAMPS, at.LAMPS_LEN], [at.STATE_PTR, 4], [at.PROJECT, at.PROJECT_LEN], [at.LOADED, at.LOADED_LEN],
   [at.HELD, at.HELD_LEN], [at.DEFS, at.DEFS_LEN], [at.DEF_NAMES, at.DEF_NAMES_EACH * at.DEF_PLACES], ...Object.values(at.PINS).map((a): [number, number] => [a, 2]),
 ];
 
@@ -48,6 +51,7 @@ class DemoUnit implements Demo {
   private ccm = new Uint8Array(0x10000);
   private m: Machine;
   private drive: CardDrive;
+  private pages: Pages;
   private ears = new Set<(m: Uint8Array) => void>();
   private watchers = new Set<() => void>();
   private lent: { address: number; length: number } | null = null;
@@ -68,7 +72,7 @@ class DemoUnit implements Demo {
   private turn = 0;
 
   constructor(private readonly o: DemoOptions) {
-    this.firmware = o.firmware ?? "4.03-M4";
+    this.firmware = o.firmware ?? "4.03-M6";
     this.card = firstCard(this.firmware);
     const self = this;
     const host: FatHost = {
@@ -78,18 +82,18 @@ class DemoUnit implements Demo {
       spend: (ms) => void (this.spent += ms),
       faults: this.faults,
       get safe() {
-        return self.firmware === "4.03-M4";
+        return self.firmware !== "original" && self.firmware !== "4.03-M3";
       },
     };
     this.drive = new CardDrive(this.card, host);
     this.m = this.freshMachine();
+    this.pages = this.freshPages();
     this.boot();
     this.ready = 0; // it has been on for a while
   }
 
   // ---------------------------------------------------------------- the switch, the card, hands
   private freshMachine() {
-    const name = this.firmware === "4.03-M4" ? "PYRAM0D M4" : this.firmware === "original" ? "4.03" : this.firmware;
     const shelf: Shelf = {
       projects: () => (this.faults.cardOut ? [] : this.drive.names("/").filter((e) => e.folder && e.name.startsWith("PYRA_")).map((e) => e.name.slice(5))),
       load: (n) => {
@@ -125,7 +129,17 @@ class DemoUnit implements Demo {
       },
       instruments: () => this.defs,
     };
-    return new Machine(shelf, name, this.usb, (on) => (this.usb = on));
+    return new Machine(shelf, shownName(this.firmware), this.usb, (on) => (this.usb = on));
+  }
+  private freshPages() {
+    const self = this, sends = this.firmware === "4.03-M5" || this.firmware === "4.03-M6";
+    return new Pages({
+      card: this.card, faults: this.faults, speed: this.o.instant ? 100 : 1,
+      onProject: () => this.m.page?.id === "project" && !this.faults.cardOut,
+      playing: () => this.m.playing,
+      held: () => self.m.held.size > 0,
+      changed: () => this.tell(),
+    }, sends, this.firmware === "4.03-M6");
   }
   private defs: ReturnType<typeof instruments> = [];
   private boot() {
@@ -138,6 +152,7 @@ class DemoUnit implements Demo {
     this.drawn = { t: -1, turns: -1 };
     this.drive.forget();
     this.m = this.freshMachine();
+    this.pages = this.freshPages();
     this.defs = this.faults.cardOut ? [] : instruments(this.card);
     this.defs.forEach((d, i) => {
       this.put(at.DEFS + 4 * i, [d.channel, d.out, d.controls.size ? 1 : 0, d.notes.size ? 1 : 0]);
@@ -174,7 +189,7 @@ class DemoUnit implements Demo {
       else if (!what) this.bootText = ["UPDATE", "THIS FILE IS NOT FIRMWARE", "NOTHING CHANGED"];
       else {
         this.firmware = what;
-        this.bootText = ["UPDATE", "WRITTEN", what === "original" ? "4.03" : what === "4.03-M4" ? "PYRAM0D M4" : what];
+        this.bootText = ["UPDATE", "WRITTEN", shownName(what)];
         this.seen = false; // as met on a unit: the computer sees it only after it was switched off and on once more
       }
     }
@@ -193,8 +208,13 @@ class DemoUnit implements Demo {
   private panel(type: number, code: number) {
     const w = panelWord(type, code);
     if (!w) return this.note(`the panel has no ${hex(type)}, ${hex(code)}`);
-    this.m.word(w, this.now());
+    if (!this.pages.key(w, this.now())) this.m.word(w, this.now());
     this.tell();
+  }
+  dump(o: { damaged?: boolean; at?: 1 | 2 } = {}) {
+    const ok = this.on && this.pages.dump(o.at ?? 1, madeUpDump(o.damaged ?? false), this.now());
+    this.tell();
+    return ok;
   }
   onChange(fn: () => void) {
     this.watchers.add(fn);
@@ -220,6 +240,10 @@ class DemoUnit implements Demo {
     if (bytes.length > 750) for (let i = 750; i < bytes.length - 1; i++) bytes[i] = (bytes[i] ?? 0) ^ 1; // as met on a unit
     const m = decode(bytes);
     if (!m) return;
+    const kind = m.op === "peek" ? "peek" : m.op === "call" && entryAt(m.target) ? "entry" : m.op === "call" && m.target === at.PANEL ? "key" : "other";
+    const is = this.pages.usb(kind, this.now());
+    if (is === "data") this.note(`a message of the page (${m.op}) went into the dump that comes in over USB`);
+    if (is !== "ours") return;
     if (m.op === "peek") {
       const d = this.look(m.address, m.length);
       if (d) this.answer(encode({ op: "peekData", data: d }), 0);
@@ -269,7 +293,7 @@ class DemoUnit implements Demo {
   }
   private look(a: number, n: number): Uint8Array | null {
     const inRam = a >= at.RAM.from && a + n <= at.RAM.to;
-    if (!inRam && !HERE.some(([from, len]) => a >= from && a + n <= from + len)) {
+    if (!inRam && ![...HERE, ...this.ours].some(([from, len]) => a >= from && a + n <= from + len)) {
       this.note(`reading ${hex(a)} (+${n}): not known to be safe`);
       return null;
     }
@@ -277,10 +301,19 @@ class DemoUnit implements Demo {
       const code = [...at.ADDON_SIG, 0, 0, ...text(this.firmware)];
       return Uint8Array.from({ length: n }, (_, i) => code[a - at.ADDON + i] ?? 0);
     }
+    if (a >= at.HEAD && a < at.HEAD + at.HEAD_LEN) {
+      const list = this.pages.sends ? headOf(this.pages.catches) : [];
+      return Uint8Array.from({ length: n }, (_, i) => list[a - at.HEAD + i] ?? 0xbf);
+    }
     if (a >= 0x40000000) return this.pins(a, n);
     if (inRam && this.lent && a >= this.lent.address && a < this.lent.address + this.lent.length) return this.ram.slice(a - at.RAM.from, a - at.RAM.from + n);
     this.refresh();
     return inRam ? this.ram.slice(a - at.RAM.from, a - at.RAM.from + n) : this.ccm.slice(a - CCM, a - CCM + n);
+  }
+  /** What only the firmware with SysEx pages keeps. */
+  private get ours(): [number, number][] {
+    const p = this.pages;
+    return [...(p.sends ? [[AT.sending, SENDING_LEN], [AT.name, NAME_LEN]] as [number, number][] : []), ...(p.catches ? [[AT.receiving, RECEIVING_LEN]] as [number, number][] : [])];
   }
   /** Which lights are lit at this moment: a dim one is switched fast. */
   private lit(): Set<string> {
@@ -302,6 +335,9 @@ class DemoUnit implements Demo {
   private refresh() {
     const m = this.m, t = this.now();
     this.put(at.STATE_PTR, u32(STATE_AT));
+    this.pages.tick(t);
+    if (this.pages.sends) this.put(AT.sending, this.pages.sending());
+    if (this.pages.catches) this.put(AT.receiving, this.pages.receiving());
     const volume = this.drive.volume();
     this.put(at.VOLUME_PTR, u32(volume ? FS : 0));
     if (volume) this.put(FS, volume);
@@ -309,7 +345,8 @@ class DemoUnit implements Demo {
     this.put(SEQUENCES_AT + 16 * m.sequence, [m.sequence + 1]);
     this.put(STATE_AT + at.STATE.trackPtr, u32(TRACKS_AT + 256 * m.track));
     this.put(TRACKS_AT + 256 * m.track + at.TRACK_NUMBER, [m.track + 1]);
-    this.put(STATE_AT + at.STATE.screen, [m.page?.project ? at.PROJECT_SCREEN : 0]);
+    this.put(STATE_AT + at.STATE.screen, [m.page?.project && !this.faults.cardOut ? at.PROJECT_SCREEN : 0]);
+    this.put(STATE_AT + at.STATE.projectPage, [m.page?.id === "project" ? 0 : 1]);
     const bpm = Math.round(m.bpm * 10);
     this.put(STATE_AT + at.STATE.bpm, [bpm & 255, bpm >> 8]);
     this.put(STATE_AT + at.STATE.mode, [m.mode]);
@@ -327,7 +364,7 @@ class DemoUnit implements Demo {
     this.put(at.HELD, [pads & 255, pads >> 8, 0, 0, 0, 0, 0, 0, ...keys.map((k) => k.reduce((v, n, i) => v | (m.held.has(n) ? 1 << i : 0), 0))]);
     if (t - this.drawn.t < 40 && this.drawn.turns === m.turns) return;
     this.drawn = { t, turns: m.turns };
-    const picture = this.o.screens?.[screenName(m)] ?? draw(m, t);
+    const picture = this.pages.up ? this.picture() : (this.o.screens?.[screenName(m)] ?? draw(m, t, this.pages.catches ? "1 SEND  2 CATCH SYSEX" : this.pages.sends ? "PAD 1  SEND SYSEX" : ""));
     this.put(at.DRAWING, picture);
     this.put(at.SCREEN, picture);
   }
@@ -337,7 +374,13 @@ class DemoUnit implements Demo {
     if (!l || a < l.address || a + n > l.address + l.length) throw new Crash(`a card routine was given ${hex(a)} (+${n})`);
     return this.ram.subarray(a - at.RAM.from, a - at.RAM.from + n);
   }
+  private picture() {
+    const p = new Picture();
+    this.pages.draw(p);
+    return p.bytes;
+  }
   private poke(a: number, data: Uint8Array) {
+    if (this.pages.sends && a === AT.name && data.length <= NAME_LEN) return this.put(a, data);
     const l = this.lent;
     if (!l || a < l.address || a + data.length > l.address + l.length) return this.note(`writing ${hex(a)} (+${data.length}): not lent`);
     const d = data.slice();
@@ -353,6 +396,13 @@ class DemoUnit implements Demo {
     if (target === at.PANEL) {
       if (!panelWord(a0, a1)) throw new Crash(`the panel's routine was given ${hex(a0)}, ${hex(a1)}`);
       return (this.panel(a0, a1), 0);
+    }
+    const entry = entryAt(target);
+    if (entry && (entry === "send" || entry === "sendStop" ? this.pages.sends : this.pages.catches)) {
+      const name = this.ccm.subarray(AT.name - CCM, AT.name - CCM + NAME_LEN), end = name.indexOf(0);
+      const v = this.pages.call(entry, a0, String.fromCharCode(...name.subarray(0, end < 0 ? NAME_LEN : end)), this.now());
+      this.tell();
+      return v;
     }
     if (target === at.TOUCH) return (this.touched(a0), 0);
     if (target === at.HW_VERSION) return 0x84;

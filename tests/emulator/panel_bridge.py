@@ -1,7 +1,7 @@
 """The real firmware's panel behind the page's messages: a line of hex in is a SysEx to the unit, a line of hex out its answer. Off line, in the
 whole-OS emulator of jtx-studio (local files there, none here); run by tests/unit-emulator.test.ts.
 
-    PYRAMID_EMU=.../jtx-studio/lab/pyramid  PYRAOS_IMAGE=.../PyraOs-4.03-M4.bin  $PYRAMID_EMU/.venv/bin/python panel_bridge.py
+    PYRAMID_EMU=.../jtx-studio/lab/pyramid  PYRAOS_IMAGE=.../PyraOs-4.03-M6.bin  $PYRAMID_EMU/.venv/bin/python panel_bridge.py
 
 What runs is the image's own key, screen, core and light tasks. What doesn't: the add-on's own reading of messages, interrupts, the
 player's clock, the touchpad's chip. Time goes on by a tick a read and some after a call."""

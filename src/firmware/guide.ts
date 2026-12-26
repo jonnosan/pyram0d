@@ -5,11 +5,11 @@ import { TRIALS, labelOf } from "../tried.js";
 
 export const NAME = "pyram0d";
 export const SQUARP_PAGE = "https://squarp.net/legacy/pyramid/firmware/";
-export const OURS = "4.03-M4";
+export const OURS = "4.03-M6";
 /** What the unit's own display must say: the answer over MIDI alone doesn't show that this update went in. */
 export const SHOWS = {
-  ours: { name: "PYRAM0D M4", version: "4.03", where: "in SETTINGS > INFO; at power-on it is there too short to read", note: "Its zero has a line through it." },
-  stock: { version: "4.03", where: "in SETTINGS > INFO, without the name PYRAM0D and without M3 or M4", note: "" },
+  ours: { name: "PYRAM0D M6", version: "4.03", where: "in SETTINGS > INFO; at power-on it is there too short to read", note: "Its zero has a line through it." },
+  stock: { version: "4.03", where: "in SETTINGS > INFO, without the name PYRAM0D and without M3", note: "" },
 } as const;
 
 /** From the page's one table of labels (tried.ts). */
@@ -19,9 +19,13 @@ export type Route = keyof typeof TRIED;
 export type Via = "reader" | "usb";
 export { labelOf };
 /** For the ways that our own Pyramid has gone. */
-export const GONE = "We have taken our own Pyramid, an MK1, to our firmware and back to Squarp's with this page. What you do is at your own risk.";
+export const GONE = "We have taken our own Pyramid, an MK1, from our 4.03-M4 back to Squarp's firmware with this page. What you do is at your own risk.";
+/** Of 4.03-M6: the way is the one that M4 went, the file isn't. */
+export const NEW_FILE_WORDS = "4.03-M6 runs on our own Pyramid, an MK1, but we didn't put it on with this page. The version before, 4.03-M4, we did, in just this way, and went back. What you do is at your own risk.";
+/** What an update takes with it, whoever's file it is. */
+export const ERASES = "Every firmware update erases the saved SETTINGS, the saved track names and channels, and the tuning of the CV outputs, also one with Squarp's own file. That is how the part that takes the file works; we read it in its code.";
 export const LABEL_MEANS =
-  "Nobody has yet taken a Pyramid through these steps from this page. The same firmware file runs on our own Pyramid. What you do is at your own risk.";
+  "Nobody has yet taken a Pyramid through these steps from this page. The same firmware files run on our own Pyramid. What you do is at your own risk.";
 
 export interface Tick {
   id: string;
@@ -59,7 +63,8 @@ const FIT: Step = {
     "We use it on an MK1. Squarp says that MK2 and MK3 have the same electronics; we haven't tried them.",
     "To see the version, hold 2ND and press FX, then choose INFO. If it is older, first put Squarp's own 4.03 on in the way their page describes, and come back.",
     "You need the Pyramid's SD card and, this first time, a card reader: Squarp's firmware can't take a file over USB. Later updates go over the USB lead. It takes about 10 minutes.",
-    "We expect your projects, your settings and everything the Pyramid does to stay as they are. We have gone there and back on our own Pyramid.",
+    "Your projects are on the card and stay as they are, and the Pyramid plays as before.",
+    `${ERASES} You set them again afterwards, so note them first: a later step says when.`,
   ],
   ticks: [
     { id: "is403", text: "INFO says 4.03" },
@@ -71,9 +76,11 @@ const FIT_USB: Step = {
   rows: ["B1"],
   title: "Is this for you?",
   text: [
-    `For a Pyramid that already has our firmware 4.03-M3 and is connected to this page. This puts ${OURS} on.`,
-    "What it mends: on a failing card SAVE and LOAD now say so where the Pyramid used to hang, and projects on a card with more than 4 GB on it are safe.",
-    "The page looks for itself whether there is room for the file in the first 4 GB of the card, and stops before anything is changed if there isn't. 4.03-M3 would write it in the wrong place, and what takes the file at power-on couldn't read it. Then it says what to do. If there are more than about 3 GB on the card, that is mostly this: format it, do the update with little on it, and copy the rest back afterwards.",
+    `For a Pyramid that already has our firmware, 4.03-M3, M4 or M5, and is connected to this page. This puts ${OURS} on.`,
+    "What is new in it: the Pyramid catches SysEx dumps from other gear at MIDI IN or USB and saves them on its card, and sends such files again from its card. For you if you keep sounds or settings of other units as SysEx.",
+    "What it mends: a read error on a failing card can no longer spoil the files beside the one being saved. Next to 4.03-M3 also: SAVE and LOAD say so when the card fails, where the Pyramid used to hang, and projects on a card with more than 4 GB on it are safe.",
+    `${ERASES} Take photos of the SETTINGS pages before you begin, and of the tracks' names and channels if they aren't in a project.`,
+    "The page looks for itself whether there is room for the file in the first 4 GB of the card, and stops before anything is changed if there isn't: what takes the file at power-on couldn't read it there. Then it says what to do. If there are more than about 3 GB on the card, that is mostly this: format it, do the update with little on it, and copy the rest back afterwards.",
     "No card reader is needed: the page puts the file on the card over USB. Reckon on a few minutes. You will need Squarp's PyraOs.bin 4.03 again, since the page can't keep a copy of it.",
   ],
   ticks: [
@@ -86,8 +93,8 @@ const RISK: Step = {
   rows: ["B2", "R1", "R2"],
   title: "What can go wrong",
   text: [
-    GONE,
-    "Only the Pyramid's own program is replaced, and only when you switch on with the big encoder held down. The part that does this at power-on is not in the file and is never changed by it. So a program that doesn't start can always be replaced in the same way, with ours or with Squarp's.",
+    NEW_FILE_WORDS,
+    "What is replaced is the Pyramid's own program, and with it the saved settings and the CV tuning go. It happens only when you switch on with the big encoder held down. The part that does this at power-on is not in the file and is never changed by it. So a program that doesn't start can always be replaced in the same way, with ours or with Squarp's.",
     "Don't switch off or pull the lead or the card while it is updating. If it happens all the same: switch on again with the encoder held.",
     "Nothing needs to be opened. This isn't made, checked or supported by Squarp, and they no longer give support for the Pyramid.",
   ],
@@ -97,17 +104,18 @@ const RISK_USB: Step = { ...RISK, text: [LABEL_MEANS, ...RISK.text.slice(1)] };
 const USB_ON: Step = {
   id: "usb",
   rows: ["B3", "B6"],
-  title: "Switch USB on, and note your settings",
+  title: "Note your settings, and switch USB on",
   text: [
     "The Pyramid looks at its USB setting only when it is switched on. With USB off, this page can't reach it.",
-    "Your settings can't be copied to a computer. We expect them to stay: they are kept apart from the program. Take photos of the SETTINGS pages all the same.",
+    `${ERASES} They can't be copied to a computer: take photos of the SETTINGS pages, and of the tracks' names and channels if they aren't in a project.`,
+    "Do you use the CV outputs? Then they have to be tuned again afterwards, with a voltmeter, as the Pyramid's manual describes. If you can't do that, don't update.",
   ],
   list: [
     "Hold 2ND and press FX to open SETTINGS, choose MISC, and set USB to ON.",
-    "In SETTINGS > SAVE choose SAVE TRACKS, then SAVE SETTINGS. Without that the setting is lost at power-off.",
+    "In SETTINGS > SAVE choose SAVE TRACKS, then SAVE SETTINGS. Without that the setting is lost at power-off. After the update USB was on by itself on our own Pyramid; if it isn't on yours, set it once more.",
     "Take care not to choose RESET SETTINGS there: it doesn't ask, and it erases the tuning of the CV outputs.",
   ],
-  ticks: [{ id: "usbon", text: "USB is ON and the settings are saved" }],
+  ticks: [{ id: "usbon", text: "I have noted my settings, and USB is ON" }],
 };
 const BACKUP: Step = {
   id: "backup",
@@ -196,7 +204,7 @@ const PUT_USB: Step = {
   title: "Put the file on the card over USB",
   text: [
     "The page writes the file under another name, reads it back whole, and only then gives it its real name. The file that was there is kept as PyraOs-old.bin. Before and after, it looks whether the file lies in the first 4 GB of the card, where it can be read at power-on. It takes some minutes.",
-    "Leave the panel alone and the card in while it runs. With 4.03-M3, pulling the card makes the Pyramid hang until it is switched off.",
+    "Leave the panel alone and the card in while it runs. With 4.03-M3, pulling the card makes the Pyramid hang until it is switched off. Close its SAVE/LOAD page first.",
     "You can stop at any time but the last few seconds. The Pyramid keeps running on what it has, and starting again goes on where it was.",
   ],
 };
@@ -206,6 +214,7 @@ const FLASH_LIST = [
   "Keep holding until the display shows that something is happening, then let go. Don't switch off: wait until it runs as usual.",
   "Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that.",
   "Look which firmware it has now: hold 2ND and press FX to open SETTINGS, and choose INFO.",
+  "Set your SETTINGS again from your photos, then SETTINGS > SAVE: SAVE TRACKS first, then SAVE SETTINGS. The update has erased them. If you use the CV outputs, tune them again.",
 ];
 const FLASH_OURS: Step = {
   id: "flash",
@@ -218,7 +227,7 @@ const FLASH_STOCK: Step = {
   id: "flash",
   rows: ["W4"],
   title: "Switch on with the big encoder held down",
-  text: [`At the end INFO must say ${SHOWS.stock.version}, without PYRAM0D and without M3 or M4.`],
+  text: [`At the end INFO must say ${SHOWS.stock.version}, without PYRAM0D and without M3.`],
   list: FLASH_LIST,
 };
 const ASK_OURS: Step = {
@@ -255,13 +264,15 @@ const BEFORE: Step = {
   title: "Before you go back",
   text: [
     GONE,
-    "Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before, and we expect your settings to stay. What goes is this page: it can no longer see or reach the Pyramid.",
+    "Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before. What goes is this page, which can no longer see or reach the Pyramid, and with it sending and catching SysEx.",
+    `${ERASES} Take photos of the SETTINGS pages first.`,
     "One thing must be right first. Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't. If there is more than that on yours, or was once, move to a card laid out anew with less on it before you go back.",
     "It puts each new thing further up than the last. So on a large card it can get there in time with little on it: with Squarp's firmware a card of 4 GB or less is the safe one.",
     "Copy the card to the computer first. The Card tab does it over USB.",
   ],
   ticks: [
     { id: "copied", text: "I have a copy of everything on the card that I want to keep" },
+    { id: "noted", text: "I have noted my settings" },
     { id: "risk", text: "I understand, and do this at my own risk" },
   ],
 };
@@ -315,7 +326,7 @@ export const SOURCE_WORDS: Readonly<Record<Source, string>> = {
   emulator: "seen with the firmware running in an emulator",
   code: "read from the firmware, never seen",
 };
-export type TroubleId = "off-on" | "still-old" | "no-answer" | "bad-file" | "ready-to-jump" | "no-file" | "write-error" | "dark" | "half-way" | "card-pulled" | "save-failed" | "load-failed" | "cv";
+export type TroubleId = "off-on" | "still-old" | "no-answer" | "bad-file" | "ready-to-jump" | "no-file" | "write-error" | "dark" | "half-way" | "card-pulled" | "save-failed" | "load-failed" | "cv" | "settings";
 export interface Trouble {
   id: TroubleId;
   see: string;
@@ -340,7 +351,7 @@ export const TROUBLES: readonly Trouble[] = [
   {
     id: "no-answer",
     see: "The page says that nothing answers",
-    try: ["Look in SETTINGS > INFO (hold 2ND and press FX). Without PYRAM0D, M3 or M4 there, it is Squarp's firmware, which doesn't answer.", "USB may have been OFF at power-on: set it to ON, choose SAVE SETTINGS, and switch off and on.", "Use Chrome or Edge, and allow MIDI when it asks.", "Try another lead, straight to the computer."],
+    try: ["Look in SETTINGS > INFO (hold 2ND and press FX). Without PYRAM0D or M3 there, it is Squarp's firmware, which doesn't answer.", "USB may have been OFF at power-on: set it to ON, choose SAVE SETTINGS, and switch off and on.", "Use Chrome or Edge, and allow MIDI when it asks.", "Try another lead, straight to the computer."],
     source: "code",
   },
   {
@@ -386,7 +397,7 @@ export const TROUBLES: readonly Trouble[] = [
   {
     id: "card-pulled",
     see: "The Pyramid hangs after the card was pulled out",
-    try: ["Switch it off and on. Squarp's firmware and our 4.03-M3 wait for the card for ever; 4.03-M4 gives up after a while and says so."],
+    try: ["Switch it off and on. Squarp's firmware and our 4.03-M3 wait for the card for ever; the later ones give up after a while and say so."],
     source: "emulator",
     start: true,
   },
@@ -405,12 +416,18 @@ export const TROUBLES: readonly Trouble[] = [
   {
     id: "cv",
     see: "The CV outputs are out of tune",
-    try: ["RESET SETTINGS was chosen, or FX was held at power-on. Both erase the tuning, with Squarp's firmware too. Tune them again as the Pyramid's manual describes."],
+    try: ["The firmware was updated, RESET SETTINGS was chosen, or FX was held at power-on. Each of them erases the tuning, with Squarp's firmware too. Tune them again as the Pyramid's manual describes."],
+    source: "code",
+  },
+  {
+    id: "settings",
+    see: "The settings are gone after an update",
+    try: ["Every update erases them, with Squarp's file too. Set them again, and choose SAVE TRACKS and then SAVE SETTINGS."],
     source: "code",
   },
 ];
 
-// ---------------------------------------------------------------- what to know about 4.03-M4
+// ---------------------------------------------------------------- what to know about 4.03-M6
 
 export interface Limit {
   text: string;
@@ -422,5 +439,7 @@ export const LIMITS: readonly Limit[] = [
   { text: "LOAD can take 20 seconds to say that it failed. A bad spot in the middle of a track can keep it going for ever, as with Squarp's firmware: switch it off, the card is not changed.", source: "emulator" },
   { text: "SAVE doesn't notice that the card is full, as with Squarp's firmware.", source: "code" },
   { text: "What takes an update at power-on reads right only in the first 4 GB of a card, with every firmware. Over USB the page sees to it; with a card reader, format a larger card first and put PyraOs.bin on it before anything else.", source: "code" },
+  { text: "Every firmware update erases the saved SETTINGS, the saved track names and the tuning of the CV outputs, with Squarp's file too.", source: "code" },
+  { text: "A dump that begins just after the end of another one, on the same WAITING page, can be saved as .BAD though it is whole. Press STOP, and pad 2 again.", source: "code" },
   { text: "A project that is loaded at power-on (AUTOLOAD) and comes in damaged is not reported.", source: "code" },
 ];

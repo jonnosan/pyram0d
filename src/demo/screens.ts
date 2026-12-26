@@ -6,10 +6,12 @@ const two = (n: number) => String(n).padStart(2, "0");
 /** What is shown, as a name: for tests and for fixed pictures (`DemoOptions.screens`). */
 export const screenName = (m: Machine) => (m.page ? m.page.id : m.quick ? `quick-${m.quick}` : (MODES[m.mode] ?? "LIVE").toLowerCase() + (m.view ? "-view" : m.mode === 2 && m.showPatterns ? "-patterns" : ""));
 
-export function draw(m: Machine, t: number): Uint8Array {
+/** `hint`: what the firmware writes on SAVE/LOAD about its SysEx pages. */
+export function draw(m: Machine, t: number, hint = ""): Uint8Array {
   const p = new Picture();
   if (m.page) page(p, m, m.page);
-  else mode(p, m, t);
+  if (hint && m.page?.id === "project") p.text((128 - 6 * hint.length) >> 1, 57, hint);
+  if (!m.page) mode(p, m, t);
   if (m.popup && (m.popup.click || t < m.popup.until)) box(p, m.popup.lines);
   return p.bytes;
 }
@@ -168,7 +170,7 @@ function page(p: Picture, m: Machine, g: Page) {
   // boxes, in rows of three (five for the effects, four or two along the bottom)
   const n = g.items.length;
   const across = n === 6 ? 3 : n;
-  const w = Math.floor(126 / across), top = g.head !== undefined || n <= 4 ? 38 : 13, h = n === 6 ? 22 : n === 5 ? 44 : 22;
+  const w = Math.floor(126 / across), top = g.id === "project" ? 33 : g.head !== undefined || n <= 4 ? 38 : 13, h = n === 6 ? 22 : n === 5 ? 44 : 22;
   g.items.forEach((s, i) => {
     const x = 1 + (i % across) * w, y = top + Math.floor(i / across) * 25;
     const here = i === g.at;

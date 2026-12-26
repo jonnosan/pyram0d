@@ -22,6 +22,7 @@ import type { Pixels } from "../kit/src/core/pixels.js";
 import type { Port } from "../kit/src/core/port.js";
 import type { Exchange, Session } from "../kit/src/core/session.js";
 import type { Encoder } from "./keys.js";
+import type { Entry, Librarian } from "./librarian.js";
 import type { FatCall } from "./map.js";
 
 // ---------------------------------------------------------------- memory (memory.ts, done)
@@ -88,29 +89,37 @@ export interface Memory {
    *  in the memory it lent (else `Restarted`, and all of that is forgotten). `call`, `crc`, `poke` (before every piece) and `run` do it by
    *  themselves. */
   settle(x: Exchange): Promise<void>;
+  /** Where the unit's own SysEx pages are, from its own list; null: this firmware has none, or none this page knows. Asked anew after `forget`. */
+  librarian(x: Exchange): Promise<Librarian | null>;
+  readonly pages: Librarian | null;
+  /** One of their entries, sent once: the unit's answer, or `LostReply`: then read their status, and never ask again blindly. */
+  enter(x: Exchange, which: Entry, a0?: number): Promise<number>;
+  /** The name of the file to send, read back. */
+  nameFile(x: Exchange, name: string): Promise<void>;
   /** The unit was off, or it is another one: nothing is borrowed, every pointer is asked for again. */
   forget(): void;
 }
 
 // ---------------------------------------------------------------- what a version has
 
-export type Version = "4.03-M3" | "4.03-M4" | "4.03-M5";
+export type Version = "4.03-M3" | "4.03-M4" | "4.03-M5" | "4.03-M6";
 export interface Features {
   version: Version;
   /** screen, lights, keys, encoders */ panel: boolean;
   /** files on the card */ card: boolean;
   /** the card's faults are mended: a card pulled out ends in an error and not in a hang, and it reads and writes right past 4 GB. (The start-up
    *  updater doesn't, whatever firmware is on: `OpenCard.low`.) */ safeCard: boolean;
-  /** the Pyramid itself sends a .syx file (librarian firmware, not made yet) */ sendsSysex: boolean;
+  /** the Pyramid itself sends a .syx file from its card */ sendsSysex: boolean;
   /** ... and catches a dump */ catchesSysex: boolean;
 }
 const FEATURES: Readonly<Record<Version, Features>> = {
   "4.03-M3": { version: "4.03-M3", panel: true, card: true, safeCard: false, sendsSysex: false, catchesSysex: false },
   "4.03-M4": { version: "4.03-M4", panel: true, card: true, safeCard: true, sendsSysex: false, catchesSysex: false },
-  // It sends .syx files from its own panel; `sendsSysex` waits for this page's part of that
-  "4.03-M5": { version: "4.03-M5", panel: true, card: true, safeCard: true, sendsSysex: false, catchesSysex: false },
+  "4.03-M5": { version: "4.03-M5", panel: true, card: true, safeCard: true, sendsSysex: true, catchesSysex: false },
+  "4.03-M6": { version: "4.03-M6", panel: true, card: true, safeCard: true, sendsSysex: true, catchesSysex: true },
 };
-/** null for a version this page doesn't know: say so, offer nothing, guess nothing. */
+/** What the version promises. The two SysEx parts count only when the unit's own list of them is there too (unit/index.ts).
+ *  null for a version this page doesn't know: say so, offer nothing, guess nothing. */
 export const featuresOf = (version: string): Features | null => (Object.hasOwn(FEATURES, version) ? FEATURES[version as Version] : null);
 
 // ---------------------------------------------------------------- A: the unit
@@ -118,7 +127,7 @@ export const featuresOf = (version: string): Features | null => (Object.hasOwn(F
 export interface UnitInfo {
   /** as the unit says it, also when unknown */ version: string;
   features: Features | null;
-  /** the hardware version byte */ hardware: number;
+  /** the hardware version byte; 0: not asked, since the unit was busy with a dump over USB */ hardware: number;
 }
 /** Brightness 0 to 1 by the control's name in panel.json (`lamp`). A light that is dimmed is switched fast, so one look is on or off:
  *  average several looks, or work it out from the sources (map.ts, SRC). */
@@ -131,6 +140,7 @@ export interface PanelState {
   /** 1 to 64 */ track: number | null;
   /** 1 to 32 */ sequence: number | null;
   /** without `PYRA_`; "" before anything was loaded */ project: string;
+  /** which of its own SysEx pages is up (librarian.ts, `PAGE`); 0: none */ sysex: number;
 }
 export interface Unit {
   readonly kind: "demo" | "real";
@@ -392,6 +402,8 @@ export interface Demo extends Port {
   readonly card: Map<CardPath, Uint8Array>;
   /** Somebody at the unit itself; `enc+`, `enc1-` and so on turn an encoder a step. */
   hand(key: string, does: "press" | "down" | "up"): void;
+  /** Another unit sends it a dump, or a computer does over USB (`at` 2). False: it isn't listening there. `damaged`: a message in it is cut off. */
+  dump(o?: { damaged?: boolean; at?: 1 | 2 }): boolean;
   onChange(fn: () => void): () => void;
 }
 export interface DemoFaults {

@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import type { App } from "../contracts.js";
 import { bench, type Bench } from "../firmware/bench.js";
-import { demoStock, DEMO_WORDS, SHOWS, SQUARP_PAGE, TROUBLES, waysFor, type Journey, type Route, type Shows, type Step, type Via } from "../firmware/index.js";
+import { demoStock, DEMO_WORDS, OURS, SHOWS, SQUARP_PAGE, TROUBLES, waysFor, type Journey, type Route, type Shows, type Step, type Via } from "../firmware/index.js";
 import { canPickFolder, pickFolder } from "../firmware/cardfolder.js";
 import { keepFile } from "../files/save.js";
 import { open, Pace } from "../files/work.js";
@@ -18,7 +18,7 @@ const WAYS: Record<`${Route}-${Via}`, { title: string; text: string } | null> = 
   "install-reader": { title: "My Pyramid still has its original firmware", text: "Put ours on, with its SD card and a card reader. About 10 minutes." },
   "install-usb": null,
   "update-reader": null,
-  "update-usb": { title: "Update to 4.03-M4", text: "Over the USB lead, from 4.03-M3." },
+  "update-usb": { title: `Update to ${OURS}`, text: "Over the USB lead, from 4.03-M3, M4 or M5. It erases the saved settings, as every update does." },
   "recover-usb": null,
   "back-usb": { title: "Go back to Squarp's firmware, over USB", text: "For a Pyramid that is connected here. No card reader needed." },
   "back-reader": { title: "Go back to Squarp's firmware, with a card reader", text: "Works with any Pyramid that runs our firmware." },
@@ -125,8 +125,8 @@ function PutUsb({ app, j }: { app: App; j: Journey }) {
 
 const DISPLAY: readonly [Shows, string][] = [
   ["ours", `INFO says ${SHOWS.ours.name} and ${SHOWS.ours.version}`],
-  ["stock", `INFO says ${SHOWS.stock.version} alone, without PYRAM0D, M3 or M4`],
-  ["M3", "INFO says 4.03-M3"],
+  ["stock", `INFO says ${SHOWS.stock.version} alone, without PYRAM0D or M3`],
+  ["older", "INFO still says PYRAM0D M4, PYRAM0D M5 or 4.03-M3"],
   ["ready-to-jump", "READY TO JUMP, and it stays there"],
   ["no-file", "That it finds no card or no PyraOs"],
   ["write-error", "ERASE ERROR or FLASH ERROR"],
@@ -228,7 +228,7 @@ export function FirmwareView({ app }: { app: App }) {
       {b.said && <p class="files-said" role="status">{b.said}</p>}
       <div class="card">
         <h2>Firmware {label && <span class="untested">{label}</span>}</h2>
-        <p>{info?.features ? <>This {app.demo ? "demo unit" : "Pyramid"} runs <b>PyraOS {info.version}</b>, our add-on to Squarp's 4.03.</>
+        <p>{info?.features ? <>This {app.demo ? "demo unit" : "Pyramid"} runs <b>PyraOS {info.version}</b>, our add-on to Squarp's 4.03.{info.version !== OURS && <> <span id="newer">There is a newer one, {OURS}: the Pyramid then {info.features.sendsSysex ? "also" : "sends SysEx files from its card, and"} catches SysEx dumps. It is up to you: what you have goes on working with this page.</span></>}</>
           : info ? <>This page doesn't know PyraOS {shown(info.version)}. To put ours on, first go back to Squarp's 4.03 with a card reader, then start again here. Or load the page again: there may be a newer one.</>
           : app.demo && !app.demoOnly && app.demo.firmware === "original" ? "The demo unit has its original firmware, so nothing answers. Take the first way."
           : "The page needs our add-on to PyraOS 4.03 on the Pyramid. It is free, it leaves everything else as it is, and there is a way back."}</p>
@@ -244,7 +244,7 @@ export function FirmwareView({ app }: { app: App }) {
         <p class="mute">The demo unit goes through every step, and things go wrong on it as they do on a real one. Its files are made up.</p>
         <div class="row">
           <button class="btn" id="practise-install" onClick={() => app.startDemo({ firmware: "original" })}>A demo unit with its original firmware</button>
-          <button class="btn" id="practise-update" onClick={() => { app.startDemo({ firmware: "4.03-M3" }); app.go("Firmware"); }}>A demo unit with 4.03-M3</button>
+          <button class="btn" id="practise-update" onClick={() => { app.startDemo({ firmware: "4.03-M4" }); app.go("Firmware"); }}>A demo unit with 4.03-M4, to update</button>
         </div>
       </div>
       <p class="mute">Nothing of Squarp's is on this page: you bring their file, and the page adds our changes to it on your computer. <FirmwareSource>The source code of our changes</FirmwareSource> is open, with a script that builds the same file. We use it on an MK1; on an MK2 or MK3: <Untested id="models" /></p>

@@ -15,7 +15,8 @@ import { NoAnswer, type Exchange, type Session } from "../kit/src/core/session.j
 import { sleep } from "../kit/src/core/timer.js";
 import { LostReply, NotWhole, Restarted, type Borrowed, type Memory, type MemoryTimes } from "./contracts.js";
 import { Fence, inRam, type Followed } from "./fence.js";
-import { ADDON, ADDON_SIG, FAT, FREE, HEAP, HEAP_LEFT, HEAP_SIZE, HEAP_SPARE, HELPER, HELPER_CRC, HELPER_RUN, HW_VERSION, MALLOC, type FatCall } from "./map.js";
+import { librarian, type Entry, type Librarian } from "./librarian.js";
+import { ADDON, ADDON_SIG, FAT, FREE, HEAP, HEAP_LEFT, HEAP_SIZE, HEAP_SPARE, HELPER, HELPER_CRC, HELPER_RUN, HEAD, HEAD_LEN, HW_VERSION, MALLOC, type FatCall } from "./map.js";
 import { crc32, decode, encode, PEEK_MAX, POKE_MAX, u32le } from "./protocol.js";
 
 const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.from(a).every((v, i) => v === b[i]);
@@ -95,6 +96,37 @@ export class UnitMemory implements Memory {
     this.doubt(); // a read may be the first thing after a long pause: it must not hide it
     this.heardAt = Date.now();
     return v;
+  }
+
+  // ---- the unit's own SysEx pages ----
+  get pages() {
+    return this.fence.librarian;
+  }
+  async librarian(x: Exchange): Promise<Librarian | null> {
+    const l = librarian(await this.peek(x, HEAD, HEAD_LEN));
+    this.fence.adopt(l);
+    return l;
+  }
+  async enter(x: Exchange, which: Entry, a0 = 0): Promise<number> {
+    const target = this.fence.enter(which, a0);
+    if (this.owns) throw new Error("not while memory is borrowed");
+    if (this.unsure) {
+      // An old answer may still be on its way. While the unit listens at USB only questions may be asked, and none of `settle`'s: answers come in
+      // order, so one that hasn't come after a question's answer and a pause never does.
+      await x(PING.message, PING.match, 3 * this.times.call);
+      await sleep(this.times.quiet);
+      await x(PING.message, PING.match, 3 * this.times.call);
+      this.unsure = false;
+    }
+    return this.ask(x, target, a0, 0, this.times.call, (v) => v);
+  }
+  async nameFile(x: Exchange, name: string): Promise<void> {
+    const address = this.fence.name(name), bytes = Uint8Array.from([...name, "\0"], (c) => c.charCodeAt(0));
+    for (let tries = 0; tries < 3; tries++) {
+      this.session.port.send(encode({ op: "poke", address, data: bytes }));
+      if (same(await this.peek(x, address, bytes.length), bytes)) return;
+    }
+    throw new NotWhole("the file's name did not arrive whole");
   }
 
   // ---- calling ----

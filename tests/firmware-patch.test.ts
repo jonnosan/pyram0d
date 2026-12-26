@@ -16,11 +16,11 @@ const stock = file("PYRAOS_STOCK"), built = file("PYRAOS_M4");
 const pieces = (p: FirmwarePatch) => [...p.edits.map((e) => e.now), ...p.append.filter((a) => typeof a === "string")].map((h) => Buffer.from(fromHex(h)));
 
 describe("the data", () => {
-  it("is for Squarp's 4.03 and gives our 4.03-M4", () => {
+  it("is for Squarp's 4.03 and gives our 4.03-M6", () => {
     expect(patches).toHaveLength(1);
     expect(M4.version).toBe(OURS);
     expect(M4.stock).toEqual({ name: "PyraOs.bin", length: 567504, sha256: "d81eb2e7be582c41dd7ede38075c4cb47e3dcc6e9ad085bba9c0273255266472" });
-    expect(M4.result).toEqual({ length: 570932, sha256: "52458be6078fcd326b2dfd7492d04e48533506cff160bc5d2e58ca5235924d2b" });
+    expect(M4.result).toEqual({ length: 590780, sha256: "bb0392226f6bcd553d68c50cd4dcd1f9cb373cfe516fd308a904f320244659cc" });
   });
   it("holds nothing but places, lengths, hashes of 64 bytes or more, and our bytes", () => {
     expect(Object.keys(M4).sort()).toEqual(["append", "edits", "padTo", "result", "stock", "version"]);
@@ -53,7 +53,7 @@ describe.skipIf(!stock)("with Squarp's file (PYRAOS_STOCK)", () => {
     const out = await patcher.build(s, M4);
     expect(createHash("sha256").update(out).digest("hex")).toBe(M4.result.sha256);
     expect(createHash("sha256").update(s).digest("hex")).toBe(before);
-    expect(await patcher.identify(out)).toEqual({ is: "ours", version: "4.03-M4" });
+    expect(await patcher.identify(out)).toEqual({ is: "ours", version: "4.03-M6" });
     if (built) expect(Buffer.from(out).equals(Buffer.from(built))).toBe(true);
   });
   it("no 8 of the maker's bytes in a row are in the data, nor 6; and no byte of a change is the maker's", () => {
@@ -120,7 +120,7 @@ describe("the demo's files", () => {
   it("are made and checked in the same way", async () => {
     expect(await demoPatcher.identify(demoStock())).toEqual({ is: "stock" });
     const out = await demoPatcher.build(demoStock(), demoPatch);
-    expect(await demoPatcher.identify(out)).toEqual({ is: "ours", version: "4.03-M4" });
+    expect(await demoPatcher.identify(out)).toEqual({ is: "ours", version: "4.03-M6" });
     expect(out).toHaveLength(demoPatch.result.length);
   });
   it("are never taken for real ones, nor real ones for the demo's", async () => {

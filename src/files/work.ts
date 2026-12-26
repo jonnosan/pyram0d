@@ -65,6 +65,8 @@ export class Work {
     if (!u) return "Connect your Pyramid, or start the demo, to use its card.";
     if (!u.info || (!this.busy && u.session.status.phase !== "ready")) return "The Pyramid isn't answering.";
     if (!u.info.features?.card || !this.app.card) return `This page can't use the card with firmware ${shown(u.info.version)}.`;
+    const job = this.busy ? null : u.session.busy?.holds("job");
+    if (job) return `Wait until this has ended: ${job}.`;
     return null;
   }
   /** Before the first card job with firmware that can't stand a missing card. */

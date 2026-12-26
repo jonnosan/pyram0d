@@ -1,7 +1,7 @@
 """The real firmware's card code behind the page's messages: a line of hex in is a SysEx to the unit, a line of hex out its answer. Off line, in the
 whole-OS emulator of jtx-studio (local files there, none here); run by tests/card-emulator.test.ts.
 
-    PYRAMID_EMU=.../jtx-studio/lab/pyramid  PYRAOS_IMAGE=.../PyraOs-4.03-M4.bin  $PYRAMID_EMU/.venv/bin/python bridge.py
+    PYRAMID_EMU=.../jtx-studio/lab/pyramid  PYRAOS_IMAGE=.../PyraOs-4.03-M6.bin  $PYRAMID_EMU/.venv/bin/python bridge.py
 
 What runs is the image's own FatFs, allocator and critical sections, and our helper; under them the card is an image file with changes kept in memory.
 What doesn't: the add-on's own reading of messages (a CALL here is a call), interrupts, and the card driver's sector transfer.

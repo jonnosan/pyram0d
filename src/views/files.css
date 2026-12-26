@@ -19,14 +19,14 @@ tr.sel td { background: #2b2816; }
 .files-said { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); overflow-wrap: anywhere; }
 .files-said.bad { font-weight: 400; }
 .files-said progress { width: 100%; accent-color: var(--accent); }
-.files .size { white-space: nowrap; }
+.files .size { white-space: nowrap; } .files.stack td:first-child { min-width: 118px; }
 .report td:first-child { overflow-wrap: normal; width: 34%; }
 @media (max-width: 820px) {
   .two.wide-right { grid-template-columns: minmax(0, 1fr); }
   .files { font-size: 13px; }
   .files td, .files th { padding: 8px 3px; }
   .files th { overflow-wrap: normal; }
-  .files td:first-child { min-width: 88px; }
+  .files td:first-child, .files.stack td:first-child { min-width: 88px; }
   /* the buttons on a line of their own, so that no name is broken for them */
   .files.stack thead { display: none; }
   .files.stack tr { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; border-bottom: 1px solid var(--line); }
@@ -34,3 +34,5 @@ tr.sel td { background: #2b2816; }
   .files td:last-child .btn { width: 100%; max-width: 104px; margin: 2px 0; padding: 4px 6px; font-size: 13px; }
   .files.stack td:last-child .btn { width: auto; max-width: none; }
 }
+.live { border-color: var(--accent); } .live p { margin: 6px 0; } .live progress { width: 100%; accent-color: var(--accent); }
+.files-said > p { margin: 0; } .files-said > .row { margin-top: 8px; }

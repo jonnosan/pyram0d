@@ -61,7 +61,7 @@ describe("an own unit", () => {
     expect(c.sent.length).toBe(0);
     await m.ports?.choose("input", "i");
     await until(() => m.unit?.info);
-    expect([m.unit?.kind, m.unit?.info?.version, m.tab, m.answered]).toEqual(["real", "4.03-M4", "Panel", true]);
+    expect([m.unit?.kind, m.unit?.info?.version, m.tab, m.answered]).toEqual(["real", "4.03-M6", "Panel", true]);
     expect([store.m.get(KEEPS.input), store.m.get(KEEPS.output)]).toEqual(["Port", "Port"]);
     c.gone(true);
     await until(() => m.unit?.session.status.phase === "unplugged");
@@ -150,7 +150,7 @@ describe("the demo unit", () => {
     const m = model({});
     m.startDemo({ instant: true });
     expect([m.tab, m.unit?.kind]).toEqual(["Panel", "demo"]);
-    expect(await m.ask()).toBe("4.03-M4");
+    expect(await m.ask()).toBe("4.03-M6");
     m.startDemo({ firmware: "original", instant: true });
     expect(m.unit?.info).toBe(null);
     expect(await m.ask()).toBe(null);

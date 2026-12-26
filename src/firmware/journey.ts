@@ -19,7 +19,7 @@ export type PutState =
   | { is: "done" }
   | { is: "failed"; why: string; left: readonly string[]; stopped: boolean };
 /** What the owner says the unit's own display shows. */
-export type Shows = "ours" | "stock" | "M3" | "ready-to-jump" | "no-file" | "write-error" | "dark";
+export type Shows = "ours" | "stock" | "older" | "ready-to-jump" | "no-file" | "write-error" | "dark";
 export type Heard = { is: "not-asked" } | { is: "asking" } | { is: "silent" } | { is: "answers"; version: string };
 export type LookedAt = { good: boolean; say: string } | null;
 export interface Verdict {
@@ -38,7 +38,7 @@ export function waysFor(info: UnitInfo | null): readonly { route: Route; via: Vi
   const always = [{ route: "back", via: "reader" }, { route: "recover", via: "reader" }] as const;
   if (!info) return [{ route: "install", via: "reader" }, ...always];
   if (!info.features?.card) return always; // a version this page doesn't know: only the ways that ask nothing of it
-  return [...(info.version !== "4.03-M3" ? [] : [{ route: "update", via: "usb" } as const]), { route: "back", via: "usb" }, ...always];
+  return [...(info.version === OURS ? [] : [{ route: "update", via: "usb" } as const]), { route: "back", via: "usb" }, ...always];
 }
 
 export class Journey {

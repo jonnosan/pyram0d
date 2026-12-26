@@ -1,5 +1,5 @@
 /** The real firmware behind a kit Port: bridge.py in a process of its own. Needs local files that are in no public place: PYRAMID_EMU, jtx-studio's
- *  emulator folder, and PYRAOS_IMAGE, a 4.03-M4 file; for the 4 GB faults of the one before also PYRAOS_M3. */
+ *  emulator folder, and PYRAOS_IMAGE, a 4.03-M6 file (M4 does too); for the 4 GB faults of the one before also PYRAOS_M3. */
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";

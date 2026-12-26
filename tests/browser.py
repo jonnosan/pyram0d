@@ -362,11 +362,139 @@ def sysex(v):
     p.locator("#syx-pick + input").set_input_files({"name": "mine.syx", "mimeType": "application/octet-stream", "buffer": bytes([0xF0, 0x7E, 0x7F, 6, 1, 0xF7])})
     v.wait(".files-said", "put on the card")
     check("a .syx file put on the card", p.locator(".pick", has_text="MINE.SYX").count() == 1 or p.locator(".pick", has_text="mine").count() == 1)
-    check("sending and listening wait for later firmware", p.locator("#syx-send").is_disabled() and p.locator("#syx-listen").is_disabled())
+    p.locator(".pick", has_text="TUNINGS.SYX").click()
+    v.wait("#syx-report", "20, all whole")
+    check("a whole file can be sent, and it says which outputs and why not USB", p.locator("#syx-send").is_enabled() and p.locator("#syx-out option").count() == 2 and "Save to computer gives you the same" in v.text("#view"))
+    check("what isn't tried on a unit through the page is labelled", v.text("#view").count("UNTESTED ON A UNIT") == 2)
     v.shot("sysex")
     if v.width < 500:
         tall = p.evaluate("[...document.querySelectorAll('.files.stack .btn, .files.stack .pick')].filter((b) => b.getBoundingClientRect().height > 50 && !b.querySelector('small')).map((b) => b.textContent)")
         check(f"no word broken in the list of files {tall}", not tall)
+
+
+def syx_fault(v, box, on):
+    v.tab("panel")
+    v.p.evaluate("document.querySelector('#demo-box').open = true")
+    v.p.set_checked(box, on)
+    v.tab("sysex")
+
+
+def doing(v, what, ms=15000):
+    v.wait(f"#syx-live[data-doing={what}]", ms=ms)
+
+
+def said(v, word, ms=20000):
+    v.wait("#syx-said", word, ms=ms)
+    return v.text("#syx-said")[:150]
+
+
+def traffic(v):
+    """A file out, stopped once; a dump in, with a full card first; a damaged one; one thrown away; one over USB."""
+    p = v.p
+    v.tab("sysex")
+    p.locator(".pick", has_text="TUNINGS.SYX").click()
+    p.select_option("#syx-out", "2")
+    p.click("#syx-send")
+    doing(v, "sending")
+    check("Stop is in sight, on a phone too", v.until("(() => { const b = document.querySelector('#syx-stop')?.getBoundingClientRect(); return b && b.top >= 0 && b.bottom <= innerHeight })()"))
+    check("it says how far it is", v.until("/message [2-9] of 20.*bytes/.test(document.querySelector('#syx-live').textContent) && /left/.test(document.querySelector('#syx-live').textContent)"))
+    v.shot("sysex-sending")
+    check("Disconnect and the card wait meanwhile", p.locator("#disconnect").is_disabled() and p.locator("#syx-read").is_disabled())
+    p.click("#syx-stop")
+    check(f"stopped: {said(v, 'Stopped')}", "went out whole" in v.text("#syx-said"))
+    p.click("#syx-said-ok")
+    p.click("#syx-send")
+    check(f"sent: {said(v, 'was sent out of MIDI B', 30000)}", "20 messages, 8,160 bytes" in v.text("#syx-said"))
+
+    p.click("#syx-listen")
+    doing(v, "listening")
+    v.wait("#syx-live", "Now start the dump")
+    v.shot("sysex-listening")
+    p.click("#demo-dump")
+    check("the dump is counted", v.until("/Receiving from MIDI IN: [3-9] messages/.test(document.querySelector('#syx-live').textContent)"))
+    v.shot("sysex-receiving")
+    v.until("/24 messages/.test(document.querySelector('#syx-live').textContent)", 15000)
+    p.click("#syx-stop")
+    doing(v, "got")
+    v.shot("sysex-received")
+    syx_fault(v, "#fault-full", True)
+    p.click("#syx-save")
+    check(f"a full card: {said(v, 'full')}", p.locator("#syx-save").is_enabled())
+    v.shot("sysex-not-saved")
+    syx_fault(v, "#fault-full", False)
+    p.click("#syx-save")
+    check(f"saved: {said(v, 'Saved on the card as DUMP001.SYX')}", True)
+    v.p.locator(".pick", has_text="DUMP001.SYX").wait_for(timeout=20000)
+    v.shot("sysex-saved")
+    p.locator(".pick", has_text="DUMP001.SYX").click()
+    v.wait("#syx-report", "24, all whole")
+    check("and what was caught can be sent", p.locator("#syx-send").is_enabled())
+
+    p.click("#syx-again")
+    doing(v, "listening")
+    p.click("#demo-dump-bad")
+    v.wait("#syx-damage", ms=15000)
+    v.until("/23 messages/.test(document.querySelector('#syx-live').textContent)", 15000)
+    p.click("#syx-stop")
+    doing(v, "got")
+    check(f"damaged: {v.text('#syx-damage')}", ".BAD" in v.text("#syx-bad-words"))
+    v.shot("sysex-damaged")
+    p.click("#syx-save")
+    said(v, "Saved as DUMP002.BAD")
+    v.p.locator(".pick", has_text="DUMP002.BAD").click(timeout=20000)
+    v.wait("#syx-send-why", "came in damaged")
+    check("a .BAD file is never sent", p.locator("#syx-send").is_disabled())
+    v.shot("sysex-bad-saved")
+
+    p.select_option("#syx-in", "2")
+    p.click("#syx-listen")
+    doing(v, "listening")
+    v.wait("#syx-live", "Listening to USB")
+    p.click("#demo-dump")
+    v.wait("#syx-live", "Receiving from USB")
+    v.tab("panel")
+    v.wait("#panel-busy", "listening for a dump")
+    check("over USB the panel is read on, and its buttons wait", True)
+    v.shot("panel-while-listening")
+    v.tab("sysex")
+    v.until("/24 messages/.test(document.querySelector('#syx-live').textContent)", 15000)
+    p.click("#syx-stop")
+    doing(v, "got")
+    p.click("#syx-throw")
+    p.click("#syx-throw-no")
+    p.click("#syx-throw")
+    p.click("#syx-throw-yes")
+    check(f"thrown away: {said(v, 'thrown away')}", p.locator(".pick", has_text="DUMP003").count() == 0)
+
+    # somebody at the unit itself: the page says so on every tab
+    p.click("#syx-said-ok")
+    v.tab("panel")
+    p.evaluate("document.querySelector('#demo-box').open = true")
+    p.click("#demo-hand-listen")
+    v.wait("#sysex-going-on", "Listening to USB")  # the input chosen last stays, as on a real one
+    check("begun on the unit: said on the other tabs too, with a way to stop it", p.locator("#syx-stop").count() == 1)
+    v.shot("sysex-begun-on-the-unit")
+    p.click("#syx-stop")
+    v.until("!document.querySelector('#sysex-going-on')")
+    v.wait("#now", "mode")
+    v.clean()
+
+
+def older(v):
+    """What the SysEx and Firmware tabs say to a unit with 4.03-M4."""
+    p = v.p
+    v.tab("firmware")
+    if p.locator("#way-leave").count():
+        p.click("#way-leave")
+    p.click("#practise-update")
+    v.wait("#newer", "4.03-M6")
+    check("4.03-M4 is told that there is a newer one, and that it is up to its owner", "up to you" in v.text("#newer") and p.locator("#way-update-usb").count() == 1)
+    v.tab("sysex")
+    v.wait("#syx-send-later", "4.03-M4")
+    check("and the SysEx tab says what it needs", p.locator("#syx-send, #syx-listen").count() == 0 and "4.03-M6" in v.text("#syx-catch-later"))
+    v.shot("sysex-m4")
+    p.click("#syx-catch-update")
+    v.wait("#way-update-usb")
 
 
 def instruments(v):
@@ -464,7 +592,7 @@ def install(v):
     p.click("#step-back")
     for t in p.locator(".step-body > .tick input").all():
         t.uncheck()
-    check("the steps, gone on our own unit, have no label", "UNTESTED" not in v.text("#way") and "there and back" in v.text("#way"))
+    check("the steps are labelled until this file went on our own unit by them, and say what an update erases", "UNTESTED" in v.text("#way") and "erases the saved SETTINGS" in v.text("#way"))
     v.shot("fw-1")
     to_put(v)
     p.click("#demo-put-wrong")
@@ -485,7 +613,7 @@ def install(v):
     check(f"dark: {v.text('#flash-trouble p')[:60]}", "doesn't start" in v.text("#flash-trouble") and p.locator("#to-recover").count() == 1)
     p.click("#demo-off")
     p.click("#demo-on-held")
-    check(f"encoder held: {v.text('#demo-display').split()}", "PYRAM0D M4" in v.text("#demo-display"))
+    check(f"encoder held: {v.text('#demo-display').split()}", "PYRAM0D M6" in v.text("#demo-display"))
     p.check("#shows-ours")
     v.next()
     p.click("#ask")
@@ -496,7 +624,7 @@ def install(v):
     p.click("#demo-on")
     p.click("#ask")
     v.wait("#verdict .good", ms=12000)
-    check(f"after off and on once more: {v.text('#verdict')}", "4.03-M4" in v.text("#verdict"))
+    check(f"after off and on once more: {v.text('#verdict')}", "4.03-M6" in v.text("#verdict"))
     v.next()
     v.shot("fw-first-light")
     p.click("#to-panel")
@@ -512,7 +640,7 @@ def demo_fault(v, box, on):
 
 
 def there_over_usb(v):
-    """From M3 to M4 over USB: stopped once, its card pulled once, then finished."""
+    """From M4 to M6 over USB: stopped once, its card pulled once, then finished."""
     p = v.p
     v.tab("firmware")
     if p.locator("#way-leave").count():
@@ -546,7 +674,7 @@ def there_over_usb(v):
     p.click("#demo-on")
     p.click("#ask")
     v.wait("#verdict .good", ms=12000)
-    check(f"updated: {v.text('#verdict')}", "4.03-M4" in v.text("#verdict"))
+    check(f"updated: {v.text('#verdict')}", "4.03-M6" in v.text("#verdict"))
     v.next()
     p.click("#step-end")
 
@@ -690,7 +818,7 @@ def own_unit(browser):
     if STOCK:
         pick.set_input_files(STOCK)
         v.wait("#file-state code")
-        patch = json.loads((ROOT / "src/firmware/patch-4.03-M4.json").read_text())
+        patch = json.loads((ROOT / "src/firmware/patch-4.03-M6.json").read_text())
         v.next()
         # the card as a folder: Chrome's own private file system stands in for it
         p.evaluate('''async () => { const root = await navigator.storage.getDirectory(), card = await root.getDirectoryHandle('CARD', { create: true });
@@ -763,9 +891,11 @@ def walk(browser, url, width, height, name, whole=True):
     if whole:
         card(v)
         sysex(v)
+        traffic(v)
         instruments(v)
         log(v)
         install(v)
+        older(v)
         there_over_usb(v)
         back(v)
     p.click("#disconnect")

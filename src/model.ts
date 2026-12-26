@@ -6,6 +6,7 @@ import { sleep } from "../kit/src/core/timer.js";
 import { cardService } from "./card/index.js";
 import type { App, CardService, Demo, DemoOptions, Tab, Unit } from "./contracts.js";
 import { makeDemo } from "./demo/index.js";
+import { isTraffic } from "./files/traffic.js";
 import { makeUnit, unitOn } from "./unit/index.js";
 
 interface Locks {
@@ -103,7 +104,8 @@ export class Model implements App {
       // stays behind only when the tab goes while it runs: a job that fails ends too, and says itself what it left
       this.offs.push(busy.subscribe(() => {
         const job = busy.holds("job");
-        if (job) this.keep(KEEPS.job, job);
+        // sending and catching SysEx is the unit's own work: at the next connection it says itself how that stands (traffic.ts)
+        if (job && !isTraffic(job)) this.keep(KEEPS.job, job);
         else if (!this.unfinished) this.keep(KEEPS.job, null);
       }));
     }
