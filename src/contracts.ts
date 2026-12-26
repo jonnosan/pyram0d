@@ -446,6 +446,8 @@ export interface App {
   readonly card: CardService | null;
   readonly demo: Demo | null;
   readonly tab: Tab;
+  /** a part of the tab to begin at, by its id (help-nothing); "": its top */
+  readonly part: string;
   /** what the page has to say just now (no MIDI in this browser, nothing answers, ...), or "" */
   readonly message: string;
   /** the owner's MIDI ports, once the browser has given them; the owner chooses, never the page */
@@ -465,7 +467,7 @@ export interface App {
   seenUnfinished(): void;
   /** Asks the unit anew who it is, for some seconds: it may be starting. Its version, or null when nothing answers. */
   ask(): Promise<string | null>;
-  go(tab: Tab): void;
+  go(tab: Tab, part?: string): void;
   /** Only on the owner's click: the browser may ask for MIDI permission. */
   connect(): Promise<void>;
   startDemo(o?: DemoOptions): void;

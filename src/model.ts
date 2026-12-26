@@ -8,6 +8,7 @@ import type { App, CardService, Demo, DemoOptions, Tab, Unit } from "./contracts
 import { makeDemo } from "./demo/index.js";
 import { isTraffic } from "./files/traffic.js";
 import { makeUnit, unitOn } from "./unit/index.js";
+import { pageLine } from "./unit/meaning.js";
 
 interface Locks {
   request(name: string, o: { ifAvailable: true }, fn: (lock: unknown) => Promise<unknown>): Promise<unknown>;
@@ -43,6 +44,7 @@ export class Model implements App {
   demo: Demo | null = null;
   ports: MidiPorts | null = null;
   tab: Tab = "Start";
+  part = "";
   message = "";
   answered = false;
   silentSince: number | null = null;
@@ -68,10 +70,12 @@ export class Model implements App {
   }
   private say(text: string) {
     this.message = text;
+    if (this.log) pageLine(this.log, text);
     this.tell();
   }
-  go(tab: Tab) {
+  go(tab: Tab, part = "") {
     this.tab = tab;
+    this.part = part;
     this.message = "";
     this.tell();
   }

@@ -1,6 +1,7 @@
 /** The frame of the page: the name, the state of the connection, the tabs, and one view at a time. */
 import type { ComponentType } from "preact";
 import { useEffect, useReducer, useRef, useState } from "preact/hooks";
+import { idOf, TABS } from "./address.js";
 import type { App, Tab } from "./contracts.js";
 import { shown } from "./files/text.js";
 import { heldKeys } from "./held.js";
@@ -17,12 +18,9 @@ import { StartView } from "./views/Start.js";
 import { SysexView } from "./views/SysEx.js";
 import { Wordmark } from "./wordmark.js";
 
-const VIEWS: readonly [Tab, ComponentType<{ app: App }>][] = [
-  ["Start", StartView], ["Panel", PanelView], ["Card", CardView], ["SysEx", SysexView],
-  ["Instruments", InstrumentsView], ["Firmware", FirmwareView], ["MIDI log", LogTab], ["Help", HelpView],
-];
-export const TABS = VIEWS.map(([t]) => t);
-const idOf = (t: Tab) => t.toLowerCase().replace(" ", "-");
+const VIEWS: Readonly<Record<Tab, ComponentType<{ app: App }>>> = {
+  Start: StartView, Panel: PanelView, Card: CardView, SysEx: SysexView, Instruments: InstrumentsView, Firmware: FirmwareView, "MIDI log": LogTab, Help: HelpView,
+};
 
 export function Page({ app }: { app: App }) {
   const [, again] = useReducer((n: number) => n + 1, 0);
@@ -45,21 +43,23 @@ export function Page({ app }: { app: App }) {
     addEventListener("pointerdown", point, true);
     return () => (removeEventListener("keydown", key, true), removeEventListener("pointerdown", point, true));
   }, []);
-  const drawn = useRef(app.tab);
+  const drawn = useRef("Start");
   useEffect(() => {
-    if (drawn.current === app.tab) return;
-    drawn.current = app.tab;
-    scrollTo(0, 0);
+    if (drawn.current === app.tab + app.part) return;
+    drawn.current = app.tab + app.part;
+    const part = app.part ? document.getElementById(app.part) : null;
+    if (part) part.scrollIntoView();
+    else scrollTo(0, 0);
     const nav = document.querySelector("nav"), t = document.getElementById(`tab-${idOf(app.tab)}`);
     if (nav && t) nav.scrollLeft = t.offsetLeft - (nav.clientWidth - t.offsetWidth) / 2; // on a phone the row of tabs is wider than the page
     if (byKey.current && document.activeElement === document.body) t?.focus({ preventScroll: true });
-  }, [app.tab]);
+  }, [app.tab, app.part]);
   const step = (by: number) => {
     const next = TABS[(TABS.indexOf(app.tab) + by + TABS.length) % TABS.length] ?? "Start";
     app.go(next);
     document.getElementById(`tab-${idOf(next)}`)?.focus();
   };
-  const View = VIEWS.find(([t]) => t === app.tab)?.[1] ?? StartView;
+  const View = VIEWS[app.tab];
   const u = app.unit;
   const phase = u?.session.status.phase, job = u?.session.busy.holds("job");
   const held = u ? heldKeys(u.keys.state(), app.tab === "Panel") : [];

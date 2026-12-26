@@ -1,6 +1,6 @@
 /** What each message on the cable means, in words, for the MIDI log. Reads of the screen, the lights and the state are regular reading;
  *  the bulk of card work is one counting line, and of its messages only the head is kept: the rest is what is in somebody's files. */
-import type { Describe, Meaning } from "../../kit/src/core/log.js";
+import type { Describe, Log, Meaning } from "../../kit/src/core/log.js";
 import { INPUTS, NAME_LEN, NOW_AT, NOW_LEN, OUTPUTS, PAGE, receiving, RECEIVING_LEN, refusal, sending, SENDING_LEN, sentWords, whyNotSaved, type Entry, type Librarian } from "../librarian.js";
 import { panelWord, type PanelWord } from "../keys.js";
 import * as at from "../map.js";
@@ -20,6 +20,15 @@ const ENTRY: Readonly<Record<Entry, (a0: number) => string>> = {
   save: () => "save the dump on the card",
   drop: () => "throw the dump away",
 };
+
+/** What the page itself said to its visitor (a refusal, an error), as a line between the messages: with it a copied log shows what they saw. The
+ *  kit's log knows only messages: this is one of no bytes, and its class in the list is "page". No file's contents and no port's name go in. */
+let saying = "";
+export function pageLine(log: Log, text: string) {
+  if (!text) return;
+  saying = `page: ${text}`;
+  log.add("page" as "in", new Uint8Array(0));
+}
 
 /** `lent`: the memory borrowed just now, if any. `pages`: where the unit's own SysEx pages are, if it has them. */
 export function describer(lent: () => { address: number; length: number } | null, pages: () => Librarian | null = () => null): Describe {
@@ -79,6 +88,7 @@ export function describer(lent: () => { address: number; length: number } | null
     return { text: "unknown call" };
   };
   return (dir, raw) => {
+    if (!raw.length) return { text: saying };
     const m = decode(raw);
     if (!m) return { text: raw[0] === 0xf0 ? "unknown SysEx, none of ours" : "unknown" };
     if (dir === "out") {

@@ -989,6 +989,8 @@ def reloaded(v):
     p = v.p
     p.reload()
     p.evaluate("window.fakeMidi = 'silent'")
+    check("loaded again on the tab where it was, with the offer to go on", p.locator("#tab-firmware[aria-selected=true]").count() == 1 and p.locator("#go-on").count() == 1)
+    v.tab("start")
     kept = p.evaluate("[JSON.stringify({ ...sessionStorage }), Object.keys(localStorage).join()]")
     check(f"kept: {kept[0][:200]}, and beside it {kept[1]}", len(kept[0]) < 400 and "cardback" not in kept[0] and "small" not in kept[0] and "steps" not in kept[1])
     check(f"Start says so: {v.text('#kept')}", "step 9" in v.text("#kept"))
@@ -1002,6 +1004,7 @@ def reloaded(v):
     v.wait("#at-ready.here")
     check("without that word: back to the card, with nothing ticked there", p.locator(".step-body input:checked").count() == 0)
     p.reload()
+    v.tab("start")
     # that was step 5 of the same way
     p.click("#original")
     v.wait("#go-on", "You were at step 5")
@@ -1018,6 +1021,7 @@ def reloaded(v):
     p.check("#tick-cardback")
     v.next()
     p.reload()
+    v.tab("start")
     p.click("#original")
     p.check("#go-on-still")
     p.locator("#go-on-pick + input").set_input_files(STOCK)
