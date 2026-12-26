@@ -121,7 +121,10 @@ class LiveUnit implements Unit {
     );
     this.offs.push(this.session.subscribe(() => this.linked()), () => this.keys.dispose());
     if (typeof window !== "undefined") {
-      const gone = () => void this.keys.releaseAtOnce();
+      const gone = () => {
+        this.keys.releaseAtOnce();
+        for (const k of this.down) this.atOnce(releaseWord(k));
+      };
       const back = (e: PageTransitionEvent) => e.persisted && this.session.recheck();
       const look = () => (this.hidden() ? this.releaseAll() : this.soon());
       window.addEventListener("pagehide", gone);
@@ -409,6 +412,7 @@ class LiveUnit implements Unit {
     try {
       this.known();
       for (const k of keys) {
+        this.down.add(k);
         down.push(k); // before it is sent: if the answer is missed, it may be down
         await this.sent(x, pressWord(k));
       }
@@ -422,16 +426,26 @@ class LiveUnit implements Unit {
         await this.sent(x, releaseWord(k), true);
       } catch {
         left.push(keyWords(keyName(k) ?? ""));
+      } finally {
+        this.down.delete(k);
       }
     if (left.length) throw new Error(`${left.join(", ")}: ${MAYBE_HELD}`);
     if (failed) throw failed;
   }
+  /** what `holding` has down just now, for a page that goes */
+  private readonly down = new Set<number>();
   private async do(fn: (x: Exchange) => Promise<void>, code: number) {
     await this.job(fn, { control: true, code });
   }
-  press(key: string, o: { holdMs?: number } = {}): Promise<void> {
+  press(key: string, o: { holdMs?: number; only?: (x: Exchange) => Promise<void> } = {}): Promise<void> {
     const code = keyCode(key), ms = Math.min(o.holdMs ?? TAP, RULES.holdMs ?? 30_000);
-    return this.do((x) => this.holding(x, [code], () => sleep(ms)), code);
+    return this.do(async (x) => {
+      if (o.only) {
+        await this.memory.calm(x); // first, or the key would wait for it after the look
+        await o.only(x);
+      }
+      await this.holding(x, [code], () => sleep(ms));
+    }, code);
   }
   chord(held: string, key: string): Promise<void> {
     const h = keyCode(held), k = keyCode(key);

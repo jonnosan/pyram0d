@@ -99,7 +99,7 @@ export function refusal(code: number): string {
   switch (code) {
     case 0x81: return "The Pyramid is busy with SysEx already. Wait a moment, look at its display, and try again.";
     case 0x82: return "The Pyramid is playing, or about to: stop it first.";
-    case 0x83: return "The Pyramid couldn't open its SysEx page. Let go of every button on it, press LIVE there, and try again.";
+    case 0x83: return "The Pyramid couldn't open its SysEx page. Let go of every button on it, press STOP, 2ND, TIME and LIVE there once each, and try again.";
     case 0x84: return "The Pyramid doesn't take this file name. Give the file a short, plain name.";
     default: return `The Pyramid refused, and this page doesn't know why (${code}).`;
   }

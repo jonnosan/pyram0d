@@ -95,7 +95,9 @@ export interface Memory {
   /** One of their entries, sent once: the unit's answer, or `LostReply`: then read their status, and never ask again blindly. */
   enter(x: Exchange, which: Entry, a0?: number): Promise<number>;
   /** The name of the file to send, read back. */
-  nameFile(x: Exchange, name: string): Promise<void>;
+  nameFile(x: Exchange, name: string, free: () => Promise<void>): Promise<void>;
+  /** After a missed answer: waits, with questions only, until no old one can come any more. For a look that something is to follow at once. */
+  calm(x: Exchange): Promise<void>;
   /** The unit was off, or it is another one: nothing is borrowed, every pointer is asked for again. */
   forget(): void;
 }
@@ -159,7 +161,8 @@ export interface Unit {
   /** Ping, version, hardware version, pointers. Sends nothing else. Rejects with the kit's NoAnswer if nothing answers. */
   connect(): Promise<UnitInfo>;
   /** By name (keys.ts), for scripts and the computer's keyboard: down, 50 ms, up, as one job. `holdMs`: longer. */
-  press(key: string, o?: { holdMs?: number }): Promise<void>;
+  /** `only`: a last look in the same job, right before the key goes down; if it throws, nothing is pressed. */
+  press(key: string, o?: { holdMs?: number; only?: (x: Exchange) => Promise<void> }): Promise<void>;
   /** `held` down, `key` tapped, `held` up, as one job; what was pressed is let go whatever fails in between. */
   chord(held: string, key: string): Promise<void>;
   /** + is clockwise. `held`: a key held meanwhile. */

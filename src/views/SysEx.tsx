@@ -30,6 +30,8 @@ export function Live({ app, t }: { app: App; t: Traffic }) {
   useEffect(() => {
     if (doing === "opening") box.current?.scrollIntoView({ block: "nearest" });
   }, [doing]);
+  // the question is about the dump that was there when it was asked
+  useEffect(() => setSure(false), [doing, got?.count]);
   if (!doing) return said ? (
     <div class={`files-said ${said.bad ? "bad" : ""}`} role="status" id="syx-said">
       <p>{said.text}</p>

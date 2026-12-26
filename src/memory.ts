@@ -109,20 +109,23 @@ export class UnitMemory implements Memory {
   }
   async enter(x: Exchange, which: Entry, a0 = 0): Promise<number> {
     const target = this.fence.enter(which, a0);
-    if (this.owns) throw new Error("not while memory is borrowed");
-    if (this.unsure) {
-      // An old answer may still be on its way. While the unit listens at USB only questions may be asked, and none of `settle`'s: answers come in
-      // order, so one that hasn't come after a question's answer and a pause never does.
-      await x(PING.message, PING.match, 3 * this.times.call);
-      await sleep(this.times.quiet);
-      await x(PING.message, PING.match, 3 * this.times.call);
-      this.unsure = false;
-    }
+    await this.calm(x);
     return this.ask(x, target, a0, 0, this.times.call, (v) => v);
   }
-  async nameFile(x: Exchange, name: string): Promise<void> {
+  async calm(x: Exchange): Promise<void> {
+    if (this.owns) throw new Error("not while memory is borrowed");
+    if (!this.unsure) return;
+    // An old answer may still be on its way. While the unit listens at USB only questions may be asked, and none of `settle`'s: answers come in
+    // order, so one that hasn't come after a question's answer and a pause never does.
+    await x(PING.message, PING.match, 3 * this.times.call);
+    await sleep(this.times.quiet);
+    await x(PING.message, PING.match, 3 * this.times.call);
+    this.unsure = false;
+  }
+  async nameFile(x: Exchange, name: string, free: () => Promise<void>): Promise<void> {
     const address = this.fence.name(name), bytes = Uint8Array.from([...name, "\0"], (c) => c.charCodeAt(0));
     for (let tries = 0; tries < 3; tries++) {
+      await free(); // to a dump that comes in over USB a POKE is a part of it
       this.session.port.send(encode({ op: "poke", address, data: bytes }));
       if (same(await this.peek(x, address, bytes.length), bytes)) return;
     }
@@ -197,6 +200,7 @@ export class UnitMemory implements Memory {
       }
       throw new LostReply(HELPER_CRC);
     }
+    if (this.pages && !this.owns) return this.calm(x); // it may be catching a dump over USB, and a call would go into it
     await x(PING.message, PING.match, 3 * this.times.call);
     await sleep(this.times.quiet);
     await this.ask(x, HW_VERSION, 0, 0, 3 * this.times.call, (v) => (this.version === null || v === this.version ? v : undefined));

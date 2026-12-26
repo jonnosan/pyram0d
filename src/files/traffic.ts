@@ -45,6 +45,8 @@ class Say extends Error {}
 class No extends Say {}
 /** Something runs on the unit that isn't the page's to end. */
 class Taken extends Error {}
+/** What the key was for has happened already. */
+class Done extends Error {}
 const GONE = "The Pyramid stopped answering.";
 const HANDS = "If the Pyramid still shows its SysEx page or SAVE/LOAD, press STOP on it, then LIVE.";
 
@@ -173,7 +175,7 @@ export class Traffic {
       this.sent = s;
       this.got = r;
       this.set(now ?? broken?.doing ?? "", !!r && INPUTS[r.input] === "USB");
-      void this.follow(u);
+      if (!this.following) void this.follow(u);
     } catch (e) {
       if (!(e instanceof NoAnswer || e instanceof LostReply)) throw e; // it is asked again when it answers
     } finally {
@@ -352,7 +354,7 @@ export class Traffic {
     try {
       await pressed;
     } catch (e) {
-      if (e instanceof Refused) throw e;
+      if (e instanceof Refused || e instanceof Taken) throw e;
     }
   }
   /** SAVE/LOAD must be up: only then is the card there for the unit's own pages. */
@@ -365,6 +367,14 @@ export class Traffic {
     this.mine = true;
     await this.keys(u.chord("second", "time"));
     if (!(await this.until(u, this.times.open, async () => (await this.screen(u)).up))) throw new Say("SAVE/LOAD didn't open on the Pyramid. Is there a card in it? Press LIVE on it, and try again.");
+  }
+  /** Which page is up, if nothing runs. */
+  private async idle(u: Unit, x: Exchange): Promise<number> {
+    const p = u.memory.pages ?? (await u.memory.librarian(x));
+    if (!p) throw new NoAnswer();
+    const { state } = sending(await u.memory.peek(x, p.sending + NOW_AT, NOW_LEN));
+    if (isSending(state) || isReceiving(state)) throw new Taken();
+    return state;
   }
   /** Presses nothing more, and shows what the unit does now. True: something runs there, and this page follows it. */
   private async letGo(u: Unit): Promise<boolean> {
@@ -381,25 +391,25 @@ export class Traffic {
     return true;
   }
   /** Closes the unit's SysEx page, then SAVE/LOAD. Only a page with nothing running: somebody at the unit may have begun something this very
-   *  moment, and to a dump that is waiting there STOP means throw it away. So the unit is asked before every key. True: something runs there. */
+   *  moment, and to a dump that is waiting there STOP means throw it away. So the unit is asked right before every key, in the same job, with
+   *  nothing in between. True: something runs there. */
   private async leave(u: Unit, usb: boolean): Promise<boolean> {
     const after = this.said?.after ?? "listen";
     this.set("closing");
     try {
-      const gone = async () => {
-        const { state } = (await this.status(u))[0];
-        if (isSending(state) || isReceiving(state)) throw new Taken();
-        return state === PAGE.none;
-      };
+      const none = async (x: Exchange) => (await this.idle(u, x)) === PAGE.none;
+      const gone = () => this.read(u, none);
+      const up = { only: async (x: Exchange) => { if (await none(x)) throw new Done(); } };
+      const down = { only: async (x: Exchange) => { if (!(await none(x))) throw new Done(); } };
       for (let i = 0; i < 3 && !(await gone()); i++) {
-        await this.keys(u.press("stop"));
+        await this.keys(u.press("stop", up));
         if (await this.until(u, this.times.soon / 2, gone)) break;
       }
       if (!(await this.until(u, this.times.soon / 2, gone))) throw new Say(HANDS);
       // the unit draws its own page again first, and after a dump over USB it goes on shutting that input for a moment
       await sleep(usb ? this.times.after : this.times.after / 2);
       for (let i = 0; i < 2 && (await this.screen(u)).up && (await gone()); i++) {
-        await this.keys(u.press("live"));
+        await this.keys(u.press("live", down));
         await this.until(u, this.times.soon / 2, async () => !(await this.screen(u)).up);
       }
       if ((await this.screen(u)).up) throw new Say("The Pyramid still shows SAVE/LOAD: press LIVE on it.");
@@ -455,6 +465,7 @@ export class Traffic {
       await ask(u);
     } catch (e) {
       if (this.unit !== u || this.turn !== turn) return;
+      if (e instanceof Taken) e = new No(refusal(0x81));
       const text = e instanceof Say || e instanceof Refused ? e.message : e instanceof NoAnswer || e instanceof LostReply ? GONE : e instanceof Error ? e.message : "Something went wrong.";
       this.say(text, true, which);
       const what = which === "send" ? `${this.file || "The file"} was not sent` : "This page doesn't listen";
@@ -474,7 +485,7 @@ export class Traffic {
     return this.start("send", false, async (u) => {
       this.file = shown(f.name);
       const was = (await this.status(u))[0];
-      await this.read(u, (x) => u.memory.nameFile(x, f.name));
+      await this.read(u, (x) => u.memory.nameFile(x, f.name, async () => void (await this.idle(u, x))));
       await this.begin(u, "send", output, async () => {
         const [s] = await this.status(u);
         if (s.job === was.job) return false;
@@ -497,7 +508,7 @@ export class Traffic {
     });
   }
   /** One of the entries that only say yes or no. What comes of it shows in the status, whatever becomes of the answer. */
-  private async tellUnit(which: Entry) {
+  private async tellUnit(which: Entry, only?: (x: Exchange) => Promise<void>) {
     const u = this.unit, { mine, turn } = this;
     if (!u) return false;
     this.mine = true;
@@ -505,10 +516,15 @@ export class Traffic {
       return (await this.read(u, async (x) => {
         if (!u.info) throw new NoAnswer(); // after a longer silence, who it is comes first
         if (!u.memory.pages) await u.memory.librarian(x);
+        if (only) {
+          await u.memory.calm(x);
+          await only(x);
+        }
         return u.memory.enter(x, which);
       })) === 1;
     } catch (e) {
       if (e instanceof LostReply) return true;
+      if (e instanceof Done) return (this.turn === turn && (this.mine = mine), false);
       if (!(e instanceof NoAnswer || e instanceof Refused || e instanceof Fenced)) throw e;
       // it never went out
       if (this.unit === u && this.turn === turn) {
@@ -533,14 +549,23 @@ export class Traffic {
   }
   async throwAway() {
     if (this.doing !== "got" || this.saveAsked) return;
+    const count = this.got?.count, u = this.unit;
     this.said = null;
     this.dropped = true;
-    if (!(await this.tellUnit("drop"))) this.dropped = false;
+    // the dump that the visitor saw, and no other: somebody at the unit may have saved it and caught the next
+    const same = async (x: Exchange) => {
+      const at = u?.memory.pages?.receiving;
+      if (!u || at == null) throw new NoAnswer();
+      const r = receiving(await u.memory.peek(x, at, RECEIVING_LEN));
+      if (r.state !== PAGE.got || r.count !== count) throw new Done();
+    };
+    if (!(await this.tellUnit("drop", same))) this.dropped = false;
   }
   /** Its page was left open: by the page before a reload, or by somebody at the unit. */
   async close() {
     const u = this.unit;
     if (!u || this.doing !== "open") return;
+    this.turn++; // a look that is under way counts no more
     this.said = null;
     this.mine = true;
     await this.leave(u, true);
