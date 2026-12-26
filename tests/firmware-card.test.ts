@@ -200,6 +200,22 @@ describe("on the page's own card code", () => {
     expect(said.filter((s) => s.startsWith("Waiting")).length).toBeGreaterThan(3);
     expect(eq(u.files().get(LIVE_FILE), image)).toBe(true);
   });
+  it("SAVE/LOAD opened between the two renames (4.03-M6): the card is the unit's then, so it ends as soon as that is left, says what to do, and the next try ends it", async () => {
+    const u = new CardUnit("4.03-M6").add(LIVE_FILE, old), said: string[] = [];
+    let was = 0;
+    u.changed = () => {
+      if (was || u.files().has(LIVE_FILE)) return;
+      u.opens(true);
+      was = performance.now();
+      setTimeout(() => u.opens(false), 5500);
+    };
+    const e: unknown = await finish(install(cardRig(u).card).putOnCard(image, keepName(1), { progress: (p) => said.push(p.doing) })).then(() => null, (x: unknown) => x);
+    expect(e).toMatchObject({ fault: "lost", left: ["PyraOs.new", keepName(1).slice(1)], message: expect.stringMatching(/Start again.*SAVE\/LOAD was opened/) });
+    expect(performance.now() - was).toBeLessThan(15_000);
+    expect([u.mistakes, u.lent, eq(u.files().get(NEW_FILE), image), eq(u.files().get(keepName(1)), old)]).toEqual([[], 0, true, true]);
+    u.changed = () => undefined;
+    expect([await run(u), eq(u.files().get(LIVE_FILE), image)]).toEqual([null, true]);
+  });
   it("... and says what to do if it never is; the next try ends it", async () => {
     const u = new CardUnit().add(LIVE_FILE, old);
     u.changed = () => void (u.files().has(LIVE_FILE) || (u.playing = 1));

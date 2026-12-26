@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Port } from "../kit/src/core/port.js";
+import { cardService } from "../src/card/index.js";
 import type { App, Unit } from "../src/contracts.js";
 import { sysexFiles } from "../src/files/index.js";
 import { Traffic } from "../src/files/traffic.js";
@@ -189,6 +190,27 @@ describe.skipIf(!there)("the page and the real 4.03-M6", () => {
     await until(() => t.doing === "");
     expect(t.said?.text).toContain("Saved on the card as DUMP");
     expect(Object.values(await card()).filter((x) => x === dump.toString("hex"))).toHaveLength(3);
+    await still();
+  }, 300_000);
+  it("the page's card work beside all of the unit's own: the SYX folder listed, a file put on and removed; SAVE/LOAD opened in the middle ends it", async () => {
+    const work = cardService(u), before = await card(), some = Uint8Array.from(dump.subarray(0, 700));
+    expect((await work.use("t", (c) => c.list("/SYX"))).map((e) => e.name).sort()).toEqual(Object.keys(before).sort());
+    await still();
+    await work.use("t", (c) => c.put("/SYX/WEB.SYX", some));
+    expect(await card()).toEqual({ ...before, "WEB.SYX": Buffer.from(some).toString("hex") });
+    await work.use("t", (c) => c.remove("/SYX/WEB.SYX", some));
+    expect(await card()).toEqual(before);
+    await still();
+    const e: unknown = await work.use("t", async (c) => {
+      await c.list("/SYX");
+      await f.do("key 2ND+TIME");
+      await f.do("run 600");
+      await c.remove("/SYX/SHORT.SYX", Uint8Array.from(Buffer.from(before["SHORT.SYX"]!, "hex")));
+    }).then(() => null, (x: unknown) => x);
+    expect(e).toMatchObject({ fault: expect.stringMatching(/^(busy|project-screen)$/) });
+    expect((await state()).project).toBe(true);
+    await u.press("live");
+    expect(await card()).toEqual(before);
     await still();
   }, 300_000);
 });

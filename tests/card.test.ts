@@ -19,8 +19,8 @@ const put = (u: CardUnit, name: string, p: Project) => {
   u.add(`/PYRA_${name}`, null);
   for (const [f, d] of p) u.add(`/PYRA_${name}/${f}`, d);
 };
-const song = (lends?: number) => {
-  const u = new CardUnit("4.03-M4", lends);
+const song = (lends?: number, version = "4.03-M4") => {
+  const u = new CardUnit(version, lends);
   u.add("/PYRA_SONG", null).add("/PYRA_OTHER", null);
   for (const [n, p] of [["SONG", SONG], ["OTHER", OTHER]] as const) for (const [f, d] of p) u.add(`/PYRA_${n}/${f}`, d);
   return u;
@@ -35,7 +35,7 @@ const failed = async (p: Promise<unknown>): Promise<CardError> => {
 };
 
 describe("the same messages as the Python", () => {
-  const jobs: Record<string, { act: (c: CardService) => Promise<unknown>; files?: [string, Uint8Array][]; room?: number; fault?: string }> = {
+  const jobs: Record<string, { act: (c: CardService) => Promise<unknown>; files?: [string, Uint8Array][]; room?: number; fault?: string; version?: string }> = {
     projects: { act: (c) => c.projects() },
     getProject: { act: (c) => c.getProject("SONG") },
     putProject: { act: (c) => c.putProject("NEW ONE", SONG) },
@@ -47,13 +47,15 @@ describe("the same messages as the Python", () => {
     replace: { act: (c) => c.use("t", (f) => f.replace("/synth.txt", NEW, OLD)), files: [["/synth.txt", OLD]] },
     "replace, done before": { act: (c) => c.use("t", (f) => f.replace("/synth.txt", NEW, OLD)), files: [["/synth.txt", NEW]] },
     "replace, stopped before the rename": { act: (c) => c.use("t", (f) => f.replace("/synth.txt", NEW, OLD)), files: [["/synth.new", NEW]] },
+    "M6: put": { act: (c) => c.use("t", (f) => f.put("/synth.txt", NEW)), version: "4.03-M6" },
+    "M6: removeProject": { act: (c) => c.removeProject("OTHER", OTHER), version: "4.03-M6" },
   };
   it("covers every vector", () => expect(Object.keys(jobs).sort()).toEqual(Object.keys(vectors).filter((k) => k !== "from").sort()));
   it.each(Object.keys(jobs))("%s", async (name) => {
     const j = jobs[name];
     const want = (vectors as unknown as Record<string, { sent: unknown[][] }>)[name];
     if (!j || !want) throw new Error(name);
-    const u = song(0x20001000);
+    const u = song(0x20001000, j.version);
     for (const [p, d] of j.files ?? []) u.add(p, d);
     u.room = j.room ?? Infinity;
     const { card } = cardRig(u);
@@ -218,7 +220,7 @@ describe("refusals", () => {
 
 type Kind = Fault | "stop" | "card out" | "peek lost" | "poke spoilt";
 interface Case {
-  start: () => CardUnit;
+  start: (version?: string) => CardUnit;
   act: (c: CardService, signal: AbortSignal) => Promise<unknown>;
   /** must hold after every single change of the card, whatever happens next: this is also the state a closed tab, a pulled lead or a unit switched
    *  off leaves */ always: (u: CardUnit) => void;
@@ -227,10 +229,10 @@ interface Case {
   /** the owner starts the unit again and does what the page says */ again: (u: CardUnit) => Promise<unknown>;
 }
 const KINDS: Kind[] = ["request", "reply", "dead before", "dead after", "error", "error done", "half", "stop", "card out", "peek lost", "poke spoilt"];
-async function everyStep(c: Case, kind: Kind) {
+async function everyStep(c: Case, kind: Kind, version?: string) {
   const tally = { runs: 0, done: 0, failed: 0 };
   for (let k = 1; ; k++) {
-    const u = c.start(), stop = new AbortController(), where = `${kind} at ${k}`;
+    const u = c.start(version), stop = new AbortController(), where = `${kind} at ${k}`;
     let hit = false;
     const only = (x: Called) => (kind === "half" ? x.routine === "rename" : kind === "error" || kind === "error done" ? x.routine !== null && !["unmount", "off", "init"].includes(x.routine) : true);
     let n = 0;
@@ -280,8 +282,8 @@ const small: Project = new Map([["core.pyr", core(600, 1)], ["track01.mid", made
 const others = (u: CardUnit) => {
   if (plain(under(u, "/PYRA_OTHER"))[LONG] !== plain(OTHER)[LONG] || !same(u.files().get("/PYRA_OTHER/core.pyr"), OTHER.get("core.pyr") ?? NEW)) throw new Error("another project was touched");
 };
-const base = () => {
-  const u = new CardUnit();
+const base = (version?: string) => {
+  const u = new CardUnit(version);
   put(u, "OTHER", OTHER);
   return u;
 };
@@ -313,7 +315,7 @@ const cases: Record<string, Case> = {
     },
   },
   "removing a project": {
-    start: () => (((u) => (put(u, "X", small), u))(base())),
+    start: (v) => (((u) => (put(u, "X", small), u))(base(v))),
     act: (c, signal) => c.removeProject("X", small, { signal }),
     always: (u) => {
       others(u);
@@ -346,7 +348,7 @@ const cases: Record<string, Case> = {
     },
   },
   "replacing a file": {
-    start: () => base().add("/synth.txt", OLD),
+    start: (v) => base(v).add("/synth.txt", OLD),
     act: (c, signal) => c.use("t", (f) => f.replace("/synth.txt", NEW, OLD), { signal }),
     always: (u) => {
       others(u);
@@ -365,13 +367,33 @@ const cases: Record<string, Case> = {
       expect(u.files().has("/synth.new")).toBe(twin);
     },
   },
+  "removing a file": {
+    start: (v) => base(v).add("/SYX/B.SYX", NEW).add("/SYX/A.SYX", OLD),
+    act: (c, signal) => c.use("t", (f) => f.remove("/SYX/A.SYX", OLD), { signal }),
+    always: (u) => {
+      others(u);
+      const f = u.files();
+      if (!same(f.get("/SYX/B.SYX"), NEW) || (f.has("/SYX/A.SYX") && !same(f.get("/SYX/A.SYX"), OLD))) throw new Error("something else was touched");
+    },
+    done: (u) => expect(u.files().has("/SYX/A.SYX")).toBe(false),
+    clean: (u, said) => {
+      if (!u.files().has("/SYX/A.SYX")) expect(said).toContain("SYX/A.SYX");
+    },
+    again: async (u) => {
+      const e: unknown = await cardRig(u).card.use("t", (f) => f.remove("/SYX/A.SYX", OLD)).then(() => null, (x: unknown) => x);
+      if (e) expect((e as CardError).fault).toBe("missing");
+      expect(u.files().has("/SYX/A.SYX")).toBe(false);
+    },
+  },
 };
 describe.each(Object.keys(cases))("failing at every step: %s", (name) => {
-  it.each(KINDS.filter((k) => k !== "half" || (name !== "a new file" && name !== "removing a project")))("%s", async (kind) => {
+  it.each(KINDS.filter((k) => k !== "half" || (name === "a new project" || name === "replacing a file")))("%s", async (kind) => {
     const c = cases[name];
     if (!c) throw new Error(name);
-    const t = await everyStep(c, kind);
-    if (kind === "dead before") expect(t.done).toBeLessThan(8); // only the farewells
+    for (const version of ["4.03-M4", "4.03-M6"]) {
+      const t = await everyStep(c, kind, version);
+      if (kind === "dead before") expect(t.done).toBeLessThan(8); // only the farewells
+    }
   }, 60_000);
 });
 
@@ -657,8 +679,10 @@ describe("what was there before is told from what this made", () => {
         expect(plain(u.files())).toEqual(before);
         expect([e.left, `${e.message} ${card.note ?? ""}`], `call ${k}`).toEqual([[], expect.not.stringMatching(/empty/)]);
         if (e.fault === "lost" && /was on the card before/.test(e.message)) lost++;
+        // an answer lost is found out about, or a CRC asked for again: from the borrowed memory on it always ends with what the card said
+        if (kind === "reply" && k > 2) expect(e.fault, `call ${k}`).toBe("exists");
       }
-      expect(lost, what).toBeGreaterThan(0);
+      if (kind === "request") expect(lost, what).toBeGreaterThan(0);
     }
   });
   it("a file that went, with the unit restarted or a disk error right after: that is said", async () => {
@@ -834,4 +858,152 @@ describe("a FAT16 card, whose first folder can't grow", () => {
     u.slots = u.slots?.map((s, i) => (i > 100 && i % 2 ? null : s)) ?? null; // two hundred free, none beside another
     expect((await failed(cardRig(u).card.use("t", (f) => f.put("/a.txt", NEW)))).fault).toBe("full");
   });
+});
+
+// ---------------------------------------------------------------- 4.03-M5 and later: the unit goes on meanwhile
+
+describe("the unit goes on with everything else during card work (4.03-M5 and later)", () => {
+  const helperOf = (u: CardUnit) => {
+    const p = u.heard.find((m) => m.op === "poke" && m.address === u.lends);
+    return p?.op === "poke" ? p.data.length : 0;
+  };
+  it("the helper goes by the firmware's version", async () => {
+    for (const [v, n] of [["4.03-M3", 106], ["4.03-M4", 106], ["4.03-M5", 244], ["4.03-M6", 244]] as const) {
+      const u = song(undefined, v);
+      await finish(cardRig(u).card.projects());
+      expect([helperOf(u), u.mistakes, u.lent], v).toEqual([n, [], 0]);
+    }
+  });
+  it("clock while it is stopped is no hindrance on MIDI A and B; over USB it is, and it says which settings to change", async () => {
+    for (const v of ["4.03-M5", "4.03-M6"]) {
+      const u = song(undefined, v);
+      u.syncStop = 1;
+      u.clocks = [1, 1, 0];
+      expect(await finish(cardRig(u).card.projects())).toHaveLength(2);
+      u.clocks = [0, 0, 1];
+      const n = u.calls.length, e = await failed(cardRig(u).card.projects());
+      expect([e.fault, u.calls.length]).toEqual(["playing", n]);
+      expect(e.message).toMatch(/over USB.*SETTINGS, MIDI OUT.*SYNC STOP to MUTE CLOCK.*USB SYNC/);
+      u.syncStop = 0;
+      expect(await finish(cardRig(u).card.projects())).toHaveLength(2);
+    }
+  });
+  it("USB clock switched on in the middle ends the job, and what it had begun goes", async () => {
+    const u = base("4.03-M6");
+    u.before = (c) => void (c.routine === "write" && ((u.syncStop = 1), (u.clocks[2] = 1)));
+    const e = await failed(cardRig(u).card.use("t", (f) => f.put("/synth.txt", NEW)));
+    expect([e.fault, e.left, u.files().has("/synth.txt"), u.lent, u.mounted, u.mistakes]).toEqual(["playing", [], false, 0, false, []]);
+  });
+  it("the unit at its card itself: asked again until it is done", async () => {
+    const u = base("4.03-M6");
+    let n = 0;
+    u.before = (c) => void (c.routine && !u.busy && ++n % 4 === 0 && (u.busy = 3));
+    await finish(cardRig(u).card.use("t", (f) => f.put("/synth.txt", NEW)));
+    expect([same(u.files().get("/synth.txt"), NEW), u.mistakes, u.lent]).toEqual([true, [], 0]);
+    expect(n).toBeGreaterThan(25);
+  });
+  it("... and if it never is: it says so, Stop works meanwhile, and the memory goes back", async () => {
+    const u = base("4.03-M6").add("/synth.txt", OLD);
+    u.before = (c) => void (c.routine === "read" && (u.busy = 1e6));
+    const { card } = cardRig(u), e = await failed(card.use("t", (f) => f.get("/synth.txt")));
+    expect([e.fault, e.left, u.lent]).toEqual(["busy", [], 0]);
+    expect(e.message).toMatch(/busy with its card.*try again/);
+    u.busy = 0;
+    const stop = new AbortController();
+    u.before = (c) => {
+      if (c.routine === "read") ((u.busy = 1e6), setTimeout(() => (stop.abort(), (u.busy = 0)), 700));
+    };
+    expect((await failed(card.use("t", (f) => f.get("/synth.txt"), { signal: stop.signal }))).fault).toBe("stopped");
+    expect(u.lent).toBe(0);
+  });
+  // The screen says that SAVE/LOAD is up only when the unit has mounted the card anew for it; and it may be closed again before the page looks.
+  it.each(Object.keys(cases))("SAVE/LOAD opened at any call, and left open or closed again: %s; nothing of ours is called from then on, and what may be left is said", async (name) => {
+    const c = cases[name];
+    if (!c) throw new Error(name);
+    for (const closed of [false, true]) {
+      let runs = 0, ended = 0;
+      for (let k = 1, on = true; on; k++) {
+        const u = c.start("4.03-M6"), { card } = cardRig(u), where = `${closed ? "closed again" : "open"} at ${k}`;
+        on = false;
+        u.before = (x) => {
+          if (x.n !== k) return;
+          on = true;
+          u.opens(true);
+          if (closed) u.opens(false);
+        };
+        u.changed = () => c.always(u);
+        const e: unknown = await finish(c.act(card, new AbortController().signal)).then(() => null, (x: unknown) => x);
+        if (!on) break;
+        runs++;
+        expect(u.mistakes, where).toEqual([]);
+        expect(u.lent, where).toBe(0);
+        const said = `${e instanceof CardError ? `${e.message} ${e.left.join(" ")}` : ""} ${card.note ?? ""}`;
+        if (e === null) c.done(u);
+        else {
+          ended++;
+          expect(e, where).toBeInstanceOf(CardError);
+          expect(["busy", "project-screen", "changed", "not-whole", "lost"], where).toContain((e as CardError).fault);
+          u.dead = true; // the unit has the card now: the page couldn't put anything right
+          c.clean(u, `${where}: ${said}`);
+          u.restart();
+          u.changed = () => c.always(u);
+          await finish(c.again(u));
+        }
+      }
+      expect(runs).toBeGreaterThan(40);
+      expect(ended).toBeGreaterThan(30);
+    }
+  }, 60_000);
+});
+
+describe("a stall in a card job", () => {
+  /** Nothing gets through for `ms`; then what was sent is answered, in its order (a busy unit), or is gone for good (a network). */
+  const stalled = async (ms: number, gone: boolean, at: number, version: string) => {
+    const u = base(version), { card } = cardRig(u), send = u.send.bind(u);
+    let n = 0, till = 0, waits: Uint8Array[] | null = null;
+    u.send = (m) => {
+      if (++n === at) {
+        waits = [];
+        till = performance.now() + ms;
+        setTimeout(() => {
+          const w = waits ?? [];
+          waits = null;
+          if (!gone) w.forEach(send);
+        }, ms);
+      }
+      if (waits) waits.push(m);
+      else send(m);
+    };
+    const e: unknown = await finish(card.use("t", (f) => f.put("/synth.txt", NEW))).then(() => null, (x: unknown) => x);
+    return { u, e, hit: n >= at, till, card };
+  };
+  it.each(["4.03-M4", "4.03-M6"])("of up to 2.5 s, at any message once the helper is in: the job goes on (%s)", async (version) => {
+    const first = 30; // before: pings, the version, the state, borrowing
+    let hits = 0;
+    for (const ms of [700, 1500, 2500]) for (let k = first; ; k += 7) {
+      const r = await stalled(ms, false, k, version), where = `${ms} ms at ${k}`;
+      if (!r.hit) break;
+      hits++;
+      expect(r.e, where).toBeNull();
+      expect([same(r.u.files().get("/synth.txt"), NEW), r.u.mistakes, twice(r.u.calls)], where).toEqual([true, [], []]);
+      if (r.u.lent) expect(r.card.note, where).toMatch(/7 KB/); // the very last message: the memory given back
+    }
+    expect(hits).toBeGreaterThan(100);
+  }, 60_000);
+  it("longer, or with all that was sent meanwhile lost: the job may end, and then as cleanly as ever", async () => {
+    let ended = 0;
+    for (const [ms, gone] of [[700, true], [8000, false]] as const) for (let k = 30; ; k += 11) {
+      const r = await stalled(ms, gone, k, "4.03-M6"), where = `${ms} ms at ${k}`;
+      if (!r.hit) break;
+      expect([r.u.mistakes, twice(r.u.calls)], where).toEqual([[], []]);
+      if (r.e === null) expect(same(r.u.files().get("/synth.txt"), NEW), where).toBe(true);
+      else {
+        ended++;
+        expect(r.e, where).toMatchObject({ fault: "lost" });
+        if (r.u.files().has("/synth.txt")) expect(`${String(r.e)}`, where).toContain("synth.txt");
+      }
+      if (r.u.lent) expect(r.card.note, where).toMatch(/7 KB/);
+    }
+    expect(ended).toBeGreaterThan(0);
+  }, 60_000);
 });

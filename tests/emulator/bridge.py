@@ -30,6 +30,7 @@ for stub in (0x0806706C, 0x080670AC):       # the emulator leaves the critical s
     p.e.stubs.pop(stub)
 p.e.ww(NESTING, 0)
 u.reg_write(A.UC_ARM_REG_BASEPRI, 0)
+p.e.ww(p.e.w(0x1000C794) + 0x24, 1)         # there is no scheduler here: the unit's own card task sleeps, as far as the helper can see
 PAST = 0x800000
 past = [0, 0]
 MADE = json.loads(os.environ.get("PYRAMID_CARD") or "null")

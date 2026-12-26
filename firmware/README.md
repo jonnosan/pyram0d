@@ -18,7 +18,7 @@ This is **4.03-M6**, the version the page puts on. Next to Squarp's own firmware
 | S1 | [`pyram0d-m6.s`](pyram0d-m6.s) | the first half of our code, ARM Thumb-2 assembly. Its head says what it does, where it lives in memory and which messages it answers |
 | S2 | [`pyram0d-m6.c`](pyram0d-m6.c) | the other half, in C: the two SysEx pages |
 | S3 | [`build.py`](build.py) | compiles and links S1 and S2 (21 KB together) and puts them into Squarp's file; lists every place of theirs that is changed, with what for |
-| S4 | [`card-helper.s`](card-helper.s) | the small piece the page puts in the Pyramid's memory while it works on the card. It is not part of the firmware |
+| S4 | [`card-helper-m5.s`](card-helper-m5.s), [`card-helper.s`](card-helper.s) | the small piece the page puts in the Pyramid's memory while it works on the card: the first with 4.03-M5 and later, where MIDI clock goes on meanwhile, the other with M3 and M4. Neither is part of the firmware |
 
     python3 firmware/build.py PyraOs.bin OUT.bin
 

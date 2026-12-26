@@ -87,10 +87,10 @@ export class Fence {
     if ([...READ, ...this.pages, ...this.followed.values(), ...(this.lent ? [this.lent] : [])].some((s) => inside(s, address, length))) return;
     throw new Fenced(`reading ${hex(address)} (+${length})`);
   }
-  /** `helper`: the one write of our own helper into the start of the block. */
+  /** `helper`: the one write of our own helper into the start of the block. Nothing else goes there. */
   write(address: number, length: number, helper = false) {
     const h = this.lent;
-    if (h && inside(helper ? { address: h.address, length: at.HELPER.length } : { address: h.address + at.HEAP.block, length: h.length - at.HEAP.block }, address, length)) return;
+    if (h && inside(helper ? { address: h.address, length: at.HELPER_FREE.length } : { address: h.address + at.HEAP.file, length: h.length - at.HEAP.file }, address, length)) return;
     throw new Fenced(`writing ${hex(address)} (+${length})`);
   }
   /** Where a file's name goes, before SEND. Only a name, only there. */
@@ -120,7 +120,7 @@ export class Fence {
       if (drive === 0 && count === 1 && Number.isInteger(sector) && sector >= 0 && sector < at.PAST && inside({ address: h.address + at.HEAP.data, length: h.length - at.HEAP.data }, buffer, at.SECTOR)) return;
       throw new Fenced(`sector ${sector} of the card`);
     }
-    for (const a of args) if (!(Number.isInteger(a) && a >= 0 && (a < 0x10000 || inside({ address: h.address + at.HEAP.block, length: h.length - at.HEAP.block }, a, 1)))) throw new Fenced(`${name} with ${a}`);
+    for (const a of args) if (!(Number.isInteger(a) && a >= 0 && (a < 0x10000 || inside({ address: h.address + at.HEAP.file, length: h.length - at.HEAP.file }, a, 1)))) throw new Fenced(`${name} with ${a}`);
     if ((name === "read" || name === "write") && !((args[2] ?? 0) >= 1 && (args[2] ?? 0) <= at.SECTOR && inside({ address: h.address + at.HEAP.data, length: h.length - at.HEAP.data }, args[1] ?? 0, args[2] ?? 0)))
       throw new Fenced(`${name} of ${args[2]} bytes`);
   }

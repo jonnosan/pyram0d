@@ -77,6 +77,40 @@ describe("the card part on the demo unit", () => {
     expect((await card.projects()).length).toBeGreaterThanOrEqual(3);
     expect(demo.mistakes).toEqual([]);
   });
+  it("SAVE/LOAD opened at the unit in the middle, left open or closed again; and the unit busy with its card for a while", async () => {
+    for (const closed of [false, true]) {
+      const { demo, card } = await rig(), before = files(demo.card);
+      const open = () => (demo.hand("second", "down"), demo.hand("time", "press"), demo.hand("second", "up"));
+      let n = 0;
+      const e: unknown = await card.use("t", (f) => f.put("/a.txt", new Uint8Array(20_000).fill(7)), {
+        progress: () => {
+          if (++n !== 3) return;
+          open();
+          if (closed) demo.hand("live", "press");
+        },
+      }).then(() => null, (x: unknown) => x);
+      expect(e).toMatchObject({ fault: closed ? "busy" : "project-screen", left: ["a.txt"] });
+      expect(demo.mistakes).toEqual([]);
+      if (!closed) demo.hand("live", "press");
+      // what it had begun is there, and named: the page can take it off now
+      await card.use("t", async (f) => f.remove("/a.txt", await f.get("/a.txt")));
+      expect([files(demo.card), demo.mistakes]).toEqual([before, []]);
+    }
+    const { demo, card } = await rig();
+    demo.faults.cardBusy = 4;
+    expect((await card.projects()).length).toBe(3);
+    expect([demo.faults.cardBusy, demo.mistakes]).toEqual([0, []]);
+  });
+  it("the helper for 4.03-M5 and later is never called on an older one: the demo unit would hang", async () => {
+    for (const firmware of ["4.03-M3", "4.03-M4", "4.03-M5"] as const) {
+      const { demo, unit, card } = await rig({ firmware });
+      expect((await card.projects()).length).toBe(3);
+      expect(demo.mistakes).toEqual([]);
+      if (firmware === "4.03-M5") continue;
+      await unit.session.run((x) => unit.memory.borrow(x, true).then((h) => unit.memory.crc(x, h.address, 8))).catch(() => undefined);
+      expect(demo.mistakes.join()).toMatch(/later was called on an older one/);
+    }
+  }, 30_000);
   it("a gap at any message while the memory is being borrowed: the job may fail, the keys work at once, and nothing is freed on a guess", async () => {
     let failed = 0, noted = 0;
     for (let n = 1; n <= 24; n++) {

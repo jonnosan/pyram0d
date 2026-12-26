@@ -6,10 +6,13 @@
  *  - A routine's answer that got lost isn't asked for by running it again: the helper keeps its result in the block, and that is read.
  *  - Once the unit is known to be gone (`gone`), or to have been switched off and on, nothing more is sent; the error says what may be left.
  *  - Firmware that loses its way past 4 GB (before M4) opens nothing that lies there, and takes no room on the card before `ready` has seen that
- *    what it takes will lie before that place (place.ts). Nobody is asked: the card's own records say it. */
+ *    what it takes will lie before that place (place.ts). Nobody is asked: the card's own records say it.
+ *  - From M5 on the unit goes on with everything else during a routine. Then the helper calls nothing while the unit is at the card itself, and
+ *    once SAVE/LOAD has mounted it anew, this job has no card any more (`taken`): it ends, and what it had begun is named. */
 import { NoAnswer, type Exchange } from "../../kit/src/core/session.js";
-import { CardError, LostReply, MOST_ON_CARD, NotWhole, Restarted, type CardEntry, type CardFault, type CardJob, type CardPath, type Memory, type OpenCard, type Project } from "../contracts.js";
-import { CHUNK, DIR_FIRST, FILE_FIRST, FILE_NOW, FILE_SIZE, HEAP, HELPER_RUN, PROJECT_SCREEN, SECTOR, STATE, STATE_PTR, VOLUME_PTR, type FatCall } from "../map.js";
+import { sleep } from "../../kit/src/core/timer.js";
+import { CardError, LostReply, MOST_ON_CARD, NotWhole, Restarted, type CardEntry, type CardFault, type CardJob, type CardPath, type Features, type Memory, type OpenCard, type Project } from "../contracts.js";
+import { CHUNK, DIR_FIRST, FILE_FIRST, FILE_NOW, FILE_SIZE, HEAP, HELPER_RUN, PROJECT_SCREEN, REFUSED, SECTOR, STATE, STATE_PTR, VOLUME_PTR, type FatCall } from "../map.js";
 import { crc32, u32le } from "../protocol.js";
 import { Place } from "./place.js";
 import { alike, checked, CORE, CORE_NEW, FOLDER, parts, projectPath, reachable, split } from "./names.js";
@@ -26,6 +29,11 @@ const NOT_RUN = 0xffffffff;
 const RESULT = HEAP.block + 24;
 /** more entries than this in one folder: the file system goes round in a circle */
 const MOST = 5000;
+/** The unit is at the card itself: asked again so often, so many ms apart. A SAVE on a Pyramid that follows a clock which has stopped takes 7 s. */
+const AGAIN = 200, WAIT = 50;
+const TAKEN = "SAVE/LOAD was opened on the Pyramid in the middle of this, and with it the card is the Pyramid's own again. Leave SAVE/LOAD, then start this again";
+/** Errors after which it is sure that the routine was never called. */
+const notCalled = (e: unknown) => e instanceof CardError && (e.fault === "busy" || e.fault === "stopped" || e.fault === "playing" || e.fault === "project-screen");
 /** in a long folder: how many entries go by between two looks at the transport */
 const LOOK = 4;
 /** the routines that may take room on the card, and `open` for a new file: a longer folder takes some too */
@@ -67,13 +75,17 @@ export function tooMuch(bytes: number): CardError | null {
   if (bytes <= MOST_ON_CARD) return null;
   return new CardError("large-card", `There are ${(bytes / 1e9).toFixed(1)} GB on the card. Past 4 GB Squarp's firmware reads and writes in the wrong place, at the start of the card, so the page stops at ${MOST_ON_CARD / 1e9} GB. Nothing was changed. Copy what you need to a card with less on it`);
 }
-/** Is the unit stopped and off its project screen? Reads only. `state` is where its state is. */
-export async function idle(m: Memory, x: Exchange, state: number) {
+/** Is the unit stopped and off its project screen? Reads only. `state` is where its state is, `freeCard` as in `Features`. */
+export async function idle(m: Memory, x: Exchange, state: number, freeCard = false) {
   if ((await m.peek(x, state + STATE.playing, 1))[0]) throw new CardError("playing", "The Pyramid is playing: stop it first");
   if ((await m.peek(x, state + STATE.screen, 1))[0] === PROJECT_SCREEN) throw new CardError("project-screen", "The Pyramid's project screen is open: leave it first");
-  // Each file call holds the unit's clock timer up: a clock that goes out all the time would skip
-  if ((await m.peek(x, state + STATE.syncStop, 1))[0] && (await m.peek(x, state + STATE.clockOut, 3)).some(Boolean))
-    throw new CardError("playing", "The Pyramid sends MIDI clock while it is stopped, and card work would make that clock skip: set SYNC STOP to OFF first (SETTINGS > MIDI OUT)");
+  if (!(await m.peek(x, state + STATE.syncStop, 1))[0]) return;
+  const out = await m.peek(x, state + STATE.clockOut, 3);
+  if (freeCard) {
+    // the clock goes on, but over USB it goes the same way as the answers, and cuts some off (emulator)
+    if (out[2]) throw new CardError("playing", "The Pyramid sends MIDI clock over USB although it is stopped, and that clock gets in the way of the card work. On the Pyramid open SETTINGS, MIDI OUT and set SYNC STOP to MUTE CLOCK, or switch USB SYNC off. You can set it back afterwards");
+  } else if (out.some(Boolean)) // each file call holds the unit's clock timer up
+    throw new CardError("playing", "The Pyramid sends MIDI clock although it is stopped, and gear that follows it would fall out of time during card work. On the Pyramid open SETTINGS, MIDI OUT and set SYNC STOP to MUTE CLOCK. You can set it back afterwards");
 }
 export async function stateOf(m: Memory, x: Exchange) {
   const s = await m.pointer(x, "state", STATE_PTR);
@@ -81,9 +93,13 @@ export async function stateOf(m: Memory, x: Exchange) {
   return s;
 }
 
+/** what of the firmware's features matters here */
+type Can = Pick<Features, "safeCard" | "freeCard">;
 export class Files implements OpenCard {
   /** it has stopped answering for good */
   private dead = false;
+  /** the unit has mounted the card for itself: nothing of this job's can be done with it any more */
+  private taken = false;
   private closed = false;
   private using = false;
   /** in the few steps that must not be left half-way, and while cleaning up: neither a stop nor PLAY counts */
@@ -95,29 +111,33 @@ export class Files implements OpenCard {
   /** the whole card lies in the first 4 GB; null: not looked at yet */
   private small: boolean | null = null;
 
-  /** `safe`: this firmware reads and writes right past 4 GB */
-  private constructor(private readonly m: Memory, private readonly x: Exchange, private readonly base: number, private readonly state: number, private readonly o: CardJob, private readonly notes: string[], private readonly safe: boolean) {}
+  /** this firmware reads and writes right past 4 GB */
+  private readonly safe: boolean;
+  private constructor(private readonly m: Memory, private readonly x: Exchange, private readonly base: number, private readonly state: number, private readonly o: CardJob, private readonly notes: string[], private readonly can: Can) {
+    this.safe = can.safeCard;
+  }
   /** The unit is off, or was: send nothing more. */
   get gone() {
     return this.dead || this.m.restarted;
   }
 
   /** Memory, helper, a fresh mount as the unit itself does it (the card may have been out since). If it fails, all of it is given back. */
-  static async open(m: Memory, x: Exchange, state: number, o: CardJob, notes: string[], safe = true): Promise<Files> {
+  static async open(m: Memory, x: Exchange, state: number, o: CardJob, notes: string[], can: Can): Promise<Files> {
     let base: number;
     try {
-      base = (await m.borrow(x)).address;
+      base = (await m.borrow(x, can.freeCard)).address;
     } catch (e) {
       if (m.stranded) notes.push(LENT);
       throw e;
     }
-    const f = new Files(m, x, base, state, o, notes, safe);
+    const f = new Files(m, x, base, state, o, notes, can);
     try {
       await f.put0(HEAP.file, HEAP.info - HEAP.file); // FatFs trusts a pointer in these
       await f.fat("unmount", 0);
       await f.fat("off");
       await f.fat("init");
       if ((await f.fat("check", 0)) || (await f.fat("mount", 0))) throw new CardError("no-card", "There is no card in the Pyramid, or it can't be read");
+      await m.mounted(x);
       return f;
     } catch (e) {
       await f.end();
@@ -128,13 +148,14 @@ export class Files implements OpenCard {
   async end() {
     this.steady++;
     this.closed = true;
-    for (let i = 0, off = false; !off && i < 3 && !this.gone; i++) {
+    for (let i = 0, off = false; !off && i < 3 && !this.gone && !this.taken; i++) {
       try {
         await this.settle();
         await this.fat("unmount", 0);
         await this.fat("off");
         off = true;
-      } catch {
+      } catch (e) {
+        if (e instanceof CardError && e.fault === "busy") break; // the unit is at the card itself, and has been for long
         // once more: nothing was sent, or it didn't run; and both do no harm when they have been done
       }
     }
@@ -162,7 +183,19 @@ export class Files implements OpenCard {
     }
   }
   private async fat(routine: FatCall, ...args: number[]): Promise<number> {
-    this.stillOn();
+    for (let i = 0; ; i++) {
+      this.stillOn();
+      if (this.taken) throw new CardError("busy", TAKEN);
+      const r = await this.once(routine, args);
+      if (!this.can.freeCard || (r !== REFUSED.page && r !== REFUSED.busy && r !== REFUSED.mount)) return r;
+      // nothing was called
+      if (r !== REFUSED.busy) this.taken = true;
+      else if (i === AGAIN) throw new CardError("busy", "The Pyramid is busy with its card. Wait a moment, then try again");
+      else if (!this.steady && this.o.signal?.aborted) throw new CardError("stopped", "Stopped");
+      else await sleep(WAIT);
+    }
+  }
+  private async once(routine: FatCall, args: readonly number[]): Promise<number> {
     if (!this.safe && !this.seen && (TAKES.includes(routine) || (routine === "open" && args[2] !== READ))) throw new Error(`${routine}: nobody has looked where on the card this goes`);
     try {
       return await this.m.run(this.x, routine, args);
@@ -196,7 +229,7 @@ export class Files implements OpenCard {
     this.stillOn();
     if (this.steady) return;
     if (this.o.signal?.aborted) throw new CardError("stopped", "Stopped");
-    await idle(this.m, this.x, this.state);
+    await idle(this.m, this.x, this.state, this.can.freeCard);
   }
 
   // ---------------------------------------------------------------- where on the card
@@ -378,7 +411,7 @@ export class Files implements OpenCard {
   private async undo(folder: string, files: readonly string[], whole: boolean): Promise<boolean> {
     this.steady++;
     try {
-      for (let pass = 0; pass < 3 && !this.gone; pass++) {
+      for (let pass = 0; pass < 3 && !this.gone && !this.taken; pass++) {
         try {
           await this.settle();
           // at every pass: a file whose close got lost must not go while the firmware still has it open. On a closed one it does nothing.
@@ -436,6 +469,7 @@ export class Files implements OpenCard {
   /** `name` was to be made, nothing was put in it yet, and the answer is missing: was it made or not? Never taken away on a guess. What has
    *  something in it was there before, and is the owner's. */
   private async ours(e: unknown, folder: string, name: string): Promise<unknown> {
+    if (notCalled(e)) return e;
     const p = at(folder, name), is = await this.what(folder, name);
     if (is === "none") return e;
     if (is === "full") return also(e, [], `${shown(p)} was on the card before, with something in it, and was not touched.`);
@@ -776,11 +810,11 @@ export class Files implements OpenCard {
       try {
         for (const e of sorted) {
           await this.rm(`${dir}/${e.name}`);
-          await idle(this.m, this.x, this.state);
+          await idle(this.m, this.x, this.state, this.can.freeCard);
         }
         await this.rm(dir);
       } catch (e) {
-        if (e instanceof CardError && (e.fault === "playing" || e.fault === "project-screen")) throw also(e, [dir.slice(1)], left);
+        if (notCalled(e)) throw also(e, [dir.slice(1)], left);
         if ((await this.what("/", dir.slice(1))) === "none") return;
         throw also(e, [dir.slice(1)], left);
       } finally {

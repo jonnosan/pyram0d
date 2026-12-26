@@ -22,8 +22,8 @@ class Card implements CardService {
         const can = featuresOf(version);
         if (!can?.card) throw new CardError("no-features", `The firmware on this Pyramid (${version.replace(/[^\x20-\x7e]/g, "?")}) can't work with the card from here`);
         const state = await stateOf(memory, x);
-        await idle(memory, x, state);
-        const files = await Files.open(memory, x, state, o, notes, can.safeCard);
+        await idle(memory, x, state, can.freeCard);
+        const files = await Files.open(memory, x, state, o, notes, can);
         try {
           return await fn(files);
         } finally {

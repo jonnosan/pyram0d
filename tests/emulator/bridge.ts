@@ -62,7 +62,7 @@ export class Bridge implements Port {
   }
   send(m: Uint8Array) {
     const d = decode(m);
-    if (d?.op === "poke" && d.data.length === 28) this.routine = (Object.keys(FAT) as FatCall[]).find((k) => FAT[k] === u32le(d.data)) ?? null;
+    if (d?.op === "poke" && d.data.length === 32) this.routine = (Object.keys(FAT) as FatCall[]).find((k) => FAT[k] === u32le(d.data)) ?? null;
     if (d?.op === "call") {
       this.targets.push(d.target);
       if (d.a1 === 0 && this.routine) { // the block's own CRC has its length there

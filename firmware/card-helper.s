@@ -1,4 +1,4 @@
-@ Runs in RAM on a Pyramid with our firmware; the page puts it there for its card work (`HELPER` in src/map.ts). Two entries, both f(arg0, arg1) for CALL.
+@ Runs in RAM on a Pyramid with our firmware, 4.03-M3 or M4 (later ones: card-helper-m5.s); the page puts it there for its card work (`HELPER` in src/map.ts). Two entries, both f(arg0, arg1) for CALL.
 @ run(block): block = fn, a0, a1, a2, a3, stack top, result. Calls fn(a0..a3) in the stock critical section, as SAVE
 @   does, on a stack of its own (the panel task's 400 bytes are too few for FatFs).
 @ crc(ptr, len): CRC-32 (zlib's).

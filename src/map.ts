@@ -99,6 +99,7 @@ export const VOLUME_PTR = 0x2002feac;
 export const VOLUME = {
   /** 1, 2 or 3: FAT12, FAT16, FAT32 */ type: 0x00,
   /** sectors in a cluster */ per: 0x02,
+  /** 2 bytes: a number, another one with each mounting (code, emulator) */ mount: 0x06,
   /** where the search for room starts: the cluster after this one is looked at first; 0, 1 or too large: from the front */ next: 0x0c,
   /** clusters on the card, and 2 */ entries: 0x1c,
   /** first sector of the FAT */ fat: 0x28,
@@ -110,14 +111,27 @@ export const VOLUME_LEN = 0x34;
  *  first cluster (a file's is 0 while it is empty, the root's always), and the one a file was last read or written in. */
 export const FILE_SIZE = 0x0c, FILE_FIRST = 0x10, FILE_NOW = 0x14, DIR_FIRST = 0x08;
 
-/** 106 bytes of our own (firmware/card-helper.s), put in borrowed memory: at +0 run(block), at +0x40 crc(ptr, len),
- *  which is zlib's CRC-32. The block: routine, four arguments, top of a stack of its own, result. */
-export const HELPER = Uint8Array.from(
-  "70b5044647f26d03c0f6060398476d466669b546d4f800c06068a168e26823694cf0010ce047ad46a06147f2ad03c0f606039847a06970bd00bf00bf00bf00bf10b548f22034cef6b8546ff0000351b110f8012b534008225b0828bf6340013afad10139f3e7d84310bd"
-    .match(/../g) ?? [], (h) => parseInt(h, 16));
+const bytes = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], (h) => parseInt(h, 16));
+/** Our own code in borrowed memory: at +0 run(block), at +0x40 crc(ptr, len), which is zlib's CRC-32. The block, eight words: routine, four
+ *  arguments, top of a stack of its own, result, and which mounting of the card is ours. Two of them, one for each kind of firmware (`Features.freeCard`).
+ *
+ *  For M3 and M4 (firmware/card-helper.s, 106 bytes; ignores the eighth word): nothing else runs on the unit during a card routine, not even
+ *  its MIDI clock. */
+export const HELPER = bytes("70b5044647f26d03c0f6060398476d466669b546d4f800c06068a168e26823694cf0010ce047ad46a06147f2ad03c0f606039847a06970bd00bf00bf00bf00bf10b548f22034cef6b8546ff0000351b110f8012b534008225b0828bf6340013afad10139f3e7d84310bd");
+/** For M5 and later (firmware/card-helper-m5.s, 244 bytes): holds nothing up. So before each routine it looks whether the unit itself is at the card or
+ *  about to be, and then calls nothing and answers with one of REFUSED. The same bytes as our Python tool's. (emulator only) */
+export const HELPER_FREE = bytes("70b5044600f031f870b96d46666926f00706d4f800c06068a168e26823694cf0010cb546e047ad46a06170bd00bf00bf00bf00bf00bf00bf00bf00bf00bf00bf10b548f22034cef6b8546ff0000351b110f8012b534008225b0828bf6340013afad10139f3e7d84310bd40f66853c1f200031b6893f83331042b37d04ff6a923c2f2020319785a7811432fd1e16941b1d3f803243ab315782db3d28889b2914221d14cf28c73c1f2000399681b68eff3108c72b66ff064004a6a8ab19a6bd9686ab104315d68a94228bf19680d68c5f30f254ff26a56013ab542f1d100e000208cf3108870476ff0650070476ff0630070470000");
+export const REFUSED = {
+  /** SAVE/LOAD is up, or asked for */ page: 0xffffff9c,
+  /** the unit has a card command of its own waiting: ask again */ busy: 0xffffff9b,
+  /** the card was mounted anew since we did it: it isn't ours any more */ mount: 0xffffff9a,
+} as const;
+/** The eighth word: 0: don't look, for the way to our own mounting; else this and the number FatFs gave that (VOLUME.mount). */
+export const OUR_MOUNT = 0x10000;
 export const HELPER_RUN = 0, HELPER_CRC = 0x40;
-/** Where things are in the borrowed memory. Below `block` is the helper; the stack grows down from `stackTop`. */
-export const HEAP = { block: 0x80, count: 0xa0, file: 0x100, dir: 0x140, info: 0x180, longName: 0x1c0, path: 0x2c0, path2: 0x340, stackTop: 0xc00, data: 0xc00 } as const;
+/** Where things are in the borrowed memory. Below `file` is the helper, and nothing else is ever written there; the stack grows down from
+ *  `stackTop` to `count`. */
+export const HEAP = { file: 0x100, dir: 0x140, info: 0x180, longName: 0x1c0, path: 0x2c0, path2: 0x340, block: 0x3c0, count: 0x3e0, stackTop: 0xc00, data: 0xc00 } as const;
 export const CHUNK = 4096;
 export const HEAP_SIZE = HEAP.data + CHUNK;
 /** Left to the unit when we borrow. */

@@ -55,8 +55,8 @@ class Sim(SimPyramid):
 
 
 class Tape(Wire):
-    def __init__(self, sim):
-        super().__init__(sim, version=b"4.03-M4")
+    def __init__(self, sim, version):
+        super().__init__(sim, version=version.encode())
         self.tape = []
 
     def send(self, msg):
@@ -71,12 +71,12 @@ class Tape(Wire):
         super().send(msg)
 
 
-def taped(act, files=(), room=None):
-    sim = Sim({"SONG": SONG, "OTHER": OTHER})
+def taped(act, files=(), room=None, version="4.03-M4"):
+    sim = Sim({"SONG": SONG, "OTHER": OTHER}, version=version)
     sim.files.update(files)
     if room is not None:
         sim.room = room
-    tape = Tape(sim)
+    tape = Tape(sim, version)
     ended = "done"
     with contextlib.redirect_stdout(io.StringIO()):
         try:
@@ -116,6 +116,9 @@ out = {
     "replace": taped(replace, {"0:/synth.txt": OLD}),
     "replace, done before": taped(replace, {"0:/synth.txt": NEW}),
     "replace, stopped before the rename": taped(replace, {"0:/synth.new": NEW}),
+    # with the helper for 4.03-M5 and later
+    "M6: put": taped(lambda fs: fs.put("0:/synth.txt", NEW), version="4.03-M6"),
+    "M6: removeProject": taped(remove, version="4.03-M6"),
 }
 # one message a line would be long; the same blocks come again and again
 (HERE / "card.json").write_text("{\n" + ",\n".join(f" {json.dumps(k)}: {json.dumps(v, separators=(',', ':'))}" for k, v in out.items()) + "\n}\n")

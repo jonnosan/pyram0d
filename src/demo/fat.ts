@@ -42,6 +42,8 @@ const GOOD = 0, DISK = 1, NOT_READY = 3, NO_FILE = 4, NO_PATH = 5, BAD_NAME = 6,
 
 export class CardDrive {
   private mounted = false;
+  /** the number of the mounting that is up */
+  mounts = 7;
   private up = false;
   private files = new Map<number, Open>();
   private folders = new Map<number, { names: string[]; path: CardPath; at: number }>();
@@ -56,12 +58,20 @@ export class CardDrive {
     this.files.clear();
     this.folders.clear();
   }
+  /** The unit itself mounts the card anew, for its SAVE/LOAD, and lets go of it when that closes. */
+  forItself(open: boolean) {
+    this.forgetMount(true);
+    if (this.host.faults.cardOut || !open) return;
+    this.up = this.mounted = true;
+    this.mounts++;
+  }
   /** FatFs's record of the mounted card, or null. */
   volume(): Uint8Array | null {
     if (!this.mounted) return null;
     const b = new Uint8Array(VOLUME_LEN), v = new DataView(b.buffer), { wasFull } = this.host.faults;
     b[VOLUME.type] = 3;
     b[VOLUME.per] = LAYOUT.per;
+    v.setUint16(VOLUME.mount, this.mounts, true);
     for (const [at, n] of [[VOLUME.next, wasFull ? LAYOUT.far : LAYOUT.next], [VOLUME.entries, wasFull ? LAYOUT.large : LAYOUT.entries], [VOLUME.fat, LAYOUT.fat], [VOLUME.root, 2], [VOLUME.data, LAYOUT.data]] as const) v.setUint32(at, n, true);
     return b;
   }
@@ -87,6 +97,7 @@ export class CardDrive {
       if (!this.up || faults.cardOut) return NOT_READY;
       const bad = this.disk(2);
       this.mounted = !bad;
+      this.mounts++;
       return bad;
     }
     if (name === "read" || name === "write") return this.move(name, a0, a1, a2, a3);

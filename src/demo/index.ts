@@ -42,7 +42,7 @@ const HERE: readonly [number, number][] = [
 class DemoUnit implements Demo {
   readonly name = "Demo unit";
   readonly mistakes: string[] = [];
-  readonly faults: DemoFaults = { silent: false, loseEvery: 0, slow: 0, cardOut: false, cardRoom: 64_000_000, badSector: 0, spoilNextWrite: false, wasFull: false };
+  readonly faults: DemoFaults = { silent: false, loseEvery: 0, slow: 0, cardOut: false, cardRoom: 64_000_000, badSector: 0, spoilNextWrite: false, wasFull: false, cardBusy: 0 };
   readonly card: Map<CardPath, Uint8Array>;
   firmware: Runs;
   on = true;
@@ -209,7 +209,9 @@ class DemoUnit implements Demo {
   private panel(type: number, code: number) {
     const w = panelWord(type, code);
     if (!w) return this.note(`the panel has no ${hex(type)}, ${hex(code)}`);
+    const was = !!this.m.page?.project;
     if (!this.pages.key(w, this.now())) this.m.word(w, this.now());
+    if (was !== !!this.m.page?.project) this.drive.forItself(!was);
     this.tell();
   }
   dump(o: { damaged?: boolean; at?: 1 | 2 } = {}) {
@@ -425,22 +427,35 @@ class DemoUnit implements Demo {
     }
     const l = this.lent;
     if (!l || (target !== l.address + at.HELPER_RUN && target !== l.address + at.HELPER_CRC)) throw new Crash(`a call to ${hex(target)}`);
-    if (!same(this.block(l.address, at.HELPER.length), at.HELPER)) throw new Crash("the helper wasn't there whole when it was called");
+    const free = same(this.block(l.address, at.HELPER_FREE.length), at.HELPER_FREE);
+    if (!free && !same(this.block(l.address, at.HELPER.length), at.HELPER)) throw new Crash("the helper wasn't there whole when it was called");
+    // it leaves out what only M5 and later keep apart by themselves
+    if (free && !featuresOf(this.firmware)?.freeCard) throw new Crash("the helper for 4.03-M5 and later was called on an older one");
     if (target === l.address + at.HELPER_CRC) {
       if (!this.reads(a0, a1)) throw new Crash(`a CRC of ${hex(a0)} (+${a1})`);
       this.spent += a1 / 4000;
       return crc32(this.ram.subarray(a0 - at.RAM.from, a0 - at.RAM.from + a1));
     }
-    const b = this.block(a0, 28), v = new DataView(b.buffer, b.byteOffset);
+    const b = this.block(a0, 32), v = new DataView(b.buffer, b.byteOffset);
     const [routine = 0, w = 0, x = 0, y = 0, z = 0, stack = 0] = Array.from({ length: 6 }, (_, i) => v.getUint32(4 * i, true));
     // FatFs needs about 1 KB for itself: below that it would run over the paths
-    if (stack % 8 || stack < l.address + at.HEAP.path2 + 1024 || stack > l.address + l.length) throw new Crash(`a stack at ${hex(stack)}`);
+    if (stack % 8 || stack < l.address + at.HEAP.count + 1024 || stack > l.address + l.length) throw new Crash(`a stack at ${hex(stack)}`);
+    if (free) {
+      const no = this.refuses(v.getUint32(28, true));
+      if (no) return (v.setUint32(24, no, true), no);
+    }
     if (this.m.playing) this.note("card work while it plays");
     if (this.m.page?.project) this.note("card work while its project screen is open");
     const r = this.drive.call(routine, [w, x, y, z]);
     v.setUint32(24, r, true);
     if (routine !== at.FAT.read && routine !== at.FAT.readdir) this.tell();
     return r;
+  }
+  /** The look that the helper for M5 and later takes before it calls anything. */
+  private refuses(mount: number): number {
+    if (this.m.page?.project && !this.faults.cardOut) return at.REFUSED.page;
+    if (this.faults.cardBusy > 0) return (this.faults.cardBusy--, at.REFUSED.busy);
+    return mount && (!this.drive.volume() || mount !== at.OUR_MOUNT + this.drive.mounts) ? at.REFUSED.mount : 0;
   }
   private reads = (a: number, n: number) => a >= at.RAM.from && a + n <= at.RAM.to;
   private touched(w: number) {
