@@ -36,7 +36,7 @@ Before you go on:
 
 ### 2. What can go wrong
 
-4.03-M6 runs on our own Pyramid, an MK1, but we didn't put it on with this page. The version before, 4.03-M4, we did, in just this way, and went back. What you do is at your own risk.
+4.03-M6 runs on our own Pyramid, an MK1, but we didn't put it on with this page. An earlier one, 4.03-M4, we did, with a card reader as here (some of the steps have been reworked since), and we went back from it over USB. What you do is at your own risk.
 
 What is replaced is the Pyramid's own program, and with it the saved settings and the CV tuning go. It happens only when you switch on with the big encoder held down. The part that does this at power-on is not in the file and is never changed by it. So a program that doesn't start can always be replaced in the same way, with ours or with Squarp's.
 
@@ -77,13 +77,13 @@ One of these:
 
 The part of the Pyramid that takes PyraOs.bin at power-on reads right only in the first 4 GB of a card, whatever firmware is on. Is your card 4 GB or smaller? Then there is nothing to do here.
 
-Is it larger, or don't you know? Then format it (FAT32) now, and put nothing on it yet. That erases the card, so only after the copy. Or take another card, of 4 GB or less.
+Is it larger, or don't you know? Then, once the card is copied, format it (FAT32), and put nothing on it yet. That erases everything on it. Or take another card, of 4 GB or less.
 
 That there is little on it doesn't help: on a card that was fuller once, a small file can land far up.
 
-On a Mac: To format: open Disk Utility, choose the card itself (View > Show All Devices shows it) and press Erase. Take MS-DOS (FAT) as the format and Master Boot Record as the scheme.
+On a Mac: Once the card is copied, to format it: open Disk Utility, choose the card itself (View > Show All Devices shows it) and press Erase. Take MS-DOS (FAT) as the format and Master Boot Record as the scheme.
 
-On Windows: To format: right-click the card in the File Explorer, choose Format, and take FAT32 as the file system, not exFAT.
+On Windows: Once the card is copied, to format it: right-click it in the File Explorer, choose Format, and take FAT32 as the file system, not exFAT. For a card of more than 32 GB Windows may not offer FAT32 there. Then take another card, of 4 GB or less.
 
 One of these:
 
@@ -167,7 +167,7 @@ Every firmware update erases the saved SETTINGS, the saved track names and chann
 
 Do you use the CV outputs? Then they have to be tuned again afterwards, with a voltmeter, as the Pyramid's manual describes. If you can't do that, don't update.
 
-The page looks for itself whether there is room for the file in the first 4 GB of the card, and stops before anything is changed if there isn't: what takes the file at power-on couldn't read it there. Then it says what to do. If there are more than about 3 GB on the card, that is mostly this: format it, do the update with little on it, and copy the rest back afterwards.
+The page looks for itself whether there is room for the file in the first 4 GB of the card, and stops before anything is changed if there isn't: what takes the file at power-on couldn't read it there. Then it says what to do. If there are more than about 3 GB on the card, that is mostly this: copy the card to the computer, format it, do the update with little on it, and copy the rest back afterwards.
 
 No card reader is needed: the page puts the file on the card over USB. Reckon on a few minutes. You will need Squarp's PyraOs.bin 4.03 again, since the page can't keep a copy of it.
 
@@ -247,6 +247,8 @@ If something that sounds is connected, turn it down first.
 
 ## Going back to Squarp's firmware, with a card reader
 
+**UNTESTED ON A UNIT**
+
 ### 1. Before you go back
 
 Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before. What goes is this page, which can no longer see or reach the Pyramid, and with it sending and catching SysEx.
@@ -257,7 +259,7 @@ Do you use the CV outputs? Then they have to be tuned again afterwards, with a v
 
 Copy the card to the computer first, in a card reader or over USB with the Card tab.
 
-We have taken our own Pyramid, an MK1, from our 4.03-M4 back to Squarp's firmware with this page. What you do is at your own risk.
+We have taken our own Pyramid back to Squarp's firmware with this page over USB only. With a card reader, as here, we have gone through the steps on the demo unit, not yet on a Pyramid. What you do is at your own risk.
 
 Before you go on:
 
@@ -269,7 +271,7 @@ Before you go on:
 
 The part of the Pyramid that takes PyraOs.bin at power-on reads right only in the first 4 GB of a card, whatever firmware is on. Is your card 4 GB or smaller? Then there is nothing to do here.
 
-Is it larger, or don't you know? Then format it (FAT32) now, and put nothing on it yet. That erases the card, so only after the copy. Or take another card, of 4 GB or less.
+Is it larger, or don't you know? Then, once the card is copied, format it (FAT32), and put nothing on it yet. That erases everything on it. Or take another card, of 4 GB or less.
 
 That there is little on it doesn't help: on a card that was fuller once, a small file can land far up.
 
@@ -279,9 +281,9 @@ Squarp's firmware puts each new thing further up than the last. So on a large ca
 
 With a card reader the page can't measure the card: it goes by what you say here.
 
-On a Mac: With the card in the computer, click it in the Finder and press Command I: the line Used says how much is on it. To format: open Disk Utility, choose the card itself (View > Show All Devices shows it) and press Erase. Take MS-DOS (FAT) as the format and Master Boot Record as the scheme.
+On a Mac: With the card in the computer, click it in the Finder and press Command I: the line Used says how much is on it. Once the card is copied, to format it: open Disk Utility, choose the card itself (View > Show All Devices shows it) and press Erase. Take MS-DOS (FAT) as the format and Master Boot Record as the scheme.
 
-On Windows: With the card in the computer, right-click it in the File Explorer and choose Properties: the line Used space says how much is on it. To format: right-click the card in the File Explorer, choose Format, and take FAT32 as the file system, not exFAT.
+On Windows: With the card in the computer, right-click it in the File Explorer and choose Properties: the line Used space says how much is on it. Once the card is copied, to format it: right-click it in the File Explorer, choose Format, and take FAT32 as the file system, not exFAT. For a card of more than 32 GB Windows may not offer FAT32 there. Then take another card, of 4 GB or less.
 
 One of these:
 
@@ -347,6 +349,8 @@ To put ours on again, start at the first step.
 
 ## Going back to Squarp's firmware, over USB
 
+**UNTESTED ON A UNIT**
+
 ### 1. Before you go back
 
 Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before. What goes is this page, which can no longer see or reach the Pyramid, and with it sending and catching SysEx.
@@ -357,7 +361,7 @@ Do you use the CV outputs? Then they have to be tuned again afterwards, with a v
 
 Copy the card to the computer first, in a card reader or over USB with the Card tab.
 
-We have taken our own Pyramid, an MK1, from our 4.03-M4 back to Squarp's firmware with this page. What you do is at your own risk.
+We have taken our own Pyramid, an MK1, from our 4.03-M4 back to Squarp's firmware with this page, over USB as here; not yet from a later version. What you do is at your own risk.
 
 Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't. So the page measures the card itself before it changes anything: it stops when there are more than 3.5 GB on it, when anything at all lies past the first 4 GB, or when Squarp's file wouldn't lie in them, where it can be read at power-on. Then it says what to do. On a card of 16 GB the look takes a minute or two, on a larger one longer.
 
@@ -410,7 +414,7 @@ To put ours on again, start at the first step.
 
 ### 1. What do you see?
 
-It can most likely be put right: the part that takes a new file runs before the firmware, and an update never changes it. Find what yours shows in the table below, and try what it says.
+It can most likely be put right: the part that takes a new file runs before the firmware, and an update never changes it. Find yours in the table, and try what it says. Copy the card before you format it: that erases your projects on it.
 
 #### If that didn't help: put Squarp's own firmware on
 
@@ -429,7 +433,7 @@ Before you go on:
 
 The part of the Pyramid that takes PyraOs.bin at power-on reads right only in the first 4 GB of a card, whatever firmware is on. Is your card 4 GB or smaller? Then there is nothing to do here.
 
-Is it larger, or don't you know? Then format it (FAT32) now, and put nothing on it yet. That erases the card, so only after the copy. Or take another card, of 4 GB or less.
+Is it larger, or don't you know? Then, once the card is copied, format it (FAT32), and put nothing on it yet. That erases everything on it. Or take another card, of 4 GB or less.
 
 That there is little on it doesn't help: on a card that was fuller once, a small file can land far up.
 
@@ -439,9 +443,9 @@ Squarp's firmware puts each new thing further up than the last. So on a large ca
 
 With a card reader the page can't measure the card: it goes by what you say here.
 
-On a Mac: With the card in the computer, click it in the Finder and press Command I: the line Used says how much is on it. To format: open Disk Utility, choose the card itself (View > Show All Devices shows it) and press Erase. Take MS-DOS (FAT) as the format and Master Boot Record as the scheme.
+On a Mac: With the card in the computer, click it in the Finder and press Command I: the line Used says how much is on it. Once the card is copied, to format it: open Disk Utility, choose the card itself (View > Show All Devices shows it) and press Erase. Take MS-DOS (FAT) as the format and Master Boot Record as the scheme.
 
-On Windows: With the card in the computer, right-click it in the File Explorer and choose Properties: the line Used space says how much is on it. To format: right-click the card in the File Explorer, choose Format, and take FAT32 as the file system, not exFAT.
+On Windows: With the card in the computer, right-click it in the File Explorer and choose Properties: the line Used space says how much is on it. Once the card is copied, to format it: right-click it in the File Explorer, choose Format, and take FAT32 as the file system, not exFAT. For a card of more than 32 GB Windows may not offer FAT32 there. Then take another card, of 4 GB or less.
 
 One of these:
 
@@ -514,9 +518,9 @@ To put ours on again, start at the first step.
 | N3 | The page says that nothing answers | 1. Look in SETTINGS > INFO (hold 2ND and press FX). Without PYRAM0D or M3 there, it is Squarp's firmware, which doesn't answer.<br>2. USB may have been OFF at power-on: set it to ON, choose SAVE SETTINGS, and switch off and on.<br>3. Use Chrome or Edge, and allow MIDI when it asks.<br>4. Try another lead, straight to the computer. | read from the firmware, never seen |
 | N4 | The page doesn't take the file you chose | 1. Download 4.03 again from Squarp's page: every version there is called PyraOs.bin.<br>2. Choose the file as it was downloaded, not one that a program has opened and saved. | read from the firmware, never seen |
 | N5 | It stops at READY TO JUMP, with a line that starts with JUMPING TO | 1. Copy the card to the computer, format it (FAT32), and put only PyraOs.bin on it. Then again with the encoder held.<br>2. Try another card. | an owner's report, not seen by us |
-| N6 | It says that it finds no card or no PyraOs | 1. Push the card in until it clicks.<br>2. Look at the name: exactly PyraOs.bin, not in a folder.<br>3. Format the card as FAT32, or try another one. | read from the firmware, never seen |
+| N6 | It says that it finds no card or no PyraOs | 1. Push the card in until it clicks.<br>2. Look at the name: exactly PyraOs.bin, not in a folder.<br>3. Try another card, of 4 GB or less. Or copy this one to the computer, and only then format it as FAT32. | read from the firmware, never seen |
 | N7 | It says ERASE ERROR or FLASH ERROR | 1. Switch off, and on again with the encoder held.<br>2. Use the power supply and not a USB port for it.<br>3. Try Squarp's own file. | read from the firmware, never seen |
-| N8 | The display stays dark, or it stays on its first picture | 1. Switch on with the encoder held, with Squarp's PyraOs.bin on a freshly formatted card.<br>2. Try another card and another power supply.<br>3. If the display stays dark with the encoder held too, the update isn't what is in the way: one owner had that, and no cause was found. It may need a repair. | an owner's report, not seen by us |
+| N8 | The display stays dark, or it stays on its first picture | 1. Put Squarp's PyraOs.bin on another card, of 4 GB or less, and switch on with the encoder held. With no other card: copy this one to the computer first, then format it (FAT32) and put only that file on it.<br>2. Try another power supply.<br>3. If the display stays dark with the encoder held too, the update isn't what is in the way: one owner had that, and no cause was found. It may need a repair. | an owner's report, not seen by us |
 | N9 | Putting the file on over USB stopped half-way | 1. Start it again: it goes on from what is on the card. Until it says that it is done, don't switch on with the encoder held.<br>2. With a card reader: if PyraOs.bin is missing, rename PyraOs-old.bin to it. That is the file you had. | seen with the firmware running in an emulator |
 | N10 | The Pyramid hangs after the card was pulled out | 1. Switch it off and on. Squarp's firmware and our 4.03-M3 wait for the card for ever; the later ones give up after a while and say so. | seen with the firmware running in an emulator |
 | N11 | SAVE FAILED | 1. Don't press SAVE again. The second one would put the half-made project in the place of the good copy in BACKUP.<br>2. Use SAVE AS with a new name, or put in another card and save there.<br>3. Later, with a card reader: the last good copy is in the BACKUP folder. | seen with the firmware running in an emulator |
@@ -530,7 +534,7 @@ To put ours on again, start at the first step.
 - After LOAD FAILED, load again and don't save: the project in the Pyramid is not whole. (seen with the firmware running in an emulator)
 - LOAD can take 20 seconds to say that it failed. A bad spot in the middle of a track can keep it going for ever, as with Squarp's firmware: switch it off, the card is not changed. (seen with the firmware running in an emulator)
 - SAVE doesn't notice that the card is full, as with Squarp's firmware. (read from the firmware, never seen)
-- What takes an update at power-on reads right only in the first 4 GB of a card, with every firmware. Over USB the page sees to it; with a card reader, format a larger card first and put PyraOs.bin on it before anything else. (read from the firmware, never seen)
+- What takes an update at power-on reads right only in the first 4 GB of a card, with every firmware. Over USB the page sees to it; with a card reader, copy a larger card to the computer, then format it, and put PyraOs.bin on it before anything else. (read from the firmware, never seen)
 - Every firmware update erases the saved SETTINGS, the saved track names and the tuning of the CV outputs, with Squarp's file too. (read from the firmware, never seen)
 - A dump that begins just after the end of another one, on the same WAITING page, can be saved as .BAD though it is whole. Press STOP, and pad 2 again. (read from the firmware, never seen)
 - A project that is loaded at power-on (AUTOLOAD) and comes in damaged is not reported. (read from the firmware, never seen)

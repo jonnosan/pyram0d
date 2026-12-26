@@ -314,6 +314,10 @@ def card(v):
     pick.set_input_files({"name": "b.zip", "mimeType": "application/zip", "buffer": z[:200]})
     v.wait(".files-said.bad", "zip")
     check(f"a broken zip: {v.text('.files-said.bad')[:70]}", True)
+    pick.set_input_files({"name": "a.zip", "mimeType": "application/zip", "buffer": z})
+    p.fill("#wait-name-0", "SECOND")
+    p.click("#wait-put-0")
+    v.wait("#wait-clash-0", "There is a project SECOND")
     p.get_by_role("button", name="Remove SECOND").click()
     v.wait("#card-asking")
     p.click("#card-copy")
@@ -327,6 +331,8 @@ def card(v):
     p.click("#card-remove-yes")
     v.wait(".files-said", "SECOND was removed")
     check("removed after a copy was given", "SECOND" not in v.text("#projects") and zipfile.ZipFile(d.value.path()).testzip() is None)
+    check("and the waiting one isn't said to be there already any more", p.locator("#wait-name-0").count() == 1 and p.locator("#wait-clash-0").count() == 0)
+    p.get_by_role("button", name="Drop", exact=True).click()
     # refusals and a pulled card
     v.tab("panel")
     if not p.locator("#demo-box").get_attribute("open"):
@@ -577,6 +583,9 @@ def help_page(v):
         check("and so is a bug report, with the version in it", bug.is_visible() and "Page%3A%20pyram0d%20" in bug.get_attribute("href"))
     else:
         check("the licences are in the file", "Permission is hereby" in (ROOT / "dist/pyram0d-demo.html").read_text()[:9000])
+    limits = [t for t in v.p.locator("#help-limits li").all_inner_texts() if "SAVE/LOAD" in t]
+    check("one limit about SAVE/LOAD, with what M3 and M4 can't do", len(limits) == 1 and "could spoil files" in limits[0] and "emulator only" in limits[0])
+    check("what was tried: neither way back since the card work was changed", [r.split("\t")[1].strip() for r in v.p.locator("#help-tried tbody tr").all_inner_texts() if r.startswith("Going back")] == ["no", "no"])
     check("help: all sections, and not made by Squarp", "Not made, checked or endorsed by Squarp" in v.text("#help-credits"))
     v.shot("help")
 
@@ -655,7 +664,10 @@ def install(v):
     v.wait("#card-state .good", "copy your own files back now")
     p.click("#demo-copy-back")
     v.until("!document.querySelector('#demo-copy-back')")
-    p.click("#step-back")
+    # the same by hand
+    p.locator("#at-ready button").click()
+    p.click("#demo-format")
+    v.next()
     p.locator("#demo-file").click()
     v.wait("#file-state code")
     v.next()
@@ -668,6 +680,8 @@ def install(v):
     p.click("#demo-put")
     v.wait("#looked.good")
     v.shot("fw-put")
+    p.click("#demo-copy-back")
+    check("by hand too the rest can be copied back", v.until("!document.querySelector('#demo-copy-back')"))
     v.tick_all()
     v.next()
     p.click("#demo-on")  # without the encoder: nothing happens
@@ -750,7 +764,11 @@ def there_over_usb(v):
 def back(v):
     """Back to Squarp's over USB, the lead pulled on the way; then recovery with a card reader."""
     p = v.p
+    v.wait("#way-back-reader").click()
+    check("back with a card reader is labelled, and says that only USB was gone", "UNTESTED" in v.text("#way h2") and "over USB only" in v.text("#way"))
+    p.click("#way-leave")
     v.wait("#way-back-usb").click()
+    check("back over USB is too, since the card work was changed, and says from which version", "UNTESTED" in v.text("#way h2") and "4.03-M4 back to" in v.text("#way"))
     check("before going back over USB: the page measures the card, and asks nothing about it", "measures the card itself" in v.text("#way") and p.locator("#tick-under4gb, #tick-small, #tick-fresh, #at-ready").count() == 0)
     check(f"three boxes open: {v.text('#step-missing')}", v.text("#step-missing") == "First tick the boxes above")
     v.shot("fw-back")
@@ -919,6 +937,28 @@ def own_unit(browser):
         p.check("#tick-cardback")
         check("and Next goes on", p.locator("#step-next").is_enabled())
         p.uncheck("#tick-cardback")
+        good = v.text("#card-state")
+        p.evaluate("() => { window.cardPicker = window.showDirectoryPicker; window.showDirectoryPicker = async () => { throw new DOMException('no', 'AbortError') } }")
+        p.click("#card-choose")
+        p.wait_for_timeout(300)
+        check("choosing it again and then not: what is on the card stays said", v.text("#card-state") == good and p.locator("#by-hand").count() == 0)
+        # a slow card: the page is left while it writes
+        p.evaluate('''() => { window.showDirectoryPicker = async () => { const card = await window.cardPicker({});
+          return { name: 'CARD', keys: async function* () { yield 'System Volume Information'; await new Promise((ok) => (window.goOn = ok)); yield* card.keys() }, getFileHandle: (n, o) => card.getFileHandle(n, o) } } }''')
+        p.click("#card-choose")
+        v.wait("#card-state", "Writing the files")
+        v.until("!!window.goOn")
+        with p.expect_event("dialog") as d:
+            p.evaluate("setTimeout(() => location.reload(), 0)")
+        check(f"loaded again while it writes: the browser asks ({d.value.type})", d.value.type == "beforeunload")
+        d.value.dismiss()
+        for _ in range(25):
+            p.evaluate("setTimeout(() => history.back(), 0)")
+            p.wait_for_timeout(60)
+        check(f"and Back, 25 times, doesn't leave ({p.url.rsplit('/', 1)[-1]})", p.url.startswith(SITE) and p.evaluate("typeof window.goOn") == "function")
+        v.tab("firmware")
+        p.evaluate("window.goOn()")
+        v.wait("#card-state .good", ms=20000)
         # by hand, as in a browser that can't
         p.evaluate("window.showDirectoryPicker = undefined")
         p.locator("#at-file button").click()
@@ -1025,6 +1065,17 @@ def reloaded(v):
     p.reload()
     v.tab("start")
     p.click("#original")
+    v.wait("#go-on", "You were at step 8")
+    p.click("#way-recover-reader")
+    v.tick_all()
+    p.click("#way-leave")
+    check("a look at another way doesn't lose it", "You were at step 8" in v.text("#go-on"))
+    p.check("#go-on-still")
+    p.locator("#go-on-pick + input").set_input_files({"name": "PyraOs.bin", "mimeType": "", "buffer": bytes(99)})
+    v.wait("#file-state.bad")
+    p.reload()
+    v.wait("#go-on", "You were at step 8")
+    check("nor does a wrong file and one more reload", p.locator("#go-on-still").count() == 1)
     p.check("#go-on-still")
     p.locator("#go-on-pick + input").set_input_files(STOCK)
     v.wait("#at-flash.here")

@@ -7,7 +7,7 @@ import { LIVE, putInFolder, type FolderLike, type OnCard } from "./cardfolder.js
 import { keepName } from "./installer.js";
 import { FirmwareError } from "./patcher.js";
 import type { Kept } from "./kept.js";
-import { labelOf, OF_THE_CARD, ONLY_NOW, OURS, stepsOf, TRIED, type Route, type Step, type StepId, type TroubleId, type Via } from "./guide.js";
+import { labelOf, OF_THE_CARD, ONLY_NOW, OURS, stepsOf, triedOf, type Route, type Step, type StepId, type TroubleId, type Via } from "./guide.js";
 
 export type FileState =
   | { is: "none" }
@@ -58,6 +58,8 @@ export class Journey {
   /** the owner can't let the page look, and has looked at the name and the length */
   unseen = false;
   /** how putting the files on the card in this computer went */
+  /** Why the browser didn't open its folder window, after files had gone on: said beside the good result, which still holds. */
+  unopened = "";
   onCard: OnCard | { is: "no" } | { is: "running" } = { is: "no" };
   private folder: FolderLike | null = null;
   /** Squarp's own file, when ours was made from it: it goes on the card beside ours */
@@ -80,7 +82,7 @@ export class Journey {
     if (!steps?.[0]) throw new RangeError(`no way "${route}" over ${via}`);
     this.steps = steps;
     this.at = steps[0].id;
-    this.label = labelOf(TRIED[route]);
+    this.label = labelOf(triedOf(route, via));
   }
   subscribe(fn: () => void) {
     this.ears.add(fn);
@@ -130,9 +132,10 @@ export class Journey {
   /** What may be kept: the way, the step and the ticks. Not the file, not what the page saw, and no tick for what is true only now. Null at the
    *  first step and at the last: nothing would be lost. */
   get kept(): Kept | null {
-    const at = this.steps.indexOf(this.step);
+    // The owner has said that the card is as it was, and only the file is missing: a wrong one doesn't lead back to the steps about the card.
+    const step = (this.stands && this.goal) || this.at, at = this.steps.findIndex((s) => s.id === step);
     if (!at || this.last) return null;
-    return { route: this.route, via: this.via, step: this.at, put: at > this.steps.findIndex((s) => s.id === "put"), ticks: [...this.ticks].filter((t) => !ONLY_NOW.includes(t)) };
+    return { route: this.route, via: this.via, step, put: at > this.steps.findIndex((s) => s.id === "put"), ticks: [...this.ticks].filter((t) => !ONLY_NOW.includes(t)) };
   }
   /** Goes on as far as what was kept allows. `still`: the owner has just said that the card is as it was (guide.ts, `STILL`). */
   restore(k: Kept, still: boolean) {
@@ -288,19 +291,25 @@ export class Journey {
   }
   /** What the display said belongs to the file before this one. */
   private newOnCard() {
+    this.unopened = "";
     this.shows = null;
     this.heard = { is: "not-asked" };
   }
-  /** No folder was chosen, or the owner didn't allow it: the browser doesn't say which. */
+  /** No folder was chosen, or the owner didn't allow it: the browser doesn't say which. Files that went on before are still there, and stay said. */
   noCard() {
     if (this.running) return;
+    if (this.onCard.is === "done") {
+      this.unopened = "";
+      return this.tell();
+    }
     this.onCard = { is: "bad", text: "No card was chosen, or the browser wasn't allowed to write to it. Nothing was written." };
     this.tell();
   }
   /** The browser gave no folder, and not because the owner changed their mind. */
   noFolder(why: string) {
     if (this.running) return;
-    this.onCard = { is: "bad", text: `The browser didn't open it: ${why}. Try again, or put the files on by hand.` };
+    if (this.onCard.is === "done") this.unopened = `The browser didn't open it this time: ${why}. What was put on before is still on the card.`;
+    else this.onCard = { is: "bad", text: `The browser didn't open it: ${why}. Try again, or put the files on by hand.` };
     this.tell();
   }
   /** The browser has taken it. */

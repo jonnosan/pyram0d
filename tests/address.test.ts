@@ -98,4 +98,21 @@ describe("the address", () => {
     b.go(-1);
     expect([b.left, b.list.length]).toEqual([false, 2]);
   });
+  it("while files are written to a card in the computer, with no unit, Back doesn't leave either; afterwards it does", () => {
+    for (const hash of ["", "#firmware"]) {
+      const b = new Browser(hash), m = new Model({ support: { ok: true }, locks: null, store: null }), ears = new Set<() => void>();
+      const work = { running: false, subscribe: (fn: () => void) => (ears.add(fn), () => void ears.delete(fn)) }, set = (on: boolean) => ((work.running = on), ears.forEach((e) => e()));
+      const off = followAddress(m, b, work);
+      if (!hash) m.go("Firmware");
+      set(true);
+      for (let i = 0; i < 4; i++) b.go(-1);
+      expect(b.left, hash).toBe(false);
+      set(false);
+      b.go(-1);
+      b.go(-1);
+      expect(b.left, hash).toBe(true);
+      off();
+      expect(ears.size).toBe(0);
+    }
+  });
 });

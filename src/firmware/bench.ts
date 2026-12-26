@@ -3,6 +3,7 @@
 import type { App, CardPath, CardService } from "../contracts.js";
 import { LIVE_FILE } from "../contracts.js";
 import { onePer } from "../files/work.js";
+import { askBeforeLeaving } from "../leaving.js";
 import type { FolderLike } from "./cardfolder.js";
 import { folderOf } from "./democard.js";
 import { readKept, tabStore, writeKept, type Kept, type TabStore } from "./kept.js";
@@ -18,6 +19,8 @@ export class Bench {
   said = "";
   private card: CardService | null = null;
   private off: (() => void) | null = null;
+  /** these steps are the ones that are kept: they got past their first, or go on from what was kept */
+  private owns = false;
   private ears = new Set<() => void>();
 
   /** in the demo: the copy of its card on the computer, once there is one */
@@ -34,6 +37,10 @@ export class Bench {
   }
   private tell() {
     for (const e of [...this.ears]) e();
+  }
+  /** Files are being written to a card. */
+  get running() {
+    return !!this.journey?.running;
   }
   private get isDemo() {
     return this.app.demo !== null || this.app.demoOnly;
@@ -68,6 +75,7 @@ export class Bench {
     this.start(k.route, k.via);
     const j = this.journey;
     if (!j) return;
+    this.owns = true;
     j.restore(k, still);
     if (typeof file === "string") j.cantTake(file);
     else if (file) await j.pick(file);
@@ -96,19 +104,22 @@ export class Bench {
     this.card = this.app.card;
     const j = newJourney(route, via, this.demo);
     j.useInstaller(this.installer);
-    if (!this.demo) writeKept(this.store, null);
+    this.owns = false; // somebody may only be looking: what was kept of another way stays until this one is past its first step
     this.off = j.subscribe(() => {
       const k = j.kept;
-      if (!this.demo && (k || j.last)) writeKept(this.store, k); // at the last step nothing is left to go on with
+      if (!this.demo && (k || j.last)) {
+        this.owns = true;
+        writeKept(this.store, k); // at the last step nothing is left to go on with
+      }
       this.tell();
     });
     this.journey = j;
     this.tell();
   }
-  /** The visitor is done with it: nothing of it is kept. */
+  /** The visitor is done with it: nothing of it is kept. What was kept of another way, before this one was only looked at, is. */
   leave() {
     if (!this.journey || this.journey.running) return;
-    const own = !this.demo;
+    const own = !this.demo && this.owns;
     this.end();
     if (own) this.forget();
   }
@@ -179,4 +190,8 @@ export class Bench {
     if (this.journey === j) j.answered(version);
   }
 }
-export const bench = onePer((app) => new Bench(app));
+export const bench = onePer((app) => {
+  const b = new Bench(app);
+  askBeforeLeaving(b, () => b.running); // with a card reader no unit is there, whose job would have the browser ask
+  return b;
+});

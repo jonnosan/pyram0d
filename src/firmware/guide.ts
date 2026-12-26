@@ -12,16 +12,17 @@ export const SHOWS = {
   stock: { version: "4.03", where: "in SETTINGS > INFO, without the name PYRAM0D and without M3", note: "" },
 } as const;
 
-/** From the page's one table of labels (tried.ts). */
-export const TRIED = { install: TRIALS.install.state, update: TRIALS.update.state, back: TRIALS.back.state, recover: TRIALS.recover.state };
-export type Route = keyof typeof TRIED;
+export type Route = "install" | "update" | "back" | "recover";
 /** With the card in a computer, or over USB with our firmware on the unit already. */
 export type Via = "reader" | "usb";
+/** From the page's one table of labels (tried.ts), by route and by way: that one way back was gone says nothing of the other. */
+export const triedOf = (route: Route, via: Via) => TRIALS[route === "back" && via === "reader" ? "backReader" : route].state;
 export { labelOf };
-/** For the ways that our own Pyramid has gone. */
-export const GONE = "We have taken our own Pyramid, an MK1, from our 4.03-M4 back to Squarp's firmware with this page. What you do is at your own risk.";
+/** Only over USB has our own Pyramid gone back, and only from M4. */
+export const GONE = "We have taken our own Pyramid, an MK1, from our 4.03-M4 back to Squarp's firmware with this page, over USB as here; not yet from a later version. What you do is at your own risk.";
+export const GONE_READER = "We have taken our own Pyramid back to Squarp's firmware with this page over USB only. With a card reader, as here, we have gone through the steps on the demo unit, not yet on a Pyramid. What you do is at your own risk.";
 /** Of 4.03-M6: the way is the one that M4 went, the file isn't. */
-export const NEW_FILE_WORDS = "4.03-M6 runs on our own Pyramid, an MK1, but we didn't put it on with this page. The version before, 4.03-M4, we did, in just this way, and went back. What you do is at your own risk.";
+export const NEW_FILE_WORDS = "4.03-M6 runs on our own Pyramid, an MK1, but we didn't put it on with this page. An earlier one, 4.03-M4, we did, with a card reader as here (some of the steps have been reworked since), and we went back from it over USB. What you do is at your own risk.";
 /** What an update takes with it, whoever's file it is. */
 export const ERASES = "Every firmware update erases the saved SETTINGS, the saved track names and channels, and the tuning of the CV outputs, also one with Squarp's own file. That is how the part that takes the file works; we read it in its code.";
 const CV = "Do you use the CV outputs? Then they have to be tuned again afterwards, with a voltmeter, as the Pyramid's manual describes.";
@@ -66,7 +67,7 @@ export const STILL: Readonly<Record<Via, string>> = {
 };
 const LOW_WORDS = "The part of the Pyramid that takes PyraOs.bin at power-on reads right only in the first 4 GB of a card, whatever firmware is on. Is your card 4 GB or smaller? Then there is nothing to do here.";
 const FORMAT_WORDS = [
-  "Is it larger, or don't you know? Then format it (FAT32) now, and put nothing on it yet. That erases the card, so only after the copy. Or take another card, of 4 GB or less.",
+  "Is it larger, or don't you know? Then, once the card is copied, format it (FAT32), and put nothing on it yet. That erases everything on it. Or take another card, of 4 GB or less.",
   "That there is little on it doesn't help: on a card that was fuller once, a small file can land far up.",
 ];
 const FIT: Step = {
@@ -99,7 +100,7 @@ const FIT_USB: Step = {
     "What it mends: a read error on a failing card can no longer spoil the files beside the one being saved. Next to 4.03-M3 also: SAVE and LOAD say so when the card fails, where the Pyramid used to hang, and projects on a card with more than 4 GB on it are safe.",
     `${ERASES} Take photos of the SETTINGS pages before you begin, and of the tracks' names and channels if they aren't in a project.`,
     `${CV} If you can't do that, don't update.`,
-    "The page looks for itself whether there is room for the file in the first 4 GB of the card, and stops before anything is changed if there isn't: what takes the file at power-on couldn't read it there. Then it says what to do. If there are more than about 3 GB on the card, that is mostly this: format it, do the update with little on it, and copy the rest back afterwards.",
+    "The page looks for itself whether there is room for the file in the first 4 GB of the card, and stops before anything is changed if there isn't: what takes the file at power-on couldn't read it there. Then it says what to do. If there are more than about 3 GB on the card, that is mostly this: copy the card to the computer, format it, do the update with little on it, and copy the rest back afterwards.",
     "No card reader is needed: the page puts the file on the card over USB. Reckon on a few minutes. You will need Squarp's PyraOs.bin 4.03 again, since the page can't keep a copy of it.",
   ],
   ticks: [
@@ -160,8 +161,8 @@ const BACKUP_USB: Step = {
   oneOf: BACKUP.oneOf ?? [],
 };
 const FORMAT = {
-  mac: "To format: open Disk Utility, choose the card itself (View > Show All Devices shows it) and press Erase. Take MS-DOS (FAT) as the format and Master Boot Record as the scheme.",
-  windows: "To format: right-click the card in the File Explorer, choose Format, and take FAT32 as the file system, not exFAT.",
+  mac: "Once the card is copied, to format it: open Disk Utility, choose the card itself (View > Show All Devices shows it) and press Erase. Take MS-DOS (FAT) as the format and Master Boot Record as the scheme.",
+  windows: "Once the card is copied, to format it: right-click it in the File Explorer, choose Format, and take FAT32 as the file system, not exFAT. For a card of more than 32 GB Windows may not offer FAT32 there. Then take another card, of 4 GB or less.",
 };
 const READY: Step = {
   id: "ready",
@@ -320,7 +321,7 @@ const BEFORE: Step = {
     `${ERASES} Take photos of the SETTINGS pages first.`,
     `${CV} If you can't do that, stay on the firmware you have.`,
     "Copy the card to the computer first, in a card reader or over USB with the Card tab.",
-    GONE,
+    GONE_READER,
   ],
   ticks: [
     { id: "copied", text: "I have a copy of everything on the card that I want to keep" },
@@ -332,7 +333,7 @@ const SEE: Step = {
   id: "see",
   rows: ["W4", "B7", "R2"],
   title: "What do you see?",
-  text: ["It can most likely be put right: the part that takes a new file runs before the firmware, and an update never changes it. Find what yours shows in the table below, and try what it says."],
+  text: ["It can most likely be put right: the part that takes a new file runs before the firmware, and an update never changes it. Find yours in the table, and try what it says. Copy the card before you format it: that erases your projects on it."],
   more: {
     title: "If that didn't help: put Squarp's own firmware on",
     text: [
@@ -360,7 +361,7 @@ const END: Step = {
 const BEFORE_USB: Step = {
   ...BEFORE,
   text: [
-    ...BEFORE.text,
+    ...BEFORE.text.map((t) => (t === GONE_READER ? GONE : t)),
     `${LOSES_ITS_WAY} So the page measures the card itself before it changes anything: it stops when there are more than 3.5 GB on it, when anything at all lies past the first 4 GB, or when Squarp's file wouldn't lie in them, where it can be read at power-on. Then it says what to do. On a card of 16 GB the look takes a minute or two, on a larger one longer.`,
     FURTHER_UP,
   ],
@@ -430,7 +431,7 @@ export const TROUBLES: readonly Trouble[] = [
   {
     id: "no-file",
     see: "It says that it finds no card or no PyraOs",
-    try: ["Push the card in until it clicks.", "Look at the name: exactly PyraOs.bin, not in a folder.", "Format the card as FAT32, or try another one."],
+    try: ["Push the card in until it clicks.", "Look at the name: exactly PyraOs.bin, not in a folder.", "Try another card, of 4 GB or less. Or copy this one to the computer, and only then format it as FAT32."],
     source: "code",
     start: true,
   },
@@ -444,7 +445,7 @@ export const TROUBLES: readonly Trouble[] = [
   {
     id: "dark",
     see: "The display stays dark, or it stays on its first picture",
-    try: ["Switch on with the encoder held, with Squarp's PyraOs.bin on a freshly formatted card.", "Try another card and another power supply.", "If the display stays dark with the encoder held too, the update isn't what is in the way: one owner had that, and no cause was found. It may need a repair."],
+    try: ["Put Squarp's PyraOs.bin on another card, of 4 GB or less, and switch on with the encoder held. With no other card: copy this one to the computer first, then format it (FAT32) and put only that file on it.", "Try another power supply.", "If the display stays dark with the encoder held too, the update isn't what is in the way: one owner had that, and no cause was found. It may need a repair."],
     source: "an owner",
     start: true,
   },
@@ -498,7 +499,7 @@ export const LIMITS: readonly Limit[] = [
   { text: "After LOAD FAILED, load again and don't save: the project in the Pyramid is not whole.", source: "emulator" },
   { text: "LOAD can take 20 seconds to say that it failed. A bad spot in the middle of a track can keep it going for ever, as with Squarp's firmware: switch it off, the card is not changed.", source: "emulator" },
   { text: "SAVE doesn't notice that the card is full, as with Squarp's firmware.", source: "code" },
-  { text: "What takes an update at power-on reads right only in the first 4 GB of a card, with every firmware. Over USB the page sees to it; with a card reader, format a larger card first and put PyraOs.bin on it before anything else.", source: "code" },
+  { text: "What takes an update at power-on reads right only in the first 4 GB of a card, with every firmware. Over USB the page sees to it; with a card reader, copy a larger card to the computer, then format it, and put PyraOs.bin on it before anything else.", source: "code" },
   { text: "Every firmware update erases the saved SETTINGS, the saved track names and the tuning of the CV outputs, with Squarp's file too.", source: "code" },
   { text: "A dump that begins just after the end of another one, on the same WAITING page, can be saved as .BAD though it is whole. Press STOP, and pad 2 again.", source: "code" },
   { text: "A project that is loaded at power-on (AUTOLOAD) and comes in damaged is not reported.", source: "code" },

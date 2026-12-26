@@ -1,10 +1,12 @@
 /** The way there and back as a visitor goes it, on the demo's files. */
+import { readdirSync, readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { CardError, featuresOf, type Installer, type UnitInfo } from "../src/contracts.js";
 import { putInFolder } from "../src/firmware/cardfolder.js";
 import { folderOf } from "../src/firmware/democard.js";
 import { STARTS } from "../src/firmware/guide.js";
-import { demoPatch, demoPatcher, demoStock, Journey, LIMITS, newJourney, SHOWS, stepsOf, TRIED, TROUBLES, waysFor, type Route, type Via } from "../src/firmware/index.js";
+import { demoPatch, demoPatcher, demoStock, Journey, LIMITS, newJourney, SHOWS, stepsOf, triedOf, TROUBLES, waysFor, type Route, type Via } from "../src/firmware/index.js";
+import { TRIALS, type Trial } from "../src/tried.js";
 
 const stock = demoStock();
 let ours: Uint8Array;
@@ -48,8 +50,14 @@ describe("the words", () => {
     expect(LIMITS[1]!.text).toContain("load again and don't save");
   });
   it("carry the label on every way that our own unit has not gone", () => {
-    for (const [r, v] of WAYS) expect(newJourney(r, v, false).label, r).toBe(r === "back" ? null : "UNTESTED ON A UNIT"); // as tried.ts has it
-    expect(TRIED).toEqual({ install: "untested", update: "untested", back: "unit", recover: "untested" });
+    for (const [r, v] of WAYS) expect(newJourney(r, v, false).label, `${r} ${v}`).toBe("UNTESTED ON A UNIT"); // as tried.ts has it: also back over USB, since the card work under it was changed
+    expect(new Set(WAYS.map(([r, v]) => triedOf(r, v)))).toEqual(new Set(["untested"]));
+    // no way says that our own unit has gone it, but the one that it has
+    const says = (r: Route, v: Via) => stepsOf(r, v)!.flatMap((s) => s.text).filter((t) => /We have taken our own Pyramid/.test(t));
+    expect(says("back", "usb")).toEqual([expect.stringMatching(/from our 4\.03-M4 .*over USB as here; not yet from a later version/)]);
+    expect(says("back", "reader")).toEqual([expect.stringMatching(/over USB only\. With a card reader, as here, .*not yet on a Pyramid/)]);
+    for (const [r, v] of [["install", "reader"], ["update", "usb"], ["recover", "reader"]] as const) expect(says(r, v), r).toEqual([]);
+    expect(JSON.stringify(stepsOf("install", "reader"))).toContain("we went back from it over USB");
     for (const [r, v] of WAYS) expect(JSON.stringify(stepsOf(r, v)), r).toContain("at your own risk");
   });
   it("have each trouble once, with something to try", () => {
@@ -64,6 +72,38 @@ describe("the words", () => {
     expect(list.findIndex((t) => t.includes("photos"))).toBeGreaterThan(list.findIndex((t) => t.includes("USB to ON")));
     expect(after.findIndex((t) => /MISC > USB to ON whatever they show/.test(t))).toBe(after.length - 2);
     expect(after[after.length - 1]).toMatch(/switch off and on once more/);
+  });
+});
+
+describe("formatting a card erases what is on it", () => {
+  /** Tells somebody to format, or how to. Not: "If you formatted the card", "I have formatted it". */
+  const TELLS = /\bformat (it|this|that|the|a|an|your|one)\b|\bto format\b|\bpress Erase\b|\bfreshly formatted\b/i, COPY = /\bcop(y|ied)\b/i;
+  const lacks = (t: string) => { const at = t.search(TELLS); return at >= 0 && !COPY.test(t.slice(0, at)); };
+  const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  /** what the table of what was tried reports, and doesn't tell anybody to do */
+  const reports = Object.values<Trial>(TRIALS).map((t) => t.how);
+  const without = (t: string) => reports.reduce((s, h) => s.replaceAll(h, ""), t);
+  it("the look finds what it is for", () => {
+    for (const t of ["Format the card as FAT32, or try another one.", "To format: open Disk Utility", "with it on a freshly formatted card", "format a larger card first, then copy"]) expect(lacks(t), t).toBe(true);
+    for (const t of ["Copy the card, format it (FAT32)", "If you formatted the card, copy the rest back now", "I have formatted it, and nothing is on it yet"]) expect(lacks(t), t).toBe(false);
+  });
+  it("every step, trouble and limit that tells somebody to do it names the copy before", () => {
+    const words = [
+      ...WAYS.flatMap(([r, v]) => stepsOf(r, v)!.flatMap((s) => [...s.text, ...(s.list ?? []), ...(s.byHand ?? []), s.handText ?? "", s.mac ?? "", s.windows ?? "", ...(s.more?.text ?? [])])),
+      ...TROUBLES.flatMap((t) => t.try), ...LIMITS.map((l) => l.text),
+    ];
+    expect(words.filter((t) => TELLS.test(t)).length).toBeGreaterThan(10);
+    expect(words.filter(lacks)).toEqual([]);
+    expect(stepsOf("recover", "reader")![0]!.text.join(" ")).toMatch(/Copy the card before you format it: that erases your projects/);
+  });
+  it("and so does every line of the page's source, of INSTALL.md and of the README", () => {
+    const src = readdirSync(new URL("../src", import.meta.url), { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f)).map((f) => `src/${f}`);
+    expect(src).toContain("src/views/Help.tsx");
+    for (const f of [...src, "INSTALL.md", "README.md", "index.html"]) for (const line of without(read(f)).split("\n")) if (!/^\s*(\/\/|\/?\*)/.test(line)) expect(lacks(line), `${f}: ${line.slice(0, 200)}`).toBe(false);
+  });
+  it("on Windows a card over 32 GB has a way on that needs no tool", () => {
+    const w = stepsOf("install", "reader")!.find((s) => s.id === "ready")!.windows!;
+    expect(w).toMatch(/more than 32 GB Windows may not offer FAT32.*another card, of 4 GB or less/);
   });
 });
 
@@ -172,6 +212,22 @@ describe("the steps", () => {
     await walkTo(b, "put");
     expect([b.toSave()?.name, b.stockToSave()]).toEqual(["PyraOs.bin", null]);
   });
+  it("files that are on the card stay said when the card is chosen again and then not", async () => {
+    const j = newJourney("install", "reader", true), noise = new Map([["/System Volume Information", new Uint8Array(1)]] as [`/${string}`, Uint8Array][]);
+    await walkTo(j, "put");
+    j.noCard();
+    expect(j.onCard).toMatchObject({ is: "bad", text: expect.stringContaining("Nothing was written") });
+    await j.putInFolder(folderOf("CARD", noise));
+    const was = j.onCard;
+    expect(was.is).toBe("done");
+    j.noCard();
+    j.noFolder("it is busy");
+    expect([j.onCard, j.looked?.good, j.saved]).toEqual([was, true, "saved"]);
+    j.noFolder("is busy"); // a real failure is still said, beside the good result
+    expect([j.onCard, j.unopened]).toEqual([was, expect.stringContaining("is busy")]);
+    j.noCard();
+    expect([j.onCard, j.unopened]).toEqual([was, ""]);
+  });
   it("a file that wasn't opened is refused with its own reason, and an answer still on its way doesn't come after it", async () => {
     const j = newJourney("install", "reader", true), late = j.pick(stock);
     j.cantTake("This file has 4,100 KB");
@@ -208,7 +264,7 @@ describe("the steps", () => {
         const copied = steps.findIndex((s) => [...(s.ticks ?? []), ...(s.oneOf ?? [])].some((t) => t.id === "copied"));
         expect(copied >= 0 && copied < asked, `${r} ${v}`).toBe(true);
         expect(steps.slice(0, asked).some((s) => /format it \(FAT32\)/.test(JSON.stringify(s))), `${r} ${v}`).toBe(false);
-        expect([steps[asked]!.mac, steps[asked]!.windows].every((w) => w?.includes("To format"))).toBe(true);
+        expect([steps[asked]!.mac, steps[asked]!.windows].every((w) => w?.includes("to format it"))).toBe(true);
         expect(steps[asked]!.text.join(" ")).toMatch(/power-on reads right only in the first 4 GB.*whatever firmware is on.*format it \(FAT32\)/);
         expect(little >= 0, r).toBe(r !== "install"); // Squarp's firmware needs all of it low
         if (little >= 0) expect([steps[little]!.mac, steps[little]!.windows].every((w) => w?.includes("Used"))).toBe(true);

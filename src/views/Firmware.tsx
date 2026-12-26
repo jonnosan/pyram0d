@@ -21,7 +21,7 @@ const WAYS: Record<`${Route}-${Via}`, { title: string; text: string } | null> = 
   "update-usb": { title: `Update to ${OURS}`, text: "Over the USB lead, from 4.03-M3, M4 or M5. It erases the saved settings, as every update does." },
   "recover-usb": null,
   "back-usb": { title: "Go back to Squarp's firmware, over USB", text: "For a Pyramid that is connected here. No card reader needed." },
-  "back-reader": { title: "Go back to Squarp's firmware, with a card reader", text: "Works with any Pyramid that runs our firmware." },
+  "back-reader": { title: "Go back to Squarp's firmware, with a card reader", text: "For a Pyramid with our firmware, also one that this page can't reach." },
   "recover-reader": { title: "It doesn't start any more", text: "Dark, or stuck on some words: what to try, and how to put Squarp's firmware on." },
 };
 const LARGEST = 4_000_000;
@@ -83,13 +83,14 @@ function PutReader({ b, j, s }: { b: Bench; j: Journey; s: Step }) {
         <div role="status" id="card-state">
           {c.is === "running" && <p>Writing the files and reading them back. Leave the card in.</p>}
           {(c.is === "done" || c.is === "bad") && <p class={c.is === "done" ? "good" : "bad"}>{c.text}</p>}
+          {c.is === "done" && j.unopened && <p class="bad" id="card-unopened">{j.unopened}</p>}
           {c.is === "ask" && <><p class="bad">{c.text}</p><div class="row"><button class="btn" id="card-sure" onClick={() => void j.putInFolder(undefined, true)}>Yes, this is the card</button></div></>}
         </div>
-        {b.demo && b.formatted && c.is === "done" && <div class="row"><button class="btn" id="demo-copy-back" onClick={() => b.demoCopyBack()}>Copy the rest back to the demo's card</button></div>}
       </>}
       {c.is !== "done" && c.is !== "running" && <details id="by-hand" open={!can}><summary>{can ? "Or put the files on by hand" : "By hand, one after the other:"}</summary>
         {s.byHand && <ol class="todo">{s.byHand.map((t) => <li key={t}>{t}</li>)}</ol>}
         <ByHand b={b} j={j} /></details>}
+      {b.demo && b.formatted && j.saved && <div class="row"><button class="btn" id="demo-copy-back" onClick={() => b.demoCopyBack()}>Copy the rest back to the demo's card</button></div>}
     </>
   );
 }
@@ -189,7 +190,7 @@ function StepBody({ app, b, j, s }: { app: App; b: Bench; j: Journey; s: Step })
     : s.id === "put" ? (j.via === "usb" ? <PutUsb app={app} j={j} /> : <PutReader b={b} j={j} s={s} />)
     : s.id === "flash" ? <Flash app={app} b={b} j={j} />
     : s.id === "ask" ? <Ask app={app} b={b} j={j} />
-    : s.id === "ready" && b.demo ? <div class="row"><button class="btn" id="demo-format" disabled={b.formatted} onClick={() => b.demoFormat()}>Format the demo's card</button>{b.formatted && <span class="mute" role="status">The demo's card is empty.</span>}</div>
+    : s.id === "ready" && b.demo ? <div class="row"><button class="btn" id="demo-format" disabled={b.formatted} onClick={() => b.demoFormat()}>The card is copied: format the demo's card</button>{b.formatted && <span class="mute" role="status">The demo's card is empty. Its copy is on the computer.</span>}</div>
     : s.id === "play" ? <div class="row"><Go app={app} to="Panel" main id="to-panel">Open the panel</Go><Go app={app} to="Card" id="to-card">Open the card</Go></div>
     : s.id === "backup" && j.via === "usb" ? <div class="row"><Go app={app} to="Card" id="to-card">Open the Card tab</Go></div>
     : null;

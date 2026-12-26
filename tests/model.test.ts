@@ -287,6 +287,54 @@ describe("the firmware steps over a reload of the page", () => {
       at(store, "ask");
     }
   });
+  it("a look at another way keeps what was kept, until that way is past its first step", () => {
+    const store = box();
+    toFile(store);
+    const was = store.getItem(KEPT), { b } = visit(store);
+    b.start("recover", "reader");
+    ticksOf(b);
+    expect(store.getItem(KEPT)).toBe(was);
+    b.leave();
+    expect([store.getItem(KEPT), b.keeps?.step]).toEqual([was, "file"]);
+    b.start("recover", "reader");
+    ticksOf(b);
+    b.journey!.next();
+    expect(b.keeps).toMatchObject({ route: "recover", step: "ready" });
+    b.journey!.back(); // this way owns the store now, also from its first step
+    b.leave();
+    expect(b.keeps).toBeNull();
+  });
+  it("a wrong file on going on doesn't lead back to the steps about the card at the next reload", async () => {
+    const store = box();
+    toFile(store);
+    at(store, "flash");
+    const { b } = visit(store);
+    await b.resume(b.keeps!, true, "It is another file");
+    expect([b.journey!.at, b.keeps?.step, b.keeps?.put]).toEqual(["file", "flash", true]);
+    known(b);
+    await b.journey!.pick(new Uint8Array(9));
+    expect(b.keeps).toMatchObject({ step: "flash", put: true });
+    b.journey!.back(); // by the owner's own choice
+    expect(b.keeps).toMatchObject({ step: "ready", put: false });
+  });
+  it("while files are written to a card with no unit there, the browser is to ask, and the page knows it", async () => {
+    const { b } = visit(box());
+    b.start("install", "reader");
+    known(b);
+    while (b.journey!.at !== "file") ticksOf(b), b.journey!.next();
+    await b.journey!.pick(stock);
+    b.journey!.next();
+    const told: boolean[] = [], off = b.subscribe(() => told.push(b.running));
+    let end: (() => void) | null = null;
+    const slow = { name: "CARD", keys: async function* () { yield "System Volume Information"; await new Promise<void>((ok) => (end = ok)); }, getFileHandle: async () => { throw new Error("gone"); } };
+    const p = b.journey!.putInFolder(slow);
+    await until(() => end);
+    expect([b.running, told.at(-1)]).toEqual([true, true]);
+    end!();
+    await p;
+    expect([b.running, told.at(-1)]).toEqual([false, false]);
+    off();
+  });
   it("over USB too: that it is stopped and its card in is asked again", async () => {
     const store = box();
     store.setItem(KEPT, JSON.stringify({ for: "4.03-M6", route: "back", via: "usb", step: "put", put: true, ticks: ["copied", "noted", "risk"] }));

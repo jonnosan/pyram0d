@@ -22,12 +22,13 @@ export const TRIALS = {
   send: { part: "Sending a SysEx file from the Pyramid", state: "untested", how: "On the demo unit, with failures. The firmware's part on our Pyramid with our own tools: whole files over USB; what leaves MIDI A and B was not looked at on a lead" },
   catch: { part: "Catching a dump", state: "untested", how: "On the demo unit, with failures. The firmware's part on our Pyramid with our own tools: dumps up to 119,000 bytes over USB, on its card byte for byte the same; MIDI IN not with another unit yet" },
   build: { part: "Making the firmware file from Squarp's", state: "untested", how: "4.03-M6: off line, byte for byte the file that runs on our Pyramid. 4.03-M4 was made in the browser and put on it" },
-  install: { part: "Putting the firmware on with a card reader", state: "untested", how: "4.03-M6: every step on the demo unit. 4.03-M4 the same way on our MK1, from a Windows computer, with a freshly formatted card" },
+  install: { part: "Putting the firmware on with a card reader", state: "untested", how: "4.03-M6: every step on the demo unit. 4.03-M4 on our MK1, from a Windows computer, with a freshly formatted card, by the steps as they were on 25 Dec 2026" },
   update: { part: "Updating over USB", state: "untested", how: `${STEPS}; where the file comes to lie on the card, against our firmware running in an emulator` },
-  back: { part: "Going back to Squarp's firmware", state: "unit", how: "From 4.03-M4 on our MK1: Squarp's file put on over USB by the page, then switched over. From 4.03-M6, and with a card reader: every step on the demo unit" },
+  back: { part: "Going back to Squarp's firmware over USB", state: "untested", how: `From 4.03-M4 on our MK1: Squarp's file put on by the page, then switched over. From 4.03-M6: every step on the demo unit. ${SINCE}` },
   recover: { part: "When it doesn't start any more", state: "untested", how: STEPS },
   models: { part: "MK2 and MK3", state: "untested", how: "Not at all. Squarp says that their electronics are those of the MK1" },
   remove: { part: "Taking a SysEx file off the card", state: "untested", how: "On the demo unit, with failures" },
+  backReader: { part: "Going back to Squarp's firmware with a card reader", state: "untested", how: STEPS },
 } as const satisfies Record<string, Trial>;
 export type TrialId = keyof typeof TRIALS;
 export const labelOf = (t: TryState): string | null => (t === "unit" ? null : "UNTESTED ON A UNIT");

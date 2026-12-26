@@ -96,7 +96,7 @@ export function CardView({ app }: { app: App }) {
         </div>
         <p class="mute">Names of controllers and notes (definition files) are on the <button class="link" id="card-defs" onClick={() => app.go("Instruments")}>Instruments tab</button>.</p>
       </DropCard>
-      <p class="mute">A project goes back from a zip that this page made, or from all of its files chosen together. If the card has a project of that name, give the new one another. To put a whole backup back, unpack the zip onto a freshly formatted card (FAT32) in a computer.</p>
+      <p class="mute">A project goes back from a zip that this page made, or from all of its files chosen together. If the card has a project of that name, give the new one another. To put a whole backup back you need an empty card and a card reader: copy what is on that card to the computer, format it (FAT32), which erases it, and unpack the zip onto it.</p>
     </>
   );
 }

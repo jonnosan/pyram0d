@@ -7,12 +7,12 @@ tests at 1280 and 390 px. Nothing here was tried on a Pyramid.
 |---|---|---|---|
 | U1 | From the demo no way led to one's own Pyramid | done | Show me how, the Firmware tab and the end of the practice go to the first step for it; half-way on the demo it asks |
 | U2 | Unsaved instrument names were lost on a reload | done | the browser asks first, until they are on the card or on the computer |
-| U3 | The card could be formatted before it was copied | done | copying it and making it ready are two steps, with how to format it on a Mac and on Windows |
+| U3 | The card could be formatted before it was copied | done | copying it and making it ready are two steps, with how to format it on a Mac and on Windows. Every text that tells somebody to format a card names the copy first, and a test holds them to it |
 | U4 | Putting the files on by hand was hard to follow | done | one list, and both files are given out |
 | U5 | After a formatted card nobody was told to copy the rest back | done | it is said before the card is ejected |
 | U6 | The port lists went away while nothing answered | done | they stay until the Pyramid answers, beside one list of causes |
 | U7 | Squarp's own file on the card was called a wrong one | done | it is called what it is |
-| U8 | Refusals and results stayed after they had stopped being true | done | they go with the state, the edit or the unit they were about, and with OK |
+| U8 | Refusals and results stayed after they had stopped being true | done | they go with the state, the edit or the unit they were about, and with OK; that a name is taken, with the project that had it |
 | U9 | While the Pyramid played, card buttons looked usable | done | dimmed, with the reason and a Stop it beside it. Which button leaves SAVE/LOAD isn't said: it has to be seen on a Pyramid first |
 | U10 | A project name that is taken: refused, with no way on | done | said beside the name, which is ready to be typed over; the other way is Remove… |
 | U11 | With the lead out, Stop showed nothing for a minute | done | Stopping… at once, that the page waits, and at the end that no backup was made. The long wait itself is meant |
@@ -23,10 +23,10 @@ tests at 1280 and 390 px. Nothing here was tried on a Pyramid.
 | U16 | The keyboard's focus was lost after card work | done | it goes back to the button; a question before removing has it, and Escape is no |
 | U17 | The focus mark couldn't be seen on a lit key | done | a dark and a white line round it |
 | U18 | The arrows turned DATA after a click on another encoder | done | they turn the one that was clicked, and Enter presses it; Help says so |
-| U19 | Back left the page, and no tab had an address | done | `#card`, `#firmware`, `#help-nothing` and so on. While a unit is connected Back never leaves the page |
+| U19 | Back left the page, and no tab had an address | done | `#card`, `#firmware`, `#help-nothing` and so on. While a unit is connected, or files are being written to a card in the computer, Back never leaves the page |
 | U20 | On a phone the pads and the screen weren't in sight together | done | under 820 px the screen and DATA stay at the top; the touchpad is below the pads |
-| U21 | Practising skipped the real card step | done | it runs on the demo's card, wrong choices included |
-| U22 | A reload lost the firmware steps | done | way, step and ticks are kept in the tab, never the file |
+| U21 | Practising skipped the real card step | done | it runs on the demo's card, wrong choices included; the rest can be copied back after the way by hand too |
+| U22 | A reload lost the firmware steps | done | way, step and ticks are kept in the tab, never the file; until another way is past its first step. While files are being written to a card the browser asks before a reload |
 | U23 | Recovery and going back began with walls of text | done | it begins with the table, a dark display first |
 | U24 | A file that was too large was called empty | done | its size is said |
 | U25 | Going back, the file step sent people to Squarp's page though the file is on the card | done | it names the copy on the card first |

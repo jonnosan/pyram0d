@@ -27,6 +27,8 @@ const LARGEST = 64_000_000;
 type SaveParts = (name: string, bytes: Uint8Array | readonly Uint8Array<ArrayBuffer>[]) => void;
 /** A project of the demo unit: a few lines, and no Pyramid could play it. */
 export const isDemo = (p: Project) => new TextDecoder("latin1").decode((p.get("core.pyr") ?? new Uint8Array()).subarray(0, 400)).includes(DEMO_MARK);
+/** As the card's file system sees it. */
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const fileName = (name: string) => name.replace(/[^A-Za-z0-9_ -]/g, "_");
 
 export class Desk extends Work {
@@ -46,6 +48,8 @@ export class Desk extends Work {
     return this.service("Reading the list of projects", async (c, o) => {
       this.list = await c.projects(o);
       this.from = card;
+      const t = this.taken;
+      if (t?.card === card && !this.list.some((p) => sameName(p.name, t.name))) this.taken = null;
     });
   }
   /** How this copy of the page names a file: one from the demo unit says so. */
@@ -114,6 +118,7 @@ export class Desk extends Work {
         throw e;
       }
       this.list = this.list.filter((x) => x.name !== p.name);
+      if (this.taken && sameName(this.taken.name, p.name)) this.taken = null; // the name is free now
     }, `Stopped. ${shown(p.name)} is still on the card.`);
     if (ok) this.say(`${shown(p.name)} was removed from the card.${files.size ? ` Its copy is ${a.as}.` : ""}`);
   }

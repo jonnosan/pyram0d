@@ -112,6 +112,25 @@ describe("what is said about the card", () => {
     d.rename(d.waiting[0]!, "NIGHTBUS2");
     expect(d.clash(d.waiting[0]!)).toBeNull();
   });
+  it("and that goes when the name is free again: the project removed, or no longer there when the card is read", async () => {
+    let on = [{ name: "Nightbus", files: 1, bytes: 3 }];
+    const w = world({ projects: async () => on, putProject: fails("exists", "There is a project NIGHTBUS on the card already"), getProject: async () => song, removeProject: async () => undefined });
+    const d = new Desk(w.as, vi.fn(), async () => "saved"), clash = async () => (await d.put(d.waiting[0]!), d.clash(d.waiting[0]!) !== null);
+    d.waiting = [{ name: "NIGHTBUS", files: song }];
+    await d.refresh();
+    expect(await clash()).toBe(true);
+    await d.refresh(); // still there
+    expect(d.clash(d.waiting[0]!)).not.toBeNull();
+    d.ask(d.projects![0]!);
+    await d.copy();
+    await d.keepCopy();
+    await d.remove();
+    expect([d.projects, d.clash(d.waiting[0]!)]).toEqual([[], null]);
+    expect(await clash()).toBe(true); // the list is old, and the card knows better
+    on = [];
+    await d.refresh();
+    expect(d.clash(d.waiting[0]!)).toBeNull();
+  });
   it("a refusal and an error are lines of the log, once each, with no bytes", async () => {
     const w = world({ projects: fails("playing", PLAYS), putProject: fails("full", "PYRA_X: the card refuses: it is full, or the file is protected") }), d = new Desk(w.as, vi.fn());
     await d.refresh();

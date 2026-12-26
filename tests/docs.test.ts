@@ -2,7 +2,7 @@
  *  anew), and the README's table of what was tried is tried.ts. */
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { SQUARP_PAGE, stepsOf, TRIED, TROUBLES, SOURCE_WORDS, LIMITS, labelOf, type Route, type Via } from "../src/firmware/index.js";
+import { SQUARP_PAGE, stepsOf, triedOf, TROUBLES, SOURCE_WORDS, LIMITS, labelOf, type Route, type Via } from "../src/firmware/index.js";
 import { TRIALS, type Trial } from "../src/tried.js";
 
 const WAYS: [Route, Via, string][] = [
@@ -17,7 +17,7 @@ function install(): string {
     "The same steps as on the page's Firmware tab, which checks each one and makes the file. Written from `src/firmware/guide.ts` by a test:", "don't edit it here.", "",
     `Squarp's file: <${SQUARP_PAGE}>. Not made, checked or supported by Squarp.`, ""];
   for (const [route, via, title] of WAYS) {
-    const label = labelOf(TRIED[route]);
+    const label = labelOf(triedOf(route, via));
     out.push(`## ${title}`, "", ...(label ? [`**${label}**`, ""] : []));
     stepsOf(route, via)?.forEach((s, i) => {
       out.push(`### ${i + 1}. ${s.title}`, "", ...s.text.flatMap((t) => [t, ""]));
