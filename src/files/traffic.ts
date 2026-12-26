@@ -18,6 +18,7 @@ import {
 import { PROJECT_SCREEN, STATE, STATE_PTR } from "../map.js";
 import { shelf } from "./shelf.js";
 import { shown } from "./text.js";
+import { pageLine } from "../unit/meaning.js";
 import { onePer } from "./work.js";
 
 /** What the unit does just now, as far as this tab is concerned. "open": its page is up and nothing runs. */
@@ -103,6 +104,7 @@ export class Traffic {
   }
   private say(text: string, bad: boolean, after: "send" | "listen") {
     this.said = text ? { text, bad, after } : null;
+    if (bad && this.app.log) pageLine(this.app.log, text);
     this.tell();
   }
   /** SAVE was asked for, and the unit hasn't begun yet */
@@ -304,10 +306,10 @@ export class Traffic {
     else this.say(this.dropped ? "The dump was thrown away. Nothing was saved." : "The dump was thrown away on the Pyramid itself. Nothing was saved.", false, "listen");
     return true;
   }
-  private arrived: { name: string; size: number } | null = null;
+  private arrived: { name: string; size: number; caught: string } | null = null;
   private wasSaved(r: Receiving, name: string) {
-    this.arrived = { name, size: r.bytes };
     const bad = damageWords(r.damage);
+    this.arrived = { name, size: r.bytes, caught: `${amount(r.messages, r.bytes)}${bad ? `, damaged: ${bad}` : ""}` };
     this.say(bad ? `Saved as ${name}, ${amount(r.messages, r.bytes)}, but it came in damaged: ${bad}. A name that ends in .BAD says so, and the Pyramid never sends such a file. ${badAdvice(r.damage, true)}`
       : `Saved on the card as ${name}: ${amount(r.messages, r.bytes)}. The Pyramid read it back and found it the same.`, !!bad, "listen");
   }
@@ -321,7 +323,7 @@ export class Traffic {
     this.saving = this.dropped = false;
     if (mine) await this.leave(u, usb);
     else await this.letGo(u); // its page may still be up
-    if (arrived && this.unit === u) await shelf(this.app).arrived(arrived.name, arrived.size);
+    if (arrived && this.unit === u) await shelf(this.app).arrived(arrived.name, arrived.size, arrived.caught);
   }
 
   // ---------------------------------------------------------------- the display
@@ -458,6 +460,7 @@ export class Traffic {
     this.sent = this.got = this.broken = null;
     this.found = "";
     this.mine = false;
+    shelf(this.app).say(""); // how the last card job went: no words for beside this
     this.set("opening");
     try {
       if (!(await this.read(u, (x) => u.memory.librarian(x)))) throw new Say("This page can't find the SysEx pages of the firmware on this Pyramid. Load the page again: there may be a newer one.");

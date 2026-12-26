@@ -12,7 +12,8 @@ export interface Hands {
   turn(steps: number): void;
 }
 /** Listens until the returned function is called; whatever is held then is let go. Somebody who goes through the page with the Tab key works the
- *  drawn controls themselves, so there these keys keep their usual meaning; they work after a click, or with nothing chosen. */
+ *  drawn controls themselves, so there these keys keep their usual meaning; they work after a click, or with nothing chosen. A click on an encoder chooses
+ *  it: the arrows and Enter are then for that one, and for DATA at any other time. */
 export function listen(hands: Hands, win: Window = window): () => void {
   const held = new Map<string, string>();
   let byHand = true;
@@ -27,6 +28,8 @@ export function listen(hands: Hands, win: Window = window): () => void {
     if (e.ctrlKey || e.metaKey || e.altKey || !free()) return;
     const key = SHORTCUTS.get(e.code), steps = TURNS.get(e.code);
     if (!key && !steps) return;
+    // the encoder that was clicked last has the focus: it is the one that these turn and press
+    if ((steps || key === "enc") && win.document.activeElement?.closest(".encoder")) return;
     e.preventDefault();
     e.stopPropagation();
     if (steps) return hands.turn(steps);

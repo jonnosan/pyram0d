@@ -6,7 +6,8 @@ import type { Given } from "../files/save.js";
 import { LIVE, putInFolder, type FolderLike, type OnCard } from "./cardfolder.js";
 import { keepName } from "./installer.js";
 import { FirmwareError } from "./patcher.js";
-import { labelOf, OF_THE_CARD, OURS, stepsOf, TRIED, type Route, type Step, type StepId, type TroubleId, type Via } from "./guide.js";
+import type { Kept } from "./kept.js";
+import { labelOf, OF_THE_CARD, ONLY_NOW, OURS, stepsOf, TRIED, type Route, type Step, type StepId, type TroubleId, type Via } from "./guide.js";
 
 export type FileState =
   | { is: "none" }
@@ -66,6 +67,11 @@ export class Journey {
   private turn = 0;
   /** the unit has changed since the owner spoke of the card */
   private other = false;
+  /** After a reload: the owner has said that the file put on before it is still on the card, and the card in the Pyramid. What had to be true
+   *  only until then isn't asked again, unless somebody goes back. */
+  private stands = false;
+  /** where to go on after a reload, once the file is there again */
+  private goal: StepId | null = null;
   private job: AbortController | null = null;
   private ears = new Set<() => void>();
 
@@ -90,6 +96,9 @@ export class Journey {
   get step(): Step {
     return this.steps.find((s) => s.id === this.at)!;
   }
+  get last() {
+    return this.at === this.steps[this.steps.length - 1]?.id;
+  }
   /** While this is true the tab should warn before it is closed and keep the screen awake. */
   get running() {
     return this.put.is === "running" || this.onCard.is === "running";
@@ -108,22 +117,49 @@ export class Journey {
     this.tell();
   }
   private askAgain() {
-    const at = (id: StepId) => this.steps.findIndex((s) => s.id === id);
+    const at = (id: StepId) => this.steps.findIndex((s) => s.id === id), ids = this.stands ? ONLY_NOW : OF_THE_CARD;
     if (!this.other || this.running || at(this.at) >= at("flash")) return;
     this.other = false;
-    const asked = this.steps.find((s) => s.ticks?.some((t) => OF_THE_CARD.includes(t.id) && this.ticks.has(t.id)));
-    for (const id of OF_THE_CARD) this.ticks.delete(id);
+    const asked = this.steps.find((s) => [...(s.ticks ?? []), ...(s.oneOf ?? [])].some((t) => ids.includes(t.id) && this.has(t.id)));
+    for (const id of ids) this.ticks.delete(id);
+    this.stands = false;
     if (asked && at(this.at) > at(asked.id)) this.at = asked.id;
   }
 
+  // ---- over a reload of the page ----
+  /** What may be kept: the way, the step and the ticks. Not the file, not what the page saw, and no tick for what is true only now. Null at the
+   *  first step and at the last: nothing would be lost. */
+  get kept(): Kept | null {
+    const at = this.steps.indexOf(this.step);
+    if (!at || this.last) return null;
+    return { route: this.route, via: this.via, step: this.at, put: at > this.steps.findIndex((s) => s.id === "put"), ticks: [...this.ticks].filter((t) => !ONLY_NOW.includes(t)) };
+  }
+  /** Goes on as far as what was kept allows. `still`: the owner has just said that the card is as it was (guide.ts, `STILL`). */
+  restore(k: Kept, still: boolean) {
+    this.ticks = new Set(k.ticks.filter((id) => !ONLY_NOW.includes(id) && this.steps.some((s) => [...(s.ticks ?? []), ...(s.oneOf ?? [])].some((t) => t.id === id))));
+    this.stands = still && k.put;
+    this.goal = k.step;
+    this.land();
+    this.tell();
+  }
+  /** To the step of before, or the first one before it that waits for something. */
+  private land() {
+    const to = this.steps.findIndex((s) => s.id === this.goal);
+    this.at = this.steps.find((s, i) => i >= to || this.missing(s.id).length > 0)!.id;
+  }
+
   // ---- what a step waits for ----
+  private has(id: string) {
+    return this.ticks.has(id) || (this.stands && ONLY_NOW.includes(id));
+  }
   /** In words; empty: it is done. */
   missing(id: StepId): readonly string[] {
     const s = this.steps.find((x) => x.id === id);
     if (!s) throw new RangeError(`no step ${id} here`);
-    const out = (s.ticks ?? []).filter((t) => !this.ticks.has(t.id)).map((t) => t.text);
-    if (s.oneOf && !s.oneOf.some((t) => this.ticks.has(t.id))) out.push(s.oneOf.map((t) => t.text).join(", or: "));
+    const out = (s.ticks ?? []).filter((t) => !this.has(t.id)).map((t) => t.text);
+    if (s.oneOf && !s.oneOf.some((t) => this.has(t.id))) out.push(s.oneOf.map((t) => t.text).join(", or: "));
     if (id === "file" && this.file.is !== "ready") out.push("Choose Squarp's PyraOs.bin 4.03");
+    if (id === "put" && this.stands) return out;
     if (id === "put" && this.via === "reader" && !this.saved) out.push("Put the files on the card");
     if (id === "put" && this.via === "reader" && this.looked && !this.looked.good) out.push("The file on the card isn't right yet");
     if (id === "put" && this.via === "reader" && this.saved && !this.looked && !this.unseen) out.push("Let the page look at the file on the card");
@@ -141,6 +177,8 @@ export class Journey {
   go(id: StepId) {
     if (this.running || !this.open(id)) return false;
     this.at = id;
+    this.goal = null;
+    if (this.stands) this.other = true; // back to before the card was in the Pyramid: what was said of it is asked again
     this.askAgain();
     this.tell();
     return true;
@@ -205,11 +243,28 @@ export class Journey {
     this.image = image;
     this.stock = stock;
     this.file = file;
+    if (this.goal && file.is === "ready") {
+      this.land();
+      this.goal = null;
+    }
+    this.tell();
+  }
+  /** A file that wasn't opened, and why. */
+  cantTake(why: string) {
+    if (this.running) return;
+    this.turn++;
+    this.image = this.stock = null;
+    this.forgetAfterFile();
+    this.file = { is: "bad", why };
     this.tell();
   }
   /** The checked file, to be saved to the card with a card reader. Null while something before it is missing. */
   toSave(): { name: "PyraOs.bin"; bytes: Uint8Array } | null {
     return this.via === "reader" && this.image && this.open("put") ? { name: "PyraOs.bin", bytes: new Uint8Array(this.image) } : null;
+  }
+  /** Squarp's own file, to go beside ours by hand. Null when only one file is to go on, or when ours was chosen and not made here. */
+  stockToSave(): { name: "PyraOs-stock.bin"; bytes: Uint8Array } | null {
+    return this.stock && this.toSave() && { name: "PyraOs-stock.bin", bytes: new Uint8Array(this.stock) };
   }
   /** The card in this computer, as the folder the owner chose: PyraOs.bin goes on it, and Squarp's file beside ours. `sure`: it is the card,
    *  the owner says (after `onCard` asked). */
@@ -268,12 +323,20 @@ export class Journey {
   look(name: string, bytes: Uint8Array) {
     const image = this.image;
     if (!image || this.running) return;
-    const whole = bytes.length === image.length && bytes.every((v, i) => v === image[i]);
-    this.looked = !whole
-      ? { good: false, say: bytes.length < image.length ? "The file on the card isn't whole, or is another one. Save it again, and eject the card before you pull it out." : "This is another file. Save the finished one again." }
+    const same = (a: Uint8Array) => bytes.length === a.length && bytes.every((v, i) => v === a[i]);
+    const whole = same(image);
+    this.looked = !whole && this.stock && same(this.stock)
+      ? { good: false, say: /stock/i.test(name) ? "This is Squarp's own file, your way back. Choose PyraOs.bin on the card." : "This is Squarp's own file, not the finished one: both are called PyraOs.bin. In Downloads take the newest, perhaps PyraOs (1).bin, and call it PyraOs.bin on the card." }
+      : !whole ? { good: false, say: bytes.length < image.length ? "The file on the card isn't whole, or is another one. Save it again, and eject the card before you pull it out." : "This is another file. Save the finished one again." }
       : name !== "PyraOs.bin" ? { good: false, say: `It is the right file, but it is called ${name}. Rename it to PyraOs.bin.` }
       : { good: true, say: "It is the right file, whole, and has the right name. Make sure that it isn't in a folder. Where on the card it lies the page can't see from here: that it is in the first 4 GB is your word." };
     if (whole && this.open("put")) this.saved ??= "saved";
+    this.tell();
+  }
+  /** The file on the card couldn't be opened, and why. */
+  cantLook(why: string) {
+    if (!this.image || this.running) return;
+    this.looked = { good: false, say: why };
     this.tell();
   }
   /** Over USB. Goes on after a stop; the unit's program isn't touched. */
@@ -347,7 +410,7 @@ export class Journey {
     }
     if (shows !== "ours") return no(answer === OURS ? `The page gets an answer from ${OURS}, but INFO shows another firmware. Are there two Pyramids?` : "It isn't on: the old firmware is still there, and works as before.", "still-old", "no-file", "ready-to-jump");
     if (heard.is === "not-asked" || heard.is === "asking") return no("INFO is right. Now let the page ask.");
-    if (answer === null) return no("It is on, but the page can't reach it yet.", "off-on", "no-answer");
+    if (answer === null) return no("It is on, but the page can't reach it yet.", "off-on");
     if (answer !== OURS) return no(`The page gets an answer from ${answer}, not ${OURS}. Look in SETTINGS > INFO again, and at which Pyramid is connected.`, "still-old");
     return { done: true, say: `It is on: the Pyramid says ${OURS} by itself and to this page.`, troubles: [] };
   }

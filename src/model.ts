@@ -8,6 +8,7 @@ import type { App, CardService, Demo, DemoOptions, Tab, Unit } from "./contracts
 import { makeDemo } from "./demo/index.js";
 import { isTraffic } from "./files/traffic.js";
 import { makeUnit, unitOn } from "./unit/index.js";
+import { pageLine } from "./unit/meaning.js";
 
 interface Locks {
   request(name: string, o: { ifAvailable: true }, fn: (lock: unknown) => Promise<unknown>): Promise<unknown>;
@@ -19,7 +20,8 @@ export interface ModelOptions {
   /** null: a browser without locks; two tabs can't see each other then */ locks?: Locks | null;
   demoOnly?: boolean;
 }
-/** All this page ever keeps in the browser: the names of the two ports, and a card job that was going on. */
+/** What this page keeps in the browser: the names of the two ports, and a card job that was going on. Until the tab is closed also how far
+ *  somebody was in the firmware steps (firmware/kept.ts). Nothing else; Help says so under Privacy. */
 export const KEEPS = { input: "pyram0d.input", output: "pyram0d.output", job: "pyram0d.job" } as const;
 const NO_MIDI = {
   safari: "Safari has no MIDI for web pages. The demo unit works here; for your own Pyramid use Chrome or Edge.",
@@ -42,6 +44,7 @@ export class Model implements App {
   demo: Demo | null = null;
   ports: MidiPorts | null = null;
   tab: Tab = "Start";
+  part = "";
   message = "";
   answered = false;
   silentSince: number | null = null;
@@ -67,10 +70,12 @@ export class Model implements App {
   }
   private say(text: string) {
     this.message = text;
+    if (this.log) pageLine(this.log, text);
     this.tell();
   }
-  go(tab: Tab) {
+  go(tab: Tab, part = "") {
     this.tab = tab;
+    this.part = part;
     this.message = "";
     this.tell();
   }

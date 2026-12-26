@@ -1,14 +1,20 @@
 /** The help page (rows H1 to H9). It needs no connection. */
 import type { App } from "../contracts.js";
+import { computerKeys, DOES } from "../keyhelp.js";
 import { LIMITS, OURS, SHOWS } from "../firmware/index.js";
 import { labelOf, TRIALS, type Trial } from "../tried.js";
 import { Wordmark } from "../wordmark.js";
-import { BugReport, FirmwareSource, Go, Notes, Out, PageSource, SquarpPage, Troubles, Untested } from "./bits.js";
+import { BugReport, FirmwareSource, Go, Manual, Notes, Out, PageSource, SquarpPage, Troubles, Untested } from "./bits.js";
 
 const GH = "https://github.com/";
+const PARTS = [
+  ["start", "Start"], ["controls", "Controls"], ["firmware", "Our firmware"], ["sysex", "SysEx"], ["buttons", "What each button does"], ["nothing", "Nothing happens?"],
+  ["limits", "Limits"], ["tried", "What was tried"], ["more", "More"], ["privacy", "Privacy"], ["credits", "Credits"],
+] as const;
 export function HelpView({ app }: { app: App }) {
   return (
     <div class="help">
+      <p class="parts">On this page: {PARTS.map(([id, title], i) => <span key={id}>{i > 0 && " · "}<a href={`#help-${id}`}>{title}</a></span>)}</p>
       <div class="two">
         <section class="card" id="help-start">
           <h2>Start</h2>
@@ -27,9 +33,9 @@ export function HelpView({ app }: { app: App }) {
           <ul>
             <li><b>Buttons and pads:</b> click or touch. Keep it down and it is held; on a touch screen you can hold one and press another.</li>
             <li><b>2ND with a mouse:</b> switch on "2ND stays held" and click 2ND: it stays down until you click it again. Or hold Shift on the keyboard.</li>
-            <li><b>Encoders:</b> drag up or right, or down or left. Click one to press it. After a click the mouse wheel and the arrow keys turn it too.</li>
+            <li><b>Encoders:</b> drag up or right, or down or left. Click one to press it. After a click the mouse wheel and the arrow keys turn that one, and Enter presses it, until you click something else.</li>
             <li><b>Touchpad:</b> slide on the dotted field, X to the right and Y up.</li>
-            <li><b>Computer keys, on the Panel tab:</b> arrows turn DATA, Enter clicks it, Space is PLAY, 1 to 8 and Q to I are the pads, Shift is 2ND.</li>
+            <li><b>Computer keys, on the Panel tab:</b> arrows turn DATA and Enter clicks it (or the encoder you clicked last), Space is PLAY, 1 to 8 and Q to I are the pads, Shift is 2ND.</li>
             <li><b>Without a mouse:</b> the Tab key goes from control to control; Enter or Space presses, the arrows turn.</li>
             <li><b>Dimmed</b> means: it can't be used just now, and the reason is beside it. A light on the drawing that is dim is dim on the Pyramid.</li>
           </ul>
@@ -62,30 +68,37 @@ export function HelpView({ app }: { app: App }) {
             <li>The Pyramid's own buttons work too: STOP ends it, a click of DATA saves a dump. A second STOP throws it away.</li>
           </ul>
         </section>
-        <section class="card" id="help-limits">
-          <h2>Limits</h2>
-          <ul>
-            <li>The page plays no sound, and neither does a Pyramid.</li>
-            <li>Card work waits until the Pyramid is stopped, and while it runs the panel waits.</li>
-            <li id="help-clock">MIDI clock that goes out while the Pyramid is stopped (SETTINGS, MIDI OUT, SYNC STOP on SEND CLOCK): with 4.03-M3 or M4 the page refuses card work then, since the clock would skip. With M5 and later it goes on, on MIDI A and B, so far tried in an emulator only. Clock over USB gets in the way of the card work, so there the page refuses. It says which setting to change.</li>
-            <li id="help-saveload">Keep SAVE/LOAD closed on the Pyramid while the page works on its card. With 4.03-M5 and later, opening it ends the page's work, since the card is the Pyramid's own then, and the page says what may be left unfinished; so far tried in an emulator only. M3 and M4 can't keep the two apart: opened at the wrong moment there, SAVE/LOAD could spoil files on the card.</li>
-            <li>One SysEx file has at most 120,000 bytes, both ways, and less with a large project loaded: it must fit in the Pyramid's memory.</li>
-            <li>The page doesn't send files that look like firmware updates, damaged ones, or any with our own messages in them. It can't know every maker's updates.</li>
-            <li>The Pyramid can't know when a dump is over: you press Stop. A message that got lost whole on the way, nobody notices: look at the number of messages.</li>
-            <li>It can't read the Pyramid's settings or the tuning of its CV outputs, so it can't save them.</li>
-            <li>It can't know whether your browser really kept a file it was given. Look before you delete anything.</li>
-            <li>It sees where on the card a file comes to lie only when it goes over USB. With a card reader it goes by what you say.</li>
-            <li>The demo unit has no encoder assignment, no custom chords and no drawing screen.</li>
-            <li>It can't tell a button held on the Pyramid itself from one that isn't.</li>
-            {LIMITS.map((l) => <li key={l.text}>{l.text}</li>)}
-          </ul>
-        </section>
       </div>
+      <section class="card" id="help-buttons">
+        <h2>What each button does</h2>
+        <p>Short, and in our own words; <Manual>Squarp's manual</Manual> has all of it. The five buttons with two printed names go by the lower name (SOLO to SIGNATURE) in TRACK mode, and in any other mode while TRACK is held too. By the upper name they go in STEP mode. In LIVE mode they are the black keys.</p>
+        <table class="buttons"><thead><tr><th>Button</th><th>What it does</th><th>With 2ND held</th><th>Computer key</th></tr></thead>
+          <tbody>{DOES.map((d) => <tr key={d.name}><td>{d.name}</td><td>{d.does}</td><td>{d.second && <><span class="unit-word">With 2ND: </span>{d.second}</>}</td><td>{computerKeys(d) && <><span class="unit-word">Computer key: </span>{computerKeys(d)}</>}</td></tr>)}</tbody></table>
+      </section>
       <section class="card" id="help-nothing">
         <h2>Nothing happens?</h2>
         <p>Most often: Squarp's own firmware is on the Pyramid, and that doesn't answer this page; USB was OFF when it was switched on; or another program has the port.</p>
         <Troubles id="help-troubles" />
         <p>Still stuck, or something is wrong? <BugReport app={app}>Report a bug</BugReport> on GitHub (it needs a free account there). The form opens with this page's version, the firmware and your browser filled in; please add the MIDI log.</p>
+      </section>
+      <section class="card" id="help-limits">
+        <h2>Limits</h2>
+        <ul>
+          <li>The page plays no sound, and neither does a Pyramid.</li>
+          <li>Card work waits until the Pyramid is stopped, and while it runs the panel waits.</li>
+          <li id="help-clock">MIDI clock that goes out while the Pyramid is stopped (SETTINGS, MIDI OUT, SYNC STOP on SEND CLOCK): with 4.03-M3 or M4 the page refuses card work then, since the clock would skip. With M5 and later it goes on, on MIDI A and B, so far tried in an emulator only. Clock over USB gets in the way of the card work, so there the page refuses. It says which setting to change.</li>
+          <li id="help-saveload">Keep SAVE/LOAD closed on the Pyramid while the page works on its card. With 4.03-M5 and later, opening it ends the page's work, since the card is the Pyramid's own then, and the page says what may be left unfinished; so far tried in an emulator only. M3 and M4 can't keep the two apart: opened at the wrong moment there, SAVE/LOAD could spoil files on the card.</li>
+          <li>SAVE/LOAD opened on the Pyramid ends the page's card work: the card is the Pyramid's own then. The page says what may be left unfinished.</li>
+          <li>One SysEx file has at most 120,000 bytes, both ways, and less with a large project loaded: it must fit in the Pyramid's memory.</li>
+          <li>The page doesn't send files that look like firmware updates, damaged ones, or any with our own messages in them. It can't know every maker's updates.</li>
+          <li>The Pyramid can't know when a dump is over: you press Stop. A message that got lost whole on the way, nobody notices: look at the number of messages.</li>
+          <li>It can't read the Pyramid's settings or the tuning of its CV outputs, so it can't save them.</li>
+          <li>It can't know whether your browser really kept a file it was given. Look before you delete anything.</li>
+          <li>It sees where on the card a file comes to lie only when it goes over USB. With a card reader it goes by what you say.</li>
+          <li>The demo unit has no encoder assignment, no custom chords and no drawing screen.</li>
+          <li>It can't tell a button held on the Pyramid itself from one that isn't.</li>
+          {LIMITS.map((l) => <li key={l.text}>{l.text}</li>)}
+        </ul>
       </section>
       <section class="card" id="help-tried">
         <h2>What was tried</h2>
@@ -97,7 +110,7 @@ export function HelpView({ app }: { app: App }) {
         <section class="card" id="help-more">
           <h2>More</h2>
           <ul>
-            <li><Out to="https://squarp.net/legacy/pyramid/">Squarp's Pyramid page</Out>, with the manual, and <SquarpPage /></li>
+            <li><Manual>Squarp's Pyramid page</Manual>, with the manual, and <SquarpPage /></li>
             <li><FirmwareSource>The source code of the firmware</FirmwareSource>, and how to build it</li>
             <li><PageSource>The source code of this page</PageSource>, with its install guide</li>
             <li><Notes>Our technical notes on the Pyramid</Notes></li>
@@ -106,7 +119,7 @@ export function HelpView({ app }: { app: App }) {
         <section class="card" id="help-privacy">
           <h2>Privacy</h2>
           <p>The page sends nothing anywhere (Report a bug opens GitHub, where you see what you send). It has no tracking and no cookies, and once it is loaded it fetches nothing more. Files you choose are read in this tab and stay on your computer.</p>
-          <p>In this browser it keeps the names of the two MIDI ports you chose, and, while a card job runs, what that job is, so that it can tell you if it was cut off. It never uses the microphone.</p>
+          <p>In this browser it keeps the names of the two MIDI ports you chose, and, while a card job runs, what that job is, so that it can tell you if it was cut off. Until you close the tab it also keeps how far you are in the steps on the Firmware tab, with what you ticked, for when the page is loaded again; never the file. It never uses the microphone.</p>
         </section>
       </div>
       <section class="card" id="help-credits">

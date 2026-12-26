@@ -10,6 +10,12 @@ import { Live } from "./SysEx.js";
 
 /** The owner's choice of ports, with a word on which one is likely. */
 export function Ports({ app }: { app: App }) {
+  // The kit tells of the chosen ports only. A lead that is pulled to see which port is its own must be seen to go, whichever is chosen
+  const [, again] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const t = setInterval(() => again(0), 500);
+    return () => clearInterval(t);
+  }, []);
   if (!app.ports) return null;
   const none = !app.ports.ports("output").length || !app.ports.ports("input").length;
   return (
@@ -89,8 +95,9 @@ export function Connection({ app }: { app: App }) {
     </div>
   );
   const t = useWork(traffic(app));
-  // Its own tab shows it anyway. Elsewhere only what the owner may not know of: it was going on before this page came
-  const found = app.tab !== "SysEx" && t.found && t.doing !== "" && (
+  // Its own tab shows it anyway, and the Panel tab below the drawing, so that this doesn't move under somebody's hand. Elsewhere only what the
+  // owner may not know of: it was going on before this page came
+  const found = app.tab !== "SysEx" && app.tab !== "Panel" && t.found && t.doing !== "" && (
     <div id="sysex-going-on"><Live app={app} t={t} /></div>
   );
   return <>{unfinished}<Trouble app={app} />{found}</>;

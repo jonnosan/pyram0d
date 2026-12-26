@@ -22,11 +22,12 @@ function install(): string {
     stepsOf(route, via)?.forEach((s, i) => {
       out.push(`### ${i + 1}. ${s.title}`, "", ...s.text.flatMap((t) => [t, ""]));
       if (s.list) out.push(...s.list.map((t, n) => `${n + 1}. ${t}`), "");
-      if (s.byHand) out.push("By hand, where the browser can't do it (Firefox, for one):", "", ...s.byHand.map((t, n) => `${n + 1}. ${t}`), "");
+      if (s.byHand) out.push("By hand, where the browser can't do it (Firefox, for one):", "", ...(s.handText ? [s.handText, ""] : []), ...s.byHand.map((t, n) => `${n + 1}. ${t}`), "");
       if (s.mac) out.push(`On a Mac: ${s.mac}`, "");
       if (s.windows) out.push(`On Windows: ${s.windows}`, "");
-      if (s.ticks) out.push("Before you go on:", "", ...s.ticks.map((t) => `- [ ] ${t.text}`), "");
+      if (s.more) out.push(`#### ${s.more.title}`, "", ...s.more.text.flatMap((t) => [t, ""]));
       if (s.oneOf) out.push("One of these:", "", ...s.oneOf.map((t) => `- [ ] ${t.text}`), "");
+      if (s.ticks) out.push("Before you go on:", "", ...s.ticks.map((t) => `- [ ] ${t.text}`), "");
     });
   }
   out.push("## Nothing happens", "", "| ID | What you see | What to try, most likely first | Where we know it from |", "|---|---|---|---|");

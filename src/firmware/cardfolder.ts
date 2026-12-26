@@ -104,7 +104,9 @@ export async function putInFolder(dir: FolderLike, files: readonly [CardFile, ..
     if (!there || !same(there, live.bytes)) await write(dir, LIVE, live.bytes);
     done.push(LIVE);
     if (!there) await more();
-    return { is: "done", text: `On ${called}, each read back right: ${[LIVE, ...others].join(" and ")}.${kept ? ` The PyraOs.bin that was there is kept as ${kept}.` : ""} Now eject it before you pull it out: only then is all of it on the card.` };
+    // Nothing but firmware files: perhaps formatted, and then the card isn't to be ejected yet
+    const bare = names.every((n) => /^PyraOs/i.test(n));
+    return { is: "done", text: `${[LIVE, ...others].join(" and ")} ${others.length ? "are" : "is"} on ${called}, and read${others.length ? "" : "s"} back right.${kept ? ` The PyraOs.bin that was there is kept as ${kept}.` : ""}${bare ? " If you formatted the card, copy your own files back now, all but the PyraOs.bin in your copy." : ""} ${bare ? "Then" : "Now"} eject it before you pull it out: only then is all of it on the card.` };
   } catch (e) {
     const name = e instanceof Error ? e.name : "", why = e instanceof Error ? e.message : String(e);
     const on = done.length ? ` On the card so far: ${done.join(", ")}.` : "";

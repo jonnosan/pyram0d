@@ -33,29 +33,42 @@ export interface Tick {
   id: string;
   text: string;
 }
-export type StepId = "fit" | "risk" | "usb" | "before" | "see" | "backup" | "file" | "put" | "flash" | "ask" | "play" | "end";
+export type StepId = "fit" | "risk" | "usb" | "before" | "see" | "backup" | "ready" | "file" | "put" | "flash" | "ask" | "play" | "end";
 export interface Step {
   id: StepId;
   /** rows of the checklist this answers */ rows: readonly string[];
   title: string;
   text: readonly string[];
   /** to be done one after the other */ list?: readonly string[];
-  /** the same by hand, where the page can't do it */ byHand?: readonly string[];
+  /** the same by hand, where the page can't do it: said instead of `text` and `list` in a browser that can't */ handText?: string;
+  byHand?: readonly string[];
   mac?: string;
   windows?: string;
+  /** under a heading of its own, after what the page itself shows in this step */ more?: { title: string; text: readonly string[] };
   /** every one is needed before going on */ ticks?: readonly Tick[];
   /** one of these is needed */ oneOf?: readonly Tick[];
 }
 
 // ---------------------------------------------------------------- the steps
 
-// Two things to be said of a card that only a card reader sees. Over USB the page measures both and asks nothing (installer.ts).
-const LITTLE: Tick = { id: "under4gb", text: "There is less than 4 GB on the card" };
-const LOW: Tick = { id: "low", text: "The card is 4 GB or smaller, or it is freshly formatted and PyraOs.bin goes on it before anything else" };
+// What has to be said of a card that only a card reader sees. Over USB the page measures it and asks nothing (installer.ts).
+const LITTLE: Tick = { id: "under4gb", text: "What is on the card, with what I copy back, is less than 4 GB" };
+const SMALL: Tick = { id: "small", text: "The card is 4 GB or smaller" };
+const FRESH: Tick = { id: "fresh", text: "I have formatted it, and nothing is on it yet" };
 /** They are about one card, in one Pyramid: asked again when another is connected. */
-export const OF_THE_CARD: readonly string[] = [LITTLE.id, LOW.id];
-const LOW_WORDS =
-  "Then make sure that the update can be read. The part of the Pyramid that takes PyraOs.bin at power-on reads right only in the first 4 GB of a card, whatever firmware is on. What counts is where on the card the file comes to lie, not how much there is: on a card that was fuller once, a small file can land far up. On a card of 4 GB or less it can't. A larger one: copy it, format it (FAT32), and put PyraOs.bin on it first, before the rest goes back.";
+export const OF_THE_CARD: readonly string[] = [LITTLE.id, SMALL.id, FRESH.id];
+/** True only while somebody says so: never kept over a reload of the page (kept.ts), but asked again. */
+export const ONLY_NOW: readonly string[] = [...OF_THE_CARD, "cardback", "stopped", "cardin"];
+/** Asked after a reload when the file had been put on the card before it. */
+export const STILL: Readonly<Record<Via, string>> = {
+  reader: "PyraOs.bin on the card had been checked, and the card is in the Pyramid now",
+  usb: "The page had said that the file is on the card, and the card is still in the Pyramid",
+};
+const LOW_WORDS = "The part of the Pyramid that takes PyraOs.bin at power-on reads right only in the first 4 GB of a card, whatever firmware is on. Is your card 4 GB or smaller? Then there is nothing to do here.";
+const FORMAT_WORDS = [
+  "Is it larger, or don't you know? Then format it (FAT32) now, and put nothing on it yet. That erases the card, so only after the copy. Or take another card, of 4 GB or less.",
+  "That there is little on it doesn't help: on a card that was fuller once, a small file can land far up.",
+];
 const FIT: Step = {
   id: "fit",
   rows: ["B1"],
@@ -64,9 +77,12 @@ const FIT: Step = {
     "For a Squarp Pyramid that runs PyraOS 4.03, the last version Squarp made. Not for a Hapax, a Hermod or any other box.",
     "We use it on an MK1. Squarp says that MK2 and MK3 have the same electronics; we haven't tried them.",
     "To see the version, hold 2ND and press FX, then choose INFO. If it is older, first put Squarp's own 4.03 on in the way their page describes, and come back.",
-    "You need the Pyramid's SD card and, this first time, a card reader: Squarp's firmware can't take a file over USB. Later updates go over the USB lead. It takes about 10 minutes.",
+    "You need the Pyramid's SD card and, this first time, a card reader: Squarp's firmware can't take a file over USB. Later updates go over the USB lead.",
+    "Allow half an hour or more: copying the card and setting your settings again take longer than the update itself.",
     "Your projects are on the card and stay as they are, and the Pyramid plays as before.",
-    `${ERASES} You set them again afterwards, so note them first: a later step says when.`,
+    `${ERASES} You set them again afterwards: a later step says what to note.`,
+    `${CV} If you can't do that, don't update.`,
+    "Keep this tab open until the end. If it is loaded again, the page still knows the step and your ticks, but asks for the file again.",
   ],
   ticks: [
     { id: "is403", text: "INFO says 4.03" },
@@ -108,18 +124,17 @@ const RISK_USB: Step = { ...RISK, text: [LABEL_MEANS, ...RISK.text.slice(1)] };
 const USB_ON: Step = {
   id: "usb",
   rows: ["B3", "B6"],
-  title: "Note your settings, and switch USB on",
+  title: "Switch USB on, and note your settings",
   text: [
-    "The Pyramid looks at its USB setting only when it is switched on. With USB off, this page can't reach it.",
-    `${ERASES} They can't be copied to a computer: take photos of the SETTINGS pages, and of the tracks' names and channels if they aren't in a project.`,
-    `${CV} If you can't do that, don't update.`,
+    "With USB off, this page can't reach the Pyramid. It looks at that setting only when it is switched on.",
+    "The update erases the settings, and they can't be copied to a computer. So take photos, but only after USB is on: then they show it as it must be afterwards.",
   ],
   list: [
     "Hold 2ND and press FX to open SETTINGS, choose MISC, and set USB to ON.",
-    "In SETTINGS > SAVE choose SAVE TRACKS, then SAVE SETTINGS. Without that the setting is lost at power-off. After the update USB was on by itself on our own Pyramid; if it isn't on yours, set it once more.",
-    "Take care not to choose RESET SETTINGS there: it doesn't ask, and it erases the tuning of the CV outputs.",
+    "In SETTINGS > SAVE choose SAVE TRACKS, then SAVE SETTINGS. Without that the setting is lost at power-off. Take care not to choose RESET SETTINGS there: it doesn't ask, and it erases the tuning of the CV outputs.",
+    "Now take photos of the SETTINGS pages, and of the tracks' names and channels if they aren't in a project.",
   ],
-  ticks: [{ id: "usbon", text: "I have noted my settings, and USB is ON" }],
+  ticks: [{ id: "usbon", text: "USB is ON, and I have noted my settings" }],
 };
 const BACKUP: Step = {
   id: "backup",
@@ -127,10 +142,8 @@ const BACKUP: Step = {
   title: "Copy your card first",
   text: [
     "Switch the Pyramid off, put its card in the computer and copy everything on it to a new folder, the BACKUP folder too. This is everything you made on it.",
-    "The update doesn't touch your projects. The copy is for a card that fails, and for the case that it has to be formatted.",
-    LOW_WORDS,
+    "The update doesn't touch your projects. The copy is for a card that fails, and because the next step may have you format it.",
   ],
-  ticks: [LOW],
   oneOf: [
     { id: "copied", text: "I copied the whole card, and opened the copy to look" },
     { id: "nothing", text: "There is nothing on the card that I want to keep" },
@@ -145,6 +158,32 @@ const BACKUP_USB: Step = {
     "The update doesn't touch your projects. The copy is for a card that fails, and for the case that it has to be formatted.",
   ],
   oneOf: BACKUP.oneOf ?? [],
+};
+const FORMAT = {
+  mac: "To format: open Disk Utility, choose the card itself (View > Show All Devices shows it) and press Erase. Take MS-DOS (FAT) as the format and Master Boot Record as the scheme.",
+  windows: "To format: right-click the card in the File Explorer, choose Format, and take FAT32 as the file system, not exFAT.",
+};
+const READY: Step = {
+  id: "ready",
+  rows: ["B3", "R4"],
+  title: "Make the card ready",
+  text: [LOW_WORDS, ...FORMAT_WORDS],
+  ...FORMAT,
+  oneOf: [SMALL, FRESH],
+};
+const USED_SPACE = {
+  mac: "With the card in the computer, click it in the Finder and press Command I: the line Used says how much is on it.",
+  windows: "With the card in the computer, right-click it in the File Explorer and choose Properties: the line Used space says how much is on it.",
+};
+const LOSES_ITS_WAY = "Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't.";
+const FURTHER_UP = "Squarp's firmware puts each new thing further up than the last. So on a large card it can get there in time with little on it: there a card of 4 GB or less is the safe one.";
+const READY_STOCK: Step = {
+  ...READY,
+  rows: ["W4", "R4"],
+  text: [LOW_WORDS, ...FORMAT_WORDS, `${LOSES_ITS_WAY} So there must be less than 4 GB on the card altogether, also after you have copied the rest back.`, FURTHER_UP, "With a card reader the page can't measure the card: it goes by what you say here."],
+  mac: `${USED_SPACE.mac} ${FORMAT.mac}`,
+  windows: `${USED_SPACE.windows} ${FORMAT.windows}`,
+  ticks: [LITTLE],
 };
 const FILE_WORDS = "Download PyraOs.bin 4.03 from Squarp's page. Take 4.03: the older versions there have the same file name. It is one file and not a zip.";
 const FILE_OURS: Step = {
@@ -161,18 +200,19 @@ const FILE_OURS: Step = {
 const FILE_STOCK: Step = {
   id: "file",
   rows: ["W4", "R3"],
-  title: "Get PyraOS 4.03 from Squarp",
-  text: [`${FILE_WORDS} Then choose it here: the page checks that it is exactly Squarp's 4.03. If you kept it on the card as PyraOs-stock.bin, choose that.`],
+  title: "Choose Squarp's PyraOs 4.03",
+  text: [
+    "If you put our firmware on with this page and a card reader, you have it already: PyraOs-stock.bin, on the card or in your copy of the card. Choose that.",
+    `If not: ${FILE_WORDS.replace(/^D/, "d")} The page checks that what you choose is exactly Squarp's 4.03.`,
+  ],
 };
 const EJECT = "Eject the card, and put it in the Pyramid while that is switched off.";
-const PUT_LIST_END = [
-  "It must be in the card itself, not in a folder, and be called exactly PyraOs.bin. PyraOs(1).bin, PyraOs.bin.bin or PyraOs.bin.txt are not found.",
-  "Let the page look: choose the file on the card here once more. A download of that name you had before makes the browser call the new one PyraOs (1).bin, and the wrong one is easily copied.",
-  EJECT,
-];
-const CARD_FORMAT = {
-  mac: "The card must be FAT32. In Disk Utility this is MS-DOS (FAT), with Master Boot Record as the scheme. To see the whole file name, click the file and press Command I. Formatting erases the card: copy it first.",
-  windows: "The card must be FAT32, not exFAT: right-click the card, Properties. To see whole file names, switch on File name extensions in the View menu. Formatting erases the card: copy it first.",
+const NAMED = "It must be called exactly PyraOs.bin there: PyraOs (1).bin, PyraOs.bin.bin or PyraOs.bin.txt are not found.";
+const REST = "If you formatted the card, copy the rest back now, but not the PyraOs.bin that is in your copy.";
+const LOOK = "Press Look at the file on the card, and choose PyraOs.bin there: the page checks it.";
+const NAMES = {
+  mac: "The card must be FAT32, which a Mac calls MS-DOS (FAT). To see the whole name of a file, click it and press Command I.",
+  windows: "The card must be FAT32, not exFAT: right-click it and choose Properties. To see whole file names, switch on File name extensions in the View menu.",
 };
 const PUT_OURS: Step = {
   id: "put",
@@ -183,24 +223,33 @@ const PUT_OURS: Step = {
   ],
   list: [
     "Choose the card itself and not a folder on it. The browser asks whether this page may change files there: allow it.",
-    "If you formatted the card, do this first. Then copy the rest back, but not the PyraOs.bin that is in your copy.",
+    "If you formatted the card, copy the rest back afterwards, but not the PyraOs.bin that is in your copy.",
     EJECT,
   ],
+  handText: "This browser can't write to the card for you, so you copy two files yourself: PyraOs.bin, the finished one, and PyraOs-stock.bin, Squarp's own, which is your way back. In Chrome or Edge on a computer the page does it.",
   byHand: [
-    "If there is a PyraOs.bin on the card, rename it to PyraOs-stock.bin.",
-    "Save the finished file straight to the card, as PyraOs.bin. On a card you have formatted it is the first thing that goes on.",
-    "If there is no PyraOs-stock.bin on the card, put a copy of Squarp's file there under that name. It is your way back. If you formatted the card, copy the rest back now, but not the PyraOs.bin that is in your copy.",
-    ...PUT_LIST_END,
+    "If there is a PyraOs.bin on the card, rename it to PyraOs-old.bin.",
+    `Save both files to the card itself, not into a folder, PyraOs.bin first. If they land in Downloads, copy them over. ${NAMED}`,
+    LOOK,
+    REST,
+    EJECT,
   ],
-  ...CARD_FORMAT,
-  ticks: [{ id: "cardback", text: "The file is on the card, and the card is in the Pyramid" }],
+  ...NAMES,
+  ticks: [{ id: "cardback", text: "My files are on the card, PyraOs.bin too, and the card is in the Pyramid" }],
 };
 const PUT_STOCK: Step = {
   ...PUT_OURS,
   rows: ["W4", "R3"],
   title: "Put Squarp's file on the card",
   text: ["Put the Pyramid's card in this computer, press Choose the card, and choose it. The page puts the file you just chose on it as PyraOs.bin, reads it back and says whether it is right. It deletes nothing: another PyraOs.bin that is there is kept as PyraOs-pyram0d.bin."],
-  byHand: ["If there is a PyraOs.bin on the card, rename it to PyraOs-pyram0d.bin, or delete it.", "Save the checked file straight to the card, as PyraOs.bin. On a card you have formatted it is the first thing that goes on; copy the rest back after it, but not the PyraOs.bin that is in your copy.", ...PUT_LIST_END],
+  handText: "This browser can't write to the card for you, so you copy the file yourself. In Chrome or Edge on a computer the page does it.",
+  byHand: [
+    "If there is a PyraOs.bin on the card, rename it to PyraOs-pyram0d.bin, or delete it.",
+    `Save the file to the card itself, not into a folder. If it lands in Downloads, copy it over. ${NAMED}`,
+    LOOK,
+    REST,
+    EJECT,
+  ],
 };
 const PUT_USB: Step = {
   id: "put",
@@ -218,21 +267,25 @@ const FLASH_LIST = [
   "Keep holding until the display shows that something is happening, then let go. Don't switch off: wait until it runs as usual.",
   "Then switch off and on once more, without the encoder. On our own Pyramid the computer didn't see it before that.",
   "Look which firmware it has now: hold 2ND and press FX to open SETTINGS, and choose INFO.",
-  "Set your SETTINGS again from your photos, then SETTINGS > SAVE: SAVE TRACKS first, then SAVE SETTINGS. The update has erased them. If you use the CV outputs, tune them again.",
 ];
+const SAVED = "then SETTINGS > SAVE: SAVE TRACKS first, then SAVE SETTINGS. The update has erased them. If you use the CV outputs, tune them again.";
 const FLASH_OURS: Step = {
   id: "flash",
   rows: ["B5", "B6"],
   title: "Switch on with the big encoder held down",
   text: [`At the end INFO must say ${SHOWS.ours.name} and PYRAOS ${SHOWS.ours.version}. ${SHOWS.ours.note} The name is on the display at power-on too, but only for a moment.`],
-  list: FLASH_LIST,
+  list: [
+    ...FLASH_LIST,
+    `Set your SETTINGS again from your photos, but MISC > USB to ON whatever they show, ${SAVED}`,
+    "Was USB not ON after the update? Then switch off and on once more: the Pyramid looks at it only at power-on. On our own Pyramid it was ON by itself.",
+  ],
 };
 const FLASH_STOCK: Step = {
   id: "flash",
   rows: ["W4"],
   title: "Switch on with the big encoder held down",
   text: [`At the end INFO must say ${SHOWS.stock.version}, without PYRAM0D and without M3.`],
-  list: FLASH_LIST,
+  list: [...FLASH_LIST, `Set your SETTINGS again from your photos, ${SAVED}`],
 };
 const ASK_OURS: Step = {
   id: "ask",
@@ -258,22 +311,16 @@ const PLAY: Step = {
     "Open the Card tab and save the whole card to this computer: from now on that goes without a card reader.",
   ],
 };
-const USED_SPACE = {
-  mac: "With the card in the computer, click it in the Finder and press Command I: the line Used says how much is on it.",
-  windows: "With the card in the computer, right-click it in the File Explorer and choose Properties: the line Used space says how much is on it.",
-};
 const BEFORE: Step = {
   id: "before",
   rows: ["W4", "R1", "R4"],
   title: "Before you go back",
   text: [
-    GONE,
     "Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before. What goes is this page, which can no longer see or reach the Pyramid, and with it sending and catching SysEx.",
     `${ERASES} Take photos of the SETTINGS pages first.`,
     `${CV} If you can't do that, stay on the firmware you have.`,
-    "One thing must be right first. Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't. If there is more than that on yours, or was once, move to a card laid out anew with less on it before you go back.",
-    "It puts each new thing further up than the last. So on a large card it can get there in time with little on it: with Squarp's firmware a card of 4 GB or less is the safe one.",
-    "Copy the card to the computer first. The Card tab does it over USB.",
+    "Copy the card to the computer first, in a card reader or over USB with the Card tab.",
+    GONE,
   ],
   ticks: [
     { id: "copied", text: "I have a copy of everything on the card that I want to keep" },
@@ -285,21 +332,22 @@ const SEE: Step = {
   id: "see",
   rows: ["W4", "B7", "R2"],
   title: "What do you see?",
-  text: [
-    LABEL_MEANS,
-    "Find what your Pyramid does in the table below, and try what it says. If that doesn't help, these steps put Squarp's own firmware on. They work with a Pyramid that no longer starts, since the part that takes the file runs first and is never changed by an update.",
-    `${ERASES} So they are gone after these steps. ${CV}`,
-    "You need its card, or any other one, and a card reader. The card must hold less than 4 GB: past that Squarp's firmware reads and writes in the wrong place, at the start of the card.",
-    LOW_WORDS,
-  ],
-  ...USED_SPACE,
+  text: ["It can most likely be put right: the part that takes a new file runs before the firmware, and an update never changes it. Find what yours shows in the table below, and try what it says."],
+  more: {
+    title: "If that didn't help: put Squarp's own firmware on",
+    text: [
+      "The next steps do that. You need the Pyramid's card, or any other one, and a card reader.",
+      `${ERASES} So they are gone after these steps. ${CV}`,
+      LABEL_MEANS,
+    ],
+  },
   ticks: [
-    LITTLE,
-    LOW,
     { id: "copied", text: "I have a copy of everything on the card that I want to keep" },
     { id: "risk", text: "I understand, and do this at my own risk" },
   ],
 };
+/** Of the table, for one that doesn't start: those that show nothing first, then what is on the display. */
+export const STARTS: readonly TroubleId[] = ["dark", "ready-to-jump", "write-error", "no-file", "card-pulled", "still-old"];
 const END: Step = {
   id: "end",
   rows: ["W4"],
@@ -309,13 +357,19 @@ const END: Step = {
     "To put ours on again, start at the first step.",
   ],
 };
-const BEFORE_USB: Step = { ...BEFORE, text: [...BEFORE.text, "Over USB the page measures the card itself before it changes anything: it stops when there are more than 3.5 GB on it, when anything at all lies past the first 4 GB, or when Squarp's file wouldn't lie in them, where it can be read at power-on. Then it says what to do. On a card of 16 GB the look takes a minute or two, on a larger one longer."] };
-const BEFORE_READER: Step = { ...BEFORE, text: [...BEFORE.text, LOW_WORDS, "This way the page can't measure the card: it goes by what you say here."], ...USED_SPACE, ticks: [LITTLE, LOW, ...(BEFORE.ticks ?? [])] };
+const BEFORE_USB: Step = {
+  ...BEFORE,
+  text: [
+    ...BEFORE.text,
+    `${LOSES_ITS_WAY} So the page measures the card itself before it changes anything: it stops when there are more than 3.5 GB on it, when anything at all lies past the first 4 GB, or when Squarp's file wouldn't lie in them, where it can be read at power-on. Then it says what to do. On a card of 16 GB the look takes a minute or two, on a larger one longer.`,
+    FURTHER_UP,
+  ],
+};
 const PLAN: Readonly<Record<Route, Readonly<Record<Via, readonly Step[] | null>>>> = {
-  install: { reader: [FIT, RISK, USB_ON, BACKUP, FILE_OURS, PUT_OURS, FLASH_OURS, ASK_OURS, PLAY], usb: null },
+  install: { reader: [FIT, RISK, USB_ON, BACKUP, READY, FILE_OURS, PUT_OURS, FLASH_OURS, ASK_OURS, PLAY], usb: null },
   update: { reader: null, usb: [FIT_USB, RISK_USB, BACKUP_USB, FILE_OURS, PUT_USB, FLASH_OURS, ASK_OURS, PLAY] },
-  back: { reader: [BEFORE_READER, FILE_STOCK, PUT_STOCK, FLASH_STOCK, ASK_STOCK, END], usb: [BEFORE_USB, FILE_STOCK, { ...PUT_USB, rows: ["W4", "R3"] }, FLASH_STOCK, ASK_STOCK, END] },
-  recover: { reader: [SEE, FILE_STOCK, PUT_STOCK, FLASH_STOCK, ASK_STOCK, END], usb: null },
+  back: { reader: [BEFORE, READY_STOCK, FILE_STOCK, PUT_STOCK, FLASH_STOCK, ASK_STOCK, END], usb: [BEFORE_USB, FILE_STOCK, { ...PUT_USB, rows: ["W4", "R3"] }, FLASH_STOCK, ASK_STOCK, END] },
+  recover: { reader: [SEE, READY_STOCK, FILE_STOCK, PUT_STOCK, FLASH_STOCK, ASK_STOCK, END], usb: null },
 };
 /** null: that way doesn't exist. A unit with Squarp's firmware takes no file over USB, and one that doesn't start takes none either. */
 export const stepsOf = (route: Route, via: Via): readonly Step[] | null => PLAN[route][via];
@@ -344,7 +398,7 @@ export const TROUBLES: readonly Trouble[] = [
   {
     id: "off-on",
     see: `INFO says ${SHOWS.ours.name}, but the page doesn't see the Pyramid`,
-    try: ["Switch it off and on once more, without the encoder.", "Set SETTINGS > MISC > USB to ON, choose SAVE SETTINGS, and switch it off and on: it looks at that only at power-on.", "Try another USB lead: some only charge.", "Close other music programs: one of them may have the port."],
+    try: ["Switch it off and on once more, without the encoder.", "Set SETTINGS > MISC > USB to ON, choose SAVE SETTINGS, and switch it off and on: it looks at that only at power-on.", "It may be another port. Choose the Pyramid's own, for both directions. Not sure which? Pull its USB lead: the one that goes from the list is it.", "Try another USB lead: some only charge.", "Close other music programs: one of them may have the port."],
     source: "our unit",
   },
   {

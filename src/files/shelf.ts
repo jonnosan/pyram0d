@@ -13,6 +13,7 @@ export interface Kept {
   size: number;
   /** null: not looked into yet */ bytes: Uint8Array | null;
   report: SysexReport | null;
+  /** a dump that the Pyramid has just saved: what it said itself about it, until somebody looks inside */ caught?: string;
 }
 /** A file on its way off the card: read, then its copy kept, and only then removed. */
 export interface Going {
@@ -47,10 +48,18 @@ export class Shelf extends Work {
     this.from = null; // what was looked into may have changed
     return this.job("Reading the SYX folder", (c) => this.fill(c));
   }
-  /** The Pyramid has just saved a dump. If the card can't be read now, the list takes the name on its word. */
-  async arrived(name: string, size: number) {
-    if (await this.job("Reading the SYX folder", (c) => this.fill(c))) return;
+  /** The Pyramid has just saved a dump, and it is the one chosen now. If the card can't be read, the list takes the name on its word. Not read
+   *  back here: a large one takes a minute over USB, and somebody may want to catch the next. */
+  async arrived(name: string, size: number, caught: string) {
+    const ok = await this.job("Reading the SYX folder", (c) => this.fill(c));
     if (this.read && !this.kept.some((k) => equal(k.name, name))) this.kept = [...this.kept, { name, size, bytes: null, report: null }];
+    const f = this.files?.find((k) => equal(k.name, name));
+    if (f) {
+      f.caught = caught;
+      this.chosen = f;
+      this.tell();
+    }
+    if (ok) return;
     this.say(`${name} is on the card, but this list couldn't be read again: ${this.said?.text ?? ""}`, true);
   }
   private async fetch(f: Kept): Promise<boolean> {
@@ -124,10 +133,10 @@ export class Shelf extends Work {
         if (this.read) this.kept = [...this.kept, f];
       }
       await this.fill(c, files.filter((f) => !taken.includes(f.name)));
-    });
+    }, files.length === 1 ? `Stopped. Nothing of ${files[0]?.name ?? ""} was left on the card.` : "Stopped. The files still marked 'on this computer' are not on the card.");
     const text = [done ? `${count(done, "file")} put on the card, read back the same.` : "", taken.length ? `Already on the card, not touched: ${taken.slice(0, 5).join(", ")}.` : ""].filter(Boolean).join(" ");
     if (ok) this.say(text, taken.length > 0);
-    else if (text) this.say(`${text} ${this.said?.text ?? ""}`, true);
+    else if (text) this.say(`${text} ${this.said?.text ?? ""}`, this.said?.bad ?? true);
   }
   /** The file that the owner was asked about. None any more once the card's list is another one. */
   get asking(): Going | null {
