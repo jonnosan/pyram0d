@@ -27,7 +27,7 @@ Every firmware update erases the saved SETTINGS, the saved track names and chann
 
 Do you use the CV outputs? Then they have to be tuned again afterwards, with a voltmeter, as the Pyramid's manual describes. If you can't do that, don't update.
 
-Keep this tab open until the end. If it is loaded again, the steps begin anew.
+Keep this tab open until the end. If it is loaded again, the page still knows the step and your ticks, but asks for the file again.
 
 Before you go on:
 

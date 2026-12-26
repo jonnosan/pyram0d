@@ -57,6 +57,13 @@ const SMALL: Tick = { id: "small", text: "The card is 4 GB or smaller" };
 const FRESH: Tick = { id: "fresh", text: "I have formatted it, and nothing is on it yet" };
 /** They are about one card, in one Pyramid: asked again when another is connected. */
 export const OF_THE_CARD: readonly string[] = [LITTLE.id, SMALL.id, FRESH.id];
+/** True only while somebody says so: never kept over a reload of the page (kept.ts), but asked again. */
+export const ONLY_NOW: readonly string[] = [...OF_THE_CARD, "cardback", "stopped", "cardin"];
+/** Asked after a reload when the file had been put on the card before it. */
+export const STILL: Readonly<Record<Via, string>> = {
+  reader: "PyraOs.bin on the card had been checked, and the card is in the Pyramid now",
+  usb: "The page had said that the file is on the card, and the card is still in the Pyramid",
+};
 const LOW_WORDS = "The part of the Pyramid that takes PyraOs.bin at power-on reads right only in the first 4 GB of a card, whatever firmware is on. Is your card 4 GB or smaller? Then there is nothing to do here.";
 const FORMAT_WORDS = [
   "Is it larger, or don't you know? Then format it (FAT32) now, and put nothing on it yet. That erases the card, so only after the copy. Or take another card, of 4 GB or less.",
@@ -75,7 +82,7 @@ const FIT: Step = {
     "Your projects are on the card and stay as they are, and the Pyramid plays as before.",
     `${ERASES} You set them again afterwards: a later step says what to note.`,
     `${CV} If you can't do that, don't update.`,
-    "Keep this tab open until the end. If it is loaded again, the steps begin anew.",
+    "Keep this tab open until the end. If it is loaded again, the page still knows the step and your ticks, but asks for the file again.",
   ],
   ticks: [
     { id: "is403", text: "INFO says 4.03" },

@@ -11,6 +11,7 @@ import { keyCode } from "../src/keys.js";
 import { Busy } from "../kit/src/core/busy.js";
 import { bench, Bench } from "../src/firmware/bench.js";
 import { demoStock, OF_THE_CARD } from "../src/firmware/index.js";
+import { KEPT } from "../src/firmware/kept.js";
 import { KEEPS, Model, type ModelOptions } from "../src/model.js";
 import { labelOf, TRIALS, type Trial } from "../src/tried.js";
 import { listen } from "../src/views/keyboard.js";
@@ -227,6 +228,103 @@ it("the owner's word about a card can be taken back, and goes with the unit it w
   expect([word(), j.at]).toEqual([[true, true, false], "flash"]);
   j.back();
   expect([word(), j.at]).toEqual([[false, false, false], "ready"]);
+});
+
+describe("the firmware steps over a reload of the page", () => {
+  /** For an own Pyramid with a made-up patcher: Squarp's file isn't here. */
+  const visit = (store: ReturnType<typeof box>) => {
+    const ears = new Set<() => void>(), app = { card: null as unknown, demo: null as unknown, unit: null, demoOnly: false, subscribe: (f: () => void) => (ears.add(f), () => void ears.delete(f)), go: () => undefined, disconnect: async () => (((app.demo = null), ears.forEach((f) => f()))) };
+    return { b: new Bench(app as unknown as App, store), app, changed: () => ears.forEach((f) => f()) };
+  };
+  const ticksOf = (b: Bench) => { for (const t of [...(b.journey!.step.oneOf ?? []).slice(0, 1), ...(b.journey!.step.ticks ?? [])]) b.journey!.tick(t.id, true); };
+  /** To a step, as far as it goes without Squarp's file: then as a store that says so. */
+  const at = (store: ReturnType<typeof box>, step: string) => {
+    const k = JSON.parse(store.getItem(KEPT)!) as object;
+    store.setItem(KEPT, JSON.stringify({ ...k, step }));
+  };
+  const toFile = (store: ReturnType<typeof box>) => {
+    const { b } = visit(store);
+    b.start("install", "reader");
+    ticksOf(b);
+    expect([store.m.has(KEPT), b.journey!.next(), store.m.has(KEPT)]).toEqual([false, true, true]); // nothing is kept before there is something to lose
+    while (b.journey!.at !== "file") ticksOf(b), b.journey!.next();
+    return b;
+  };
+  it("the way, the step and the ticks are kept, never the file, and nothing that is true only now", () => {
+    const store = box();
+    toFile(store);
+    expect(JSON.parse(store.getItem(KEPT)!)).toEqual({ for: "4.03-M6", route: "install", via: "reader", step: "file", put: false, ticks: ["is403", "reader", "risk", "usbon", "copied"] });
+    const { b } = visit(store), k = b.keeps!;
+    expect(b.journey).toBeNull(); // offered, never begun by itself
+    void b.resume(k, false, null);
+    // the card may be another one by now: it is asked about again, and not shown as ticked
+    expect([b.journey!.at, b.journey!.ticked("small"), b.journey!.ticked("copied"), b.journey!.missing("ready").length]).toEqual(["ready", false, true, 1]);
+  });
+  const stock = Uint8Array.of(1, 2, 3);
+  const known = (b: Bench) => vi.spyOn(b.journey as unknown as { parts: { patcher: unknown } }, "parts", "get").mockReturnValue({ patcher: { identify: async (x: Uint8Array) => (x.length === 3 ? { is: "stock" } : { is: "other", why: "another" }), build: async () => Uint8Array.of(4) }, patch: { version: "4.03-M6", stock: {}, result: {} } } as never);
+  it("after the file was put on: only with the owner's word on the card and the file again, and what the display shows is asked anew", async () => {
+    const store = box();
+    toFile(store);
+    at(store, "ask");
+    for (const still of [false, true]) {
+      const { b } = visit(store), k = b.keeps!;
+      expect(k.put).toBe(true);
+      b.start(k.route, k.via);
+      known(b);
+      b.journey!.restore(k, still);
+      expect(b.journey!.at).toBe(still ? "file" : "ready");
+      await b.journey!.pick(new Uint8Array(9)); // a wrong file leads nowhere
+      expect([b.journey!.file.is, b.journey!.at]).toEqual(["bad", still ? "file" : "ready"]);
+      await b.journey!.pick(stock);
+      expect([b.journey!.at, b.journey!.shows]).toEqual([still ? "flash" : "ready", null]);
+      if (!still) {
+        ticksOf(b);
+        expect([b.journey!.next(), b.journey!.next(), b.journey!.at, b.journey!.next(), b.journey!.saved]).toEqual([true, true, "put", false, null]);
+      } else {
+        expect(b.journey!.go("put")).toBe(true); // back to before that: nothing of it stands any more
+        expect([b.journey!.at, b.journey!.toSave(), b.journey!.missing("put").length > 0]).toEqual(["ready", null, true]);
+      }
+      at(store, "ask");
+    }
+  });
+  it("over USB too: that it is stopped and its card in is asked again", async () => {
+    const store = box();
+    store.setItem(KEPT, JSON.stringify({ for: "4.03-M6", route: "back", via: "usb", step: "put", put: true, ticks: ["copied", "noted", "risk"] }));
+    expect(visit(store).b.keeps!.put).toBe(false); // it is worked out, not believed
+    store.setItem(KEPT, JSON.stringify({ for: "4.03-M6", route: "update", via: "usb", step: "flash", ticks: ["stopped", "cardin", "noted", "risk", "copied"] }));
+    const { b } = visit(store);
+    await b.resume(b.keeps!, false, null);
+    expect([b.journey!.at, b.journey!.ticked("stopped"), b.journey!.ticked("noted")]).toEqual(["fit", false, true]);
+  });
+  it("odd or old things in the store count as nothing, and a store that fails harms nothing", () => {
+    for (const v of ["{", "[]", "7", JSON.stringify({ for: "4.03-M4", route: "install", via: "reader", step: "file", ticks: [] }), JSON.stringify({ for: "4.03-M6", route: "install", via: "usb", step: "file", ticks: [] }), JSON.stringify({ for: "4.03-M6", route: "install", via: "reader", step: "fit", ticks: [] }), JSON.stringify({ for: "4.03-M6", route: "constructor", via: "name", step: "x", ticks: [] })]) {
+      const store = box();
+      store.setItem(KEPT, v);
+      expect(visit(store).b.keeps, v).toBeNull();
+    }
+    const no = () => { throw new Error("full"); }, { b } = visit({ m: new Map(), getItem: no, setItem: no, removeItem: no });
+    b.start("install", "reader");
+    ticksOf(b);
+    expect([b.journey!.next(), b.keeps]).toEqual([true, null]);
+  });
+  it("the demo's steps are never kept, and leave the own ones alone; leaving the own ones forgets them", () => {
+    const store = box(), { b, app, changed } = visit(store);
+    toFile(store);
+    void b.resume(b.keeps!, false, null);
+    app.demo = { card: new Map() };
+    changed();
+    expect([b.journey, b.said.includes("wait")]).toEqual([null, true]);
+    const was = store.getItem(KEPT);
+    b.start("install", "reader");
+    ticksOf(b);
+    b.journey!.next();
+    b.leave();
+    expect(store.getItem(KEPT)).toBe(was);
+    expect([b.startOwn(), app.demo, b.journey, b.keeps !== null, b.said.includes("disconnected")]).toEqual([null, null, null, true, true]); // offered to go on, not begun anew
+    void b.resume(b.keeps!, false, null);
+    b.leave();
+    expect(store.m.has(KEPT)).toBe(false);
+  });
 });
 
 it("from the demo unit to the first step for one's own Pyramid: the demo goes, unless it is at work", async () => {

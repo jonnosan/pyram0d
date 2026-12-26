@@ -19,7 +19,8 @@ export interface ModelOptions {
   /** null: a browser without locks; two tabs can't see each other then */ locks?: Locks | null;
   demoOnly?: boolean;
 }
-/** All this page ever keeps in the browser: the names of the two ports, and a card job that was going on. */
+/** What this page keeps in the browser: the names of the two ports, and a card job that was going on. Until the tab is closed also how far
+ *  somebody was in the firmware steps (firmware/kept.ts). Nothing else; Help says so under Privacy. */
 export const KEEPS = { input: "pyram0d.input", output: "pyram0d.output", job: "pyram0d.job" } as const;
 const NO_MIDI = {
   safari: "Safari has no MIDI for web pages. The demo unit works here; for your own Pyramid use Chrome or Edge.",

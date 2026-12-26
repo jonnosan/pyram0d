@@ -948,6 +948,7 @@ def own_unit(browser):
         check("the page looks at the file on the card, its name too", p.locator("#step-next").is_enabled())
         v.shot("fw-real")
         silent_at_the_end(v)
+        reloaded(v)
     else:
         print("  --   the real firmware file: skipped, PYRAOS_STOCK isn't set")
     p.click("text=All ways")
@@ -981,6 +982,50 @@ def silent_at_the_end(v):
     p.select_option("#port-input", "i2")
     v.until("document.querySelector('header').textContent.includes('4.03-M6')")
     check("once it answers, the lists go", v.until("!document.querySelector('#ports')"))
+
+
+def reloaded(v):
+    """The page is loaded again at step 9: the ticks are still there, the file isn't, and what must be true now is asked."""
+    p = v.p
+    p.reload()
+    p.evaluate("window.fakeMidi = 'silent'")
+    kept = p.evaluate("[JSON.stringify({ ...sessionStorage }), Object.keys(localStorage).join()]")
+    check(f"kept: {kept[0][:200]}, and beside it {kept[1]}", len(kept[0]) < 400 and "cardback" not in kept[0] and "small" not in kept[0] and "steps" not in kept[1])
+    check(f"Start says so: {v.text('#kept')}", "step 9" in v.text("#kept"))
+    v.shot("start-kept")
+    p.click("#original")
+    v.wait("#go-on", "You were at step 9")
+    check("it is asked whether the card is as it was, and that isn't ticked for the owner", not p.locator("#go-on-still").is_checked())
+    v.shot("fw-go-on")
+    pick = p.locator("#go-on-pick + input")
+    pick.set_input_files(STOCK)
+    v.wait("#at-ready.here")
+    check("without that word: back to the card, with nothing ticked there", p.locator(".step-body input:checked").count() == 0)
+    p.reload()
+    # that was step 5 of the same way
+    p.click("#original")
+    v.wait("#go-on", "You were at step 5")
+    p.click("#go-on-yes")
+    v.tick_all()
+    v.next()
+    p.locator("#fw-pick + input").set_input_files(STOCK)
+    v.wait("#file-state code")
+    v.next()
+    p.locator("#by-hand").evaluate("(d) => (d.open = true)")
+    with p.expect_download():
+        p.click("#fw-save")
+    p.check("#fw-unseen")
+    p.check("#tick-cardback")
+    v.next()
+    p.reload()
+    p.click("#original")
+    p.check("#go-on-still")
+    p.locator("#go-on-pick + input").set_input_files(STOCK)
+    v.wait("#at-flash.here")
+    check("with it, and the file: on at the step of before, and what the display shows is asked", p.locator("#at-flash input:checked").count() == 0 and p.locator("#step-next").is_disabled())
+    p.click("#way-leave")
+    check("All ways ends it, and nothing is kept", p.locator("#go-on").count() == 0 and p.evaluate("sessionStorage.length") == 0)
+    p.click("#way-install-reader")
 
 
 def demo_first(browser, width=1280, height=800):

@@ -5,6 +5,7 @@ import { LIVE_FILE } from "../contracts.js";
 import { onePer } from "../files/work.js";
 import type { FolderLike } from "./cardfolder.js";
 import { folderOf } from "./democard.js";
+import { readKept, tabStore, writeKept, type Kept, type TabStore } from "./kept.js";
 import { makeDemoInstaller, makeInstaller, newJourney } from "./index.js";
 import type { Route, Via } from "./guide.js";
 import type { Journey } from "./journey.js";
@@ -24,7 +25,7 @@ export class Bench {
   /** in the demo: its card was formatted, and the rest isn't back on it yet */
   formatted = false;
 
-  constructor(private readonly app: App) {
+  constructor(private readonly app: App, private readonly store: TabStore | null = tabStore()) {
     app.subscribe(() => this.follow());
   }
   subscribe(fn: () => void) {
@@ -42,7 +43,7 @@ export class Bench {
     const j = this.journey;
     if (j && this.demo !== this.isDemo) {
       this.end();
-      this.said = this.demo ? "The steps for the demo unit ended with it." : "The steps for your own Pyramid ended when the demo began.";
+      this.said = this.demo ? "The steps for the demo unit ended with it." : this.keeps ? "The steps for your own Pyramid wait while the demo is there. Disconnect it to go on with them." : "The steps for your own Pyramid ended when the demo began.";
     }
     if (this.app.card !== this.card) {
       this.card = this.app.card;
@@ -54,6 +55,23 @@ export class Bench {
   private get installer() {
     return this.card && (this.demo ? makeDemoInstaller : makeInstaller)(this.card);
   }
+  /** How far the steps for the own Pyramid were before the page was loaded again, or the demo begun. */
+  get keeps(): Kept | null {
+    return readKept(this.store);
+  }
+  forget() {
+    writeKept(this.store, null);
+    this.tell();
+  }
+  /** Goes on where it was. `still`: the owner has just said so of the card (guide.ts, `STILL`). The file, or why it couldn't be opened. */
+  async resume(k: Kept, still: boolean, file: Uint8Array | string | null) {
+    this.start(k.route, k.via);
+    const j = this.journey;
+    if (!j) return;
+    j.restore(k, still);
+    if (typeof file === "string") j.cantTake(file);
+    else if (file) await j.pick(file);
+  }
   /** The first step for the owner's own Pyramid, from wherever somebody is: the demo unit goes. Or the reason why not just now. */
   startOwn(): string | null {
     const job = this.app.unit?.session.busy.holds("job");
@@ -63,7 +81,7 @@ export class Bench {
       this.end();
       void this.app.disconnect();
     }
-    this.start("install", "reader");
+    if (!this.keeps) this.start("install", "reader");
     if (was) this.said = "The demo unit was disconnected: these steps are for your own Pyramid.";
     this.app.go("Firmware");
     return null;
@@ -78,12 +96,21 @@ export class Bench {
     this.card = this.app.card;
     const j = newJourney(route, via, this.demo);
     j.useInstaller(this.installer);
-    this.off = j.subscribe(() => this.tell());
+    if (!this.demo) writeKept(this.store, null);
+    this.off = j.subscribe(() => {
+      const k = j.kept;
+      if (!this.demo && (k || j.last)) writeKept(this.store, k); // at the last step nothing is left to go on with
+      this.tell();
+    });
     this.journey = j;
     this.tell();
   }
+  /** The visitor is done with it: nothing of it is kept. */
   leave() {
+    if (!this.journey || this.journey.running) return;
+    const own = !this.demo;
     this.end();
+    if (own) this.forget();
   }
   private end() {
     if (this.journey?.running) return;

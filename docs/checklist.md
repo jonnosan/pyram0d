@@ -62,7 +62,7 @@ in headless Chrome at 1280 and 390 px. **On our Pyramid** (25 Dec 2026) W6, W7, 
 | H6 | Nothing happens? | demo | |
 | H7 | More | built | **Gap:** the link to this page's source leads nowhere until the repository is public. No link was opened in a test |
 | H8 | Credits | demo | |
-| H9 | Privacy | demo | the test fails if the page asks for anything outside itself |
+| H9 | Privacy | demo | what is kept in the browser is named, the firmware steps in the tab too: way, step and ticks, not the file. The test fails if the page asks for anything outside itself |
 
 ## The MIDI log (L)
 

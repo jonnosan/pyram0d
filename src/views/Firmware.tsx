@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { App } from "../contracts.js";
 import { bench, type Bench } from "../firmware/bench.js";
-import { demoStock, DEMO_WORDS, OURS, SHOWS, SQUARP_PAGE, STARTS, waysFor, type Journey, type Route, type Shows, type Step, type Via } from "../firmware/index.js";
+import { demoStock, DEMO_WORDS, OURS, SHOWS, SQUARP_PAGE, STARTS, STILL, stepsOf, waysFor, type Journey, type Kept, type Route, type Shows, type Step, type Via } from "../firmware/index.js";
 import { canPickFolder, pickFolder } from "../firmware/cardfolder.js";
 import { keepFile } from "../files/save.js";
 import { open, Pace } from "../files/work.js";
@@ -244,13 +244,33 @@ function Way({ app, b, j }: { app: App; b: Bench; j: Journey }) {
   );
 }
 
+/** After a reload: on from the step of before, with the file chosen anew, and the card asked about. */
+function GoOn({ b, k }: { b: Bench; k: Kept }) {
+  const steps = stepsOf(k.route, k.via) ?? [], at = steps.findIndex((s) => s.id === k.step), file = at > steps.findIndex((s) => s.id === "file");
+  const [still, say] = useState(false);
+  return (
+    <div class="card" id="go-on">
+      <h2>You were at step {at + 1}: {steps[at]?.title}</h2>
+      <p>{WAYS[`${k.route}-${k.via}`]?.title}. The page still has your ticks{file ? ", but not the file: choose Squarp's PyraOs.bin 4.03 again to go on." : "."}</p>
+      {k.put && <><label class="check tick"><input type="checkbox" id="go-on-still" checked={still} onChange={(e) => say(e.currentTarget.checked)} /> {STILL[k.via]}</label>
+        <p class="mute">If that isn't so, leave the box empty: the page then goes back to the steps about the card.</p></>}
+      <div class="row">
+        {file ? <PickFiles id="go-on-pick" accept=".bin,.BIN" main take={(x) => x[0] && void openStock(x[0]).then((f) => b.resume(k, still, f))}>Choose PyraOs.bin…</PickFiles>
+          : <button class="btn main" id="go-on-yes" onClick={() => void b.resume(k, still, null)}>Go on from there</button>}
+        <button class="btn" id="go-on-no" onClick={() => b.forget()}>Forget it</button>
+      </div>
+    </div>
+  );
+}
+
 export function FirmwareView({ app }: { app: App }) {
   const b = useWork(bench(app)), j = b.journey, info = app.unit?.session.status.phase === "ready" ? app.unit.info : null;
   if (j) return <Way app={app} b={b} j={j} />;
-  const label = labelOf(TRIALS.install.state);
+  const label = labelOf(TRIALS.install.state), kept = app.demo || app.demoOnly ? null : b.keeps;
   return (
     <>
       {b.said && <p class="files-said" role="status">{b.said}</p>}
+      {kept && <GoOn b={b} k={kept} />}
       <div class="card">
         <h2>Firmware {label && <span class="untested">{label}</span>}</h2>
         <p>{info?.features ? <>This {app.demo ? "demo unit" : "Pyramid"} runs <b>PyraOS {info.version}</b>, our add-on to Squarp's 4.03.{info.version !== OURS && <> <span id="newer">There is a newer one, {OURS}: the Pyramid then {info.features.sendsSysex ? "also" : "sends SysEx files from its card, and"} catches SysEx dumps. It is up to you: what you have goes on working with this page.</span></>}</>

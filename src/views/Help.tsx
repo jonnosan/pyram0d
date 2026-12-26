@@ -106,7 +106,7 @@ export function HelpView({ app }: { app: App }) {
         <section class="card" id="help-privacy">
           <h2>Privacy</h2>
           <p>The page sends nothing anywhere (Report a bug opens GitHub, where you see what you send). It has no tracking and no cookies, and once it is loaded it fetches nothing more. Files you choose are read in this tab and stay on your computer.</p>
-          <p>In this browser it keeps the names of the two MIDI ports you chose, and, while a card job runs, what that job is, so that it can tell you if it was cut off. It never uses the microphone.</p>
+          <p>In this browser it keeps the names of the two MIDI ports you chose, and, while a card job runs, what that job is, so that it can tell you if it was cut off. Until you close the tab it also keeps how far you are in the steps on the Firmware tab, with what you ticked, for when the page is loaded again; never the file. It never uses the microphone.</p>
         </section>
       </div>
       <section class="card" id="help-credits">
