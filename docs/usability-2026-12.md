@@ -13,7 +13,7 @@ tests at 1280 and 390 px. Nothing here was tried on a Pyramid.
 | U6 | The port lists went away while nothing answered | done | they stay until the Pyramid answers, beside one list of causes |
 | U7 | Squarp's own file on the card was called a wrong one | done | it is called what it is |
 | U8 | Refusals and results stayed after they had stopped being true | done | they go with the state, the edit or the unit they were about, and with OK; that a name is taken, with the project that had it |
-| U9 | While the Pyramid played, card buttons looked usable | done | dimmed, with the reason and a Stop it beside it. Which button leaves SAVE/LOAD isn't said: it has to be seen on a Pyramid first |
+| U9 | While the Pyramid played, card buttons looked usable | done | dimmed, with the reason and a Stop it beside it. It names LIVE, which closes SAVE/LOAD: seen on our Pyramid on 27 Dec 2026 |
 | U10 | A project name that is taken: refused, with no way on | done | said beside the name, which is ready to be typed over; the other way is Remove… |
 | U11 | With the lead out, Stop showed nothing for a minute | done | Stopping… at once, that the page waits, and at the end that no backup was made. The long wait itself is meant |
 | U12 | While a SysEx file went out, the panel's keys were dead without a word | done | a line above the keys says what goes on and that only STOP works |

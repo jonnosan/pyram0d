@@ -70,9 +70,9 @@ export interface Memory {
   call(x: Exchange, target: number, a0?: number, a1?: number, ms?: number): Promise<number>;
   /** `call` for a page that is closing: sent now, past everything that waits, and its answer is nobody's. Only what `call` may call. */
   atOnce(target: number, a0?: number, a1?: number): void;
-  /** 7 KB from the unit's own allocator, with our helper in it. One at a time. `freeCard`: `Features.freeCard` of what runs on the unit, which says
+  /** 7 KB from the unit's own allocator, with our helper in it. One at a time. `guarded`: `Features.guarded` of what runs on the unit, which says
    *  which helper it must be. */
-  borrow(x: Exchange, freeCard?: boolean): Promise<Borrowed>;
+  borrow(x: Exchange, guarded?: boolean): Promise<Borrowed>;
   /** Always, also after a failure. If this throws, the memory stays lost until the unit is restarted: say so. */
   giveBack(x: Exchange): Promise<void>;
   readonly heap: Borrowed | null;
@@ -83,7 +83,7 @@ export interface Memory {
   /** `peek` of borrowed memory, checked by CRC. */
   fetch(x: Exchange, address: number, length: number): Promise<Uint8Array>;
   /** One card routine through the helper; its result (FatFs: 0 is good; map.ts, `REFUSED`: nothing was called). Never more than one sector a read
-   *  or write. With `freeCard` the card is mounted by "begin" and let go of by "end", never step by step; without it only step by step. */
+   *  or write. With `guarded` the card is mounted by "begin" and let go of by "end", never step by step; without it only step by step. */
   run(x: Exchange, routine: CardCall, args?: readonly number[]): Promise<number>;
   /** Reads a pointer and, if it is sound, allows what the page may read there. null: it points nowhere. */
   pointer(x: Exchange, which: "state" | "track" | "sequence" | "volume", address: number): Promise<number | null>;
@@ -113,16 +113,16 @@ export interface Features {
   /** files on the card */ card: boolean;
   /** the card's faults are mended: a card pulled out ends in an error and not in a hang, and it reads and writes right past 4 GB. (The start-up
    *  updater doesn't, whatever firmware is on: `OpenCard.low`.) */ safeCard: boolean;
-  /** Its clock, its notes and the rest of it go on while this page works on the card, and the page's work is kept apart from the unit's own.
-   *  Before, everything stands still during each card routine. */ freeCard: boolean;
+  /** the page's work on the card is kept apart from the unit's own for SAVE/LOAD: the helper looks before each routine. (On every version everything
+   *  else on the unit stands still during a routine, its MIDI clock too.) */ guarded: boolean;
   /** the Pyramid itself sends a .syx file from its card */ sendsSysex: boolean;
   /** ... and catches a dump */ catchesSysex: boolean;
 }
 const FEATURES: Readonly<Record<Version, Features>> = {
-  "4.03-M3": { version: "4.03-M3", panel: true, card: true, safeCard: false, freeCard: false, sendsSysex: false, catchesSysex: false },
-  "4.03-M4": { version: "4.03-M4", panel: true, card: true, safeCard: true, freeCard: false, sendsSysex: false, catchesSysex: false },
-  "4.03-M5": { version: "4.03-M5", panel: true, card: true, safeCard: true, freeCard: true, sendsSysex: true, catchesSysex: false },
-  "4.03-M6": { version: "4.03-M6", panel: true, card: true, safeCard: true, freeCard: true, sendsSysex: true, catchesSysex: true },
+  "4.03-M3": { version: "4.03-M3", panel: true, card: true, safeCard: false, guarded: false, sendsSysex: false, catchesSysex: false },
+  "4.03-M4": { version: "4.03-M4", panel: true, card: true, safeCard: true, guarded: false, sendsSysex: false, catchesSysex: false },
+  "4.03-M5": { version: "4.03-M5", panel: true, card: true, safeCard: true, guarded: true, sendsSysex: true, catchesSysex: false },
+  "4.03-M6": { version: "4.03-M6", panel: true, card: true, safeCard: true, guarded: true, sendsSysex: true, catchesSysex: true },
 };
 /** What the version promises. The two SysEx parts count only when the unit's own list of them is there too (unit/index.ts).
  *  null for a version this page doesn't know: say so, offer nothing, guess nothing. */
@@ -265,7 +265,7 @@ export interface OpenCard {
 export const MOST_ON_CARD = 3_500_000_000;
 export type Project = ReadonlyMap<string, Uint8Array>;
 export interface CardService {
-  /** Refuses ("playing", also for a clock that goes out and is in the way; "project-screen", "no-features") before anything is sent to the card. Then ONE `session.job`: borrow memory, load
+  /** Refuses ("playing", also for a clock that goes out though it is stopped, and would skip; "project-screen", "no-features") before anything is sent to the card. Then ONE `session.job`: borrow memory, load
    *  the helper, mount, `fn`, unmount, give back, whatever happened. Before M4 the page must say first: leave the card in, or the unit
    *  hangs until it is switched off. */
   use<T>(why: string, fn: (card: OpenCard) => Promise<T>, o?: CardJob): Promise<T>;
@@ -424,6 +424,7 @@ export interface DemoFaults {
   /** a 16 GB card that was full once: its next free place lies past 4 GB */ wasFull: boolean;
   /** a data block arrives damaged once */ spoilNextWrite: boolean;
   /** 4.03-M5 and later: so many times it says that it is at the card itself */ cardBusy: number;
+  /** so many times the card's first reads fail, and it isn't mounted */ badMounts: number;
 }
 export interface DemoOptions {
   firmware?: "original" | Version;

@@ -19,6 +19,8 @@ async function rig(o: DemoOptions = {}) {
   return { demo, unit, card: cardService(unit) };
 }
 const files = (m: ReadonlyMap<string, Uint8Array>) => [...m].map(([n, d]) => [n, Buffer.from(d).toString("hex")]).sort();
+/** the demo unit has done what a key asked of its card: even with no delays, some of its steps wait for the browser's timers */
+const settled = () => new Promise((ok) => setTimeout(ok, 5));
 const fault = (p: Promise<unknown>) => p.then(() => "none", (e: unknown) => (e instanceof CardError ? e.fault : String(e)));
 
 describe("the card part on the demo unit", () => {
@@ -92,6 +94,7 @@ describe("the card part on the demo unit", () => {
       expect(e).toMatchObject({ fault: closed ? "busy" : expect.stringMatching(/^(busy|project-screen)$/), left: ["a.txt"] });
       expect(demo.mistakes).toEqual([]);
       if (!closed) demo.hand("live", "press");
+      await settled();
       // what it had begun is there, and named: the page can take it off now
       await card.use("t", async (f) => f.remove("/a.txt", await f.get("/a.txt")));
       expect([files(demo.card), demo.mistakes]).toEqual([before, []]);
@@ -100,6 +103,28 @@ describe("the card part on the demo unit", () => {
     demo.faults.cardBusy = 4;
     expect((await card.projects()).length).toBe(3);
     expect([demo.faults.cardBusy, demo.mistakes]).toEqual([0, []]);
+  });
+  it("a card whose first reads fail: tried four times in all (4.03-M5 and later)", async () => {
+    const { demo, card } = await rig();
+    demo.faults.badMounts = 3;
+    expect((await card.projects()).length).toBe(3);
+    demo.faults.badMounts = 4;
+    expect(await fault(card.projects())).toBe("no-card");
+    expect([demo.faults.badMounts, (await card.projects()).length, demo.mistakes]).toEqual([0, 3, []]);
+  });
+  it("SETTINGS, MIDI OUT: clock on for A and SYNC STOP on SEND CLOCK, and card work is refused; back on MUTE CLOCK it works", async () => {
+    for (const firmware of ["4.03-M4", "4.03-M6"] as const) {
+      const { demo, card } = await rig({ firmware });
+      const keys = (...k: string[]) => k.forEach((x) => demo.hand(x.split(":")[0] ?? "", (x.split(":")[1] ?? "press") as "press"));
+      const setting = (row: number, turn: "enc+" | "enc-") => keys("second:down", "fx", "second:up", "enc+", "enc", ...Array<string>(row).fill("enc+"), "enc", turn, "enc", "live");
+      setting(1, "enc+");
+      expect((await card.projects()).length).toBe(3);
+      setting(5, "enc+");
+      expect(await fault(card.projects())).toBe("playing");
+      setting(5, "enc-");
+      expect((await card.projects()).length).toBe(3);
+      expect(demo.mistakes).toEqual([]);
+    }
   });
   it("SAVE/LOAD opened at any message of a job, the start and the end too: the demo unit mounts the card a step at a time, and nothing of the page comes in between", async () => {
     let ended = 0, whole = 0;
@@ -120,6 +145,7 @@ describe("the card part on the demo unit", () => {
         expect(e, where).toMatchObject({ fault: expect.stringMatching(/^(busy|project-screen)$/), left: demo.card.has("/a.txt") ? ["a.txt"] : [] });
       }
       demo.hand("live", "press");
+      await settled();
       if (demo.card.has("/a.txt")) await card.use("t", async (f) => f.remove("/a.txt", await f.get("/a.txt")));
       expect([files(demo.card), demo.mistakes], where).toEqual([before, []]);
     }

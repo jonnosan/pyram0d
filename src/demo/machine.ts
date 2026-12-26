@@ -72,7 +72,7 @@ const setting = (name: string, values: string, at = 0): Setting => ({ name, valu
 const OFF_ON = "--|ON";
 const settings = () => ({
   "MIDI IN": [setting("PYRAMIDI", `--|${Array.from({ length: 16 }, (_, i) => i + 1).join("|")}`), setting("CLOCK SYNC", OFF_ON), setting("START/STOP", OFF_ON), setting("USB SYNC", OFF_ON), setting("CC MESSAGES", OFF_ON, 1), setting("PITCHBEND", OFF_ON, 1), setting("SYSEX TO", "--|A|B|AB")],
-  "MIDI OUT": [setting("A MODE", "OUT|THRU|BOTH|--"), setting("A SYNC", "--|SEND"), setting("B MODE", "OUT|THRU|BOTH|--"), setting("B SYNC", "--|SEND"), setting("USB SYNC", "--|SEND")],
+  "MIDI OUT": [setting("A MODE", "OUT|THRU|BOTH|--"), setting("A SYNC", "--|SEND"), setting("B MODE", "OUT|THRU|BOTH|--"), setting("B SYNC", "--|SEND"), setting("USB SYNC", "--|SEND"), setting("SYNC STOP", "MUTE CLOCK|SEND CLOCK")],
   "CV/PEDAL": [setting("CV IN MODE", "--|GATE|MONO|STEREO|CLOCK"), setting("CV OUT", "VOLT|HERTZ"), setting("PEDAL", "PLAY|REC|TAP|UNDO")],
   MISC: [setting("PLAY PAD", "PAUSE|RESTART|MUTE"), setting("COUNTDOWN", "--|1 BAR|2 BAR", 1), setting("TOUCHPAD", OFF_ON, 1), setting("USB", OFF_ON, 1), setting("AUTOLOAD", "--|SAVED|LOADED"), setting("LEDS", "DEFAULT|STOP|NIGHT")],
 });
@@ -129,6 +129,15 @@ export class Machine {
   }
   private get usb() {
     return this.settings.MISC.find((s) => s.name === "USB") as Setting;
+  }
+  private out = (name: string) => this.settings["MIDI OUT"].find((s) => s.name === name)?.at ?? 0;
+  /** MIDI clock goes out on A, B, USB */
+  get clockOut() {
+    return ["A SYNC", "B SYNC", "USB SYNC"].map(this.out);
+  }
+  /** ... and also while it is stopped */
+  get clockStopped() {
+    return this.out("SYNC STOP") === 1;
   }
   get now() {
     return this.tracks[this.track] as Track;
@@ -471,7 +480,8 @@ export class Machine {
   }
   private openSub(name: keyof Settings, box: number) {
     const list = this.settings[name];
-    const line = (s: Setting) => `${s.name.padEnd(12)}${s.values[s.at] ?? ""}`;
+    // twenty letters a line
+    const line = (s: Setting) => ((v) => `${s.name.padEnd(Math.min(12, 20 - v.length))}${v}`)(s.values[s.at] ?? "");
     let editing = false;
     const page: Page = {
       id: `settings-${name}`, title: name, look: "list", at: 0, items: list.map(line), second: true, up: () => this.openSettings(box),

@@ -104,7 +104,7 @@ export class Work {
    *  isn't refused for it: that one looks at the unit itself (card/files.ts, `idle`). */
   private get inUse(): string | null {
     const s = this.app.unit?.state;
-    return s?.playing ? "The Pyramid is playing. Stop it to use the card." : s?.projectScreen ? "SAVE/LOAD is open on the Pyramid. Leave it to use the card." : null;
+    return s?.playing ? "The Pyramid is playing. Stop it to use the card." : s?.projectScreen ? "SAVE/LOAD is open on the Pyramid. Press LIVE on it to use the card." : null;
   }
   /** a job runs, and the Pyramid has fallen silent in it */
   get waits() {

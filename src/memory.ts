@@ -18,7 +18,7 @@ import { sleep } from "../kit/src/core/timer.js";
 import { LostReply, NotWhole, Restarted, type Borrowed, type Memory, type MemoryTimes } from "./contracts.js";
 import { Fence, inRam, type Followed } from "./fence.js";
 import { librarian, type Entry, type Librarian } from "./librarian.js";
-import { ADDON, ADDON_SIG, FAT, FREE, HEAP, HEAP_LEFT, HEAP_SIZE, HEAP_SPARE, HELPER, HELPER_CRC, HELPER_FREE, HELPER_RUN, HEAD, HEAD_LEN, HW_VERSION, BLOCK_OURS, MALLOC, OWN, WAITING, type CardCall } from "./map.js";
+import { ADDON, ADDON_SIG, FAT, FREE, HEAP, HEAP_LEFT, HEAP_SIZE, HEAP_SPARE, HELPER, HELPER_CRC, HELPER_GUARDED, HELPER_RUN, HEAD, HEAD_LEN, HW_VERSION, BLOCK_OURS, MALLOC, OWN, WAITING, type CardCall } from "./map.js";
 import { crc32, decode, encode, PEEK_MAX, POKE_MAX, u32le } from "./protocol.js";
 
 const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.from(a).every((v, i) => v === b[i]);
@@ -235,11 +235,11 @@ export class UnitMemory implements Memory {
   }
 
   // ---- memory lent by the unit ----
-  async borrow(x: Exchange, freeCard = false): Promise<Borrowed> {
+  async borrow(x: Exchange, guarded = false): Promise<Borrowed> {
     const length = HEAP_SIZE;
     if (this.fence.heap) throw new Error("memory is borrowed already");
     this.restarted = this.stranded = false;
-    this.helper = freeCard ? HELPER_FREE : HELPER;
+    this.helper = guarded ? HELPER_GUARDED : HELPER;
     if ((await this.once(x, HEAP_LEFT, 0, 0, this.times.call)) < length + HEAP_SPARE) throw new NotWhole("not enough free memory on the unit");
     while (this.doubt()) await this.settle(x);
     this.lending = true;
@@ -330,7 +330,7 @@ export class UnitMemory implements Memory {
     const h = this.fence.heap;
     if (!h || !this.helperIn) throw new Error("no helper on the unit");
     const own = routine === "begin" || routine === "end";
-    if (this.helper === HELPER_FREE ? STEPS.includes(routine) : own) throw new Error(`${routine}: not with this helper`); // the other would call address 0
+    if (this.helper === HELPER_GUARDED ? STEPS.includes(routine) : own) throw new Error(`${routine}: not with this helper`); // the other would call address 0
     const block = new Uint8Array(BLOCK_OURS); // the word after it is the helper's own
     const v = new DataView(block.buffer);
     [own ? OWN[routine] : FAT[routine], args[0] ?? 0, args[1] ?? 0, args[2] ?? 0, args[3] ?? 0, h.address + HEAP.stackTop, 0xffffffff].forEach((n, i) => v.setUint32(4 * i, n, true));

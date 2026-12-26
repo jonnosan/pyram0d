@@ -1,9 +1,14 @@
-@ As card-helper.s, for a Pyramid with 4.03-M5 or later: nothing is held up while the card works, so MIDI clock, notes and the player go on. The page
-@ puts it in the Pyramid's memory for its card work (`HELPER_FREE` in src/map.ts). It is not part of the firmware. Tried in an emulator only.
+@ As card-helper.s, for a Pyramid with 4.03-M5 or later, and with a guard against the unit's own card work. The page puts it in the Pyramid's memory
+@ for its card work (`HELPER_GUARDED` in src/map.ts). It is not part of the firmware. In this form tried in an emulator only.
+@   The card is used inside stock's critical section, as stock's SAVE (0x08026750) and card-helper.s do: entered when the guard has let the call through,
+@ left on every way out. Meanwhile MIDI clock, MIDI in and out, USB and every other task wait for the call to end, so the page refuses card work while
+@ clock goes out. An earlier form left all that running: on our Pyramid (27 Dec 2026) 7 of 420 starts of the card failed with it, MOUNT saying no, against
+@ 0 of 400 with card-helper.s; and card-helper.s without the critical section hung the unit. Why is not known.
 @ +0x00 run(block): block = fn, a0, a1, a2, a3, stack top, result, mount: eight words. The page writes the first seven; `mount` is the helper's own, and
 @   the page sets it to 0 once, before the first call. Works on a stack of its own (the panel task's 400 bytes are too few for FatFs).
 @     fn 0  begin: unmount, card off, card's init, is there a card, mount, all in this one call; then `mount` = 0x10000 + the number that FatFs gave
-@           this mount (the halfword at +6 of the volume that 0x2002FEAC points to). Answers 0, or not 0: no card, or it can't be read
+@           this mount (the halfword at +6 of the volume that 0x2002FEAC points to). Answers 0; or 1 no card, 2 or 3 it can't be read, with `mount` = 0:
+@           the page may ask again, since it starts with the unmount
 @     fn 1  end: unmount, card off. `mount` = 0. Answers 0
 @     else  a file call, fn(a0..a3): only on the mount that `begin` made. Answers what FatFs answers, 0 to 19
 @   If the card isn't free, NOTHING has been called and the answer is
@@ -13,11 +18,15 @@
 @   The answer is in the block as well (+24).
 @ +0x40 crc(ptr, len): CRC-32 (zlib's).
 @
-@ Why that is enough. FatFs and the driver under it never sleep, mask or call back, and share static memory: one caller at a time. A CALL runs in the
-@ panel's task (priority 1). The idle task and the display's (0) can't run while it works, so what they are in the middle of when we begin is all there
-@ is to know of them. The SysEx pages' task (1) stays out while `incall` of pyram0d-m6.s is set, which is around every CALL, and a CALL waits for its
-@ `io`. The task that plays (2) can cut in, but goes to the card only for a command 0x6A, which is made only on page 4; page 4 comes only from the
-@ idle task. 4.03-M4 and earlier lack `incall` and `io`: for them it stays with card-helper.s, which has no such guard.
+@ Why the guard is needed as well: the critical section keeps everybody out while we work, but not from having been in the middle of the card when we
+@ came. FatFs and the driver under it never sleep or call back, and share static memory: one caller at a time. A CALL runs in the panel's task (priority
+@ 1), never in an interrupt and never inside a critical section. The idle task and the display's (0) can't run before the CALL is over, so what they are
+@ in the middle of when we begin is all there is to know of them. The SysEx pages' task (1) stays out while `incall` of pyram0d-m6.s is set, which is
+@ around every CALL, and a CALL waits for its `io`. The task that plays (2) can cut in between the guard and the critical section, but goes to the card
+@ only for a command 0x6A, which is made only on page 4; page 4 comes only from the idle task. 4.03-M4 and earlier lack `incall` and `io`: for them it
+@ stays with card-helper.s, which has no such guard.
+@   The guard has a mask of its own (PRIMASK, for its walk through the scheduler's list) and gives it back before the critical section (BASEPRI and a
+@ count) begins. No task switch can happen on the borrowed stack: one that falls due waits until `leave`, which is called on the task's own.
 @   Idle: its hook, 0x0802B7A4, clears a request (0x2002FAA9 mount, 0x2002FAAA unmount) and then calls 0x080282D0(1) or 0x0802873C, which set the page
 @ byte last (mount) or after the card's part (unmount); the card's init comes BEFORE the unmount that changes the mount number. So between the request
 @ and the page byte only idle's own stack tells. Its saved context says where it stands: the hook runs at one stack depth, and from the instruction
@@ -35,11 +44,12 @@ run:
     mov     r4, r0
     bl      gate
     cbnz    r0, r_out
+    bl      enter
     mov     r5, sp
     ldr     r6, [r4, #20]
     bic     r6, r6, #7
     ldm     r4, {r0, r1, r2, r3, r12}      @ fn, a0 to a3
-    mov     sp, r6                 @ the task's own stack pointer: interrupts work on another, a task switch puts 64 bytes here
+    mov     sp, r6
     cmp     r0, #2
     blo     several
     orr     lr, r0, #1
@@ -50,6 +60,9 @@ run:
     blx     lr
 r_back:
     mov     sp, r5
+    mov     r5, r0
+    bl      leave
+    mov     r0, r5
 r_out:
     str     r0, [r4, #24]
     pop     {r4, r5, r6, pc}
@@ -108,6 +121,15 @@ s_begin:
     .word   0x0802BD34, 0x0802BCD8, 0x0805CA00, 0x0802BCE9, 0x0802BCFD, 0      @ unmount, SD off, SD init, card there?, mount
 s_end:
     .word   0x0802BD34, 0x0802BCD8, 0
+
+enter:                             @ stock's critical section; clobbers r0 to r3
+    ldr.w   pc, w_enter
+leave:
+    ldr.w   pc, w_leave
+w_enter:
+    .word   0x0806706D
+w_leave:
+    .word   0x080670AD
 
 volume:                            @ r2 = 0x10000 + the number of the mount that is up, or 0. Clobbers r3
     movw    r3, #0xFEAC

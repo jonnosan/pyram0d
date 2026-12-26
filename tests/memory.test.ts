@@ -34,7 +34,7 @@ describe("the fence", () => {
     f.lend({ address: LENT, length: at.HEAP_SIZE });
     f.write(LENT + at.HEAP.file, at.HEAP_SIZE - at.HEAP.file);
     for (const [a, n] of [[LENT, 1], [LENT + at.HEAP.file - 1, 2], [LENT + at.HEAP_SIZE - 1, 2], [at.SCREEN, 1], [0x1000f001, 1]] as const) expect(() => f.write(a, n)).toThrow(Fenced);
-    expect(() => f.write(LENT, at.HELPER_FREE.length + 1, true)).toThrow(Fenced);
+    expect(() => f.write(LENT, at.HELPER_GUARDED.length + 1, true)).toThrow(Fenced);
     expect(() => f.lend({ address: 0x1000f000, length: 16 })).toThrow(Fenced);
   });
   it("calls only what is listed, with arguments that make sense", () => {

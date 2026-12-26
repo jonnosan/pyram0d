@@ -7,9 +7,10 @@
  *  - Once the unit is known to be gone (`gone`), or to have been switched off and on, nothing more is sent; the error says what may be left.
  *  - Firmware that loses its way past 4 GB (before M4) opens nothing that lies there, and takes no room on the card before `ready` has seen that
  *    what it takes will lie before that place (place.ts). Nobody is asked: the card's own records say it.
- *  - From M5 on the unit goes on with everything else during a routine. Then the helper calls nothing while the unit is at the card itself, also while
- *    it is still mounting it for SAVE/LOAD; from then on this job has no card any more (`taken`): it ends, and what it had begun is named. The whole
- *    start is one call and the whole end is one, so that nothing can come in between. M3 and M4 have no such guard. */
+ *  - During a routine the unit does nothing else, not even its MIDI clock (as in its own SAVE): no card work while clock goes out (`idle`).
+ *  - From M5 on the helper calls nothing while the unit is at the card itself, also while it is still mounting it for SAVE/LOAD; from then on this
+ *    job has no card any more (`taken`): it ends, and what it had begun is named. The whole start is one call and the whole end is one, so that
+ *    nothing can come in between. M3 and M4 have no such guard. */
 import { NoAnswer, type Exchange } from "../../kit/src/core/session.js";
 import { sleep } from "../../kit/src/core/timer.js";
 import { CardError, LostReply, MOST_ON_CARD, NotWhole, Restarted, type CardEntry, type CardFault, type CardJob, type CardPath, type Features, type Memory, type OpenCard, type Project } from "../contracts.js";
@@ -32,7 +33,10 @@ const RESULT = HEAP.block + 24;
 const MOST = 5000;
 /** The unit is at the card itself: asked again so often, so many ms apart. A SAVE on a Pyramid that follows a clock which has stopped takes 7 s. */
 const AGAIN = 200, WAIT = 50;
-const TAKEN = "SAVE/LOAD was opened on the Pyramid in the middle of this, and with it the card is the Pyramid's own again. Leave SAVE/LOAD, then start this again";
+const TAKEN = "SAVE/LOAD was opened on the Pyramid in the middle of this, and with it the card is the Pyramid's own again. Press LIVE on the Pyramid to close SAVE/LOAD, then start this again";
+/** `begin` that says 1 to 3 (no card, or its first reads failed, as some did on the unit) is asked again: so many tries in all, so many ms apart. The
+ *  unit's own SAVE/LOAD page tries 4 times too. */
+const MOUNTS = 4, MOUNT_WAIT = 100;
 /** Errors after which it is sure that the routine was never called. */
 const notCalled = (e: unknown) => e instanceof CardError && (e.fault === "busy" || e.fault === "stopped" || e.fault === "playing" || e.fault === "project-screen");
 /** in a long folder: how many entries go by between two looks at the transport */
@@ -76,16 +80,13 @@ export function tooMuch(bytes: number): CardError | null {
   if (bytes <= MOST_ON_CARD) return null;
   return new CardError("large-card", `There are ${(bytes / 1e9).toFixed(1)} GB on the card. Past 4 GB Squarp's firmware reads and writes in the wrong place, at the start of the card, so the page stops at ${MOST_ON_CARD / 1e9} GB. Nothing was changed. Copy what you need to a card with less on it`);
 }
-/** Is the unit stopped and off its project screen? Reads only. `state` is where its state is, `freeCard` as in `Features`. */
-export async function idle(m: Memory, x: Exchange, state: number, freeCard = false) {
+/** Is the unit stopped, off its project screen, and sends no clock? Reads only. `state` is where its state is. */
+export async function idle(m: Memory, x: Exchange, state: number) {
   if ((await m.peek(x, state + STATE.playing, 1))[0]) throw new CardError("playing", "The Pyramid is playing: stop it first");
-  if ((await m.peek(x, state + STATE.screen, 1))[0] === PROJECT_SCREEN) throw new CardError("project-screen", "The Pyramid's project screen is open: leave it first");
+  if ((await m.peek(x, state + STATE.screen, 1))[0] === PROJECT_SCREEN) throw new CardError("project-screen", "SAVE/LOAD is open on the Pyramid: press LIVE on it to close it first");
   if (!(await m.peek(x, state + STATE.syncStop, 1))[0]) return;
-  const out = await m.peek(x, state + STATE.clockOut, 3);
-  if (freeCard) {
-    // the clock goes on, but over USB it goes the same way as the answers, and cuts some off (emulator)
-    if (out[2]) throw new CardError("playing", "The Pyramid sends MIDI clock over USB although it is stopped, and that clock gets in the way of the card work. On the Pyramid open SETTINGS, MIDI OUT and set SYNC STOP to MUTE CLOCK, or switch USB SYNC off. You can set it back afterwards");
-  } else if (out.some(Boolean)) // each file call holds the unit's clock timer up
+  // each card routine holds the unit's clock timer up, on every version; and clock over USB cuts off answers on their way (emulator)
+  if ((await m.peek(x, state + STATE.clockOut, 3)).some(Boolean))
     throw new CardError("playing", "The Pyramid sends MIDI clock although it is stopped, and gear that follows it would fall out of time during card work. On the Pyramid open SETTINGS, MIDI OUT and set SYNC STOP to MUTE CLOCK. You can set it back afterwards");
 }
 export async function stateOf(m: Memory, x: Exchange) {
@@ -95,7 +96,7 @@ export async function stateOf(m: Memory, x: Exchange) {
 }
 
 /** what of the firmware's features matters here */
-type Can = Pick<Features, "safeCard" | "freeCard">;
+type Can = Pick<Features, "safeCard" | "guarded">;
 export class Files implements OpenCard {
   /** it has stopped answering for good */
   private dead = false;
@@ -126,7 +127,7 @@ export class Files implements OpenCard {
   static async open(m: Memory, x: Exchange, state: number, o: CardJob, notes: string[], can: Can): Promise<Files> {
     let base: number;
     try {
-      base = (await m.borrow(x, can.freeCard)).address;
+      base = (await m.borrow(x, can.guarded)).address;
     } catch (e) {
       if (m.stranded) notes.push(LENT);
       throw e;
@@ -142,9 +143,15 @@ export class Files implements OpenCard {
       throw e;
     }
   }
-  /** Not 0: no card, or it can't be read. */
+  /** Not 0: no card, or it can't be read. `begin` starts with the unmount, so it can be asked again; but only when it has said that it failed. */
   private async mount(): Promise<number> {
-    if (this.can.freeCard) return this.fat("begin");
+    if (this.can.guarded)
+      for (let n = 1; ; n++) {
+        const r = await this.fat("begin");
+        if (r < 1 || r > 3 || n === MOUNTS) return r;
+        await sleep(MOUNT_WAIT);
+        await this.step(); // Stop, PLAY, SAVE/LOAD or a clock meanwhile
+      }
     await this.fat("unmount", 0);
     await this.fat("off");
     await this.fat("init");
@@ -157,7 +164,7 @@ export class Files implements OpenCard {
     for (let i = 0, off = false; !off && i < 3 && !this.gone && !this.taken; i++) {
       try {
         await this.settle();
-        if (this.can.freeCard) await this.fat("end");
+        if (this.can.guarded) await this.fat("end");
         else {
           await this.fat("unmount", 0);
           await this.fat("off");
@@ -196,7 +203,7 @@ export class Files implements OpenCard {
       this.stillOn();
       if (this.taken) throw new CardError("busy", TAKEN);
       const r = await this.once(routine, args);
-      if (!this.can.freeCard || (r !== REFUSED.page && r !== REFUSED.busy && r !== REFUSED.mount)) return r;
+      if (!this.can.guarded || (r !== REFUSED.page && r !== REFUSED.busy && r !== REFUSED.mount)) return r;
       // nothing was called
       if (r !== REFUSED.busy) this.taken = true;
       else if (i === AGAIN) throw new CardError("busy", "The Pyramid is busy with its card. Wait a moment, then try again");
@@ -238,7 +245,7 @@ export class Files implements OpenCard {
     this.stillOn();
     if (this.steady) return;
     if (this.o.signal?.aborted) throw new CardError("stopped", "Stopped");
-    await idle(this.m, this.x, this.state, this.can.freeCard);
+    await idle(this.m, this.x, this.state);
   }
 
   // ---------------------------------------------------------------- where on the card
@@ -819,7 +826,7 @@ export class Files implements OpenCard {
       try {
         for (const e of sorted) {
           await this.rm(`${dir}/${e.name}`);
-          await idle(this.m, this.x, this.state, this.can.freeCard);
+          await idle(this.m, this.x, this.state);
         }
         await this.rm(dir);
       } catch (e) {

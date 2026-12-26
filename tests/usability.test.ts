@@ -29,7 +29,7 @@ const song = new Map([["core.pyr", new Uint8Array(3)]]);
 
 describe("what is said about the card", () => {
   it("a refusal goes once the Pyramid is stopped, or SAVE/LOAD is left; until then it stays", async () => {
-    for (const [fault, text, on] of [["playing", PLAYS, { playing: true }], ["project-screen", "The Pyramid's project screen is open: leave it first", { projectScreen: true }]] as const) {
+    for (const [fault, text, on] of [["playing", PLAYS, { playing: true }], ["project-screen", "SAVE/LOAD is open on the Pyramid: press LIVE on it to close it first", { projectScreen: true }]] as const) {
       const w = world({ projects: fails(fault, text) }), d = new Desk(w.as, vi.fn());
       await d.refresh(); // the page's own state is a moment old, and says nothing yet
       expect(d.said?.bad, fault).toBe(true);
@@ -65,7 +65,7 @@ describe("what is said about the card", () => {
     w.app.unit!.state = state({ playing: true });
     expect([d.closed, d.playing]).toEqual(["The Pyramid is playing. Stop it to use the card.", true]);
     w.app.unit!.state = state({ projectScreen: true });
-    expect(d.closed).toBe("SAVE/LOAD is open on the Pyramid. Leave it to use the card.");
+    expect(d.closed).toBe("SAVE/LOAD is open on the Pyramid. Press LIVE on it to use the card.");
     // after a dump the page has left SAVE/LOAD itself, and its state is a moment old
     expect(await d.refresh()).toBe(true);
     w.app.unit!.state = state();

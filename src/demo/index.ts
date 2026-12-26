@@ -42,7 +42,7 @@ const HERE: readonly [number, number][] = [
 class DemoUnit implements Demo {
   readonly name = "Demo unit";
   readonly mistakes: string[] = [];
-  readonly faults: DemoFaults = { silent: false, loseEvery: 0, slow: 0, cardOut: false, cardRoom: 64_000_000, badSector: 0, spoilNextWrite: false, wasFull: false, cardBusy: 0 };
+  readonly faults: DemoFaults = { silent: false, loseEvery: 0, slow: 0, cardOut: false, cardRoom: 64_000_000, badSector: 0, spoilNextWrite: false, wasFull: false, cardBusy: 0, badMounts: 0 };
   readonly card: Map<CardPath, Uint8Array>;
   firmware: Runs;
   on = true;
@@ -372,6 +372,8 @@ class DemoUnit implements Demo {
     this.put(STATE_AT + at.STATE.bpm, [bpm & 255, bpm >> 8]);
     this.put(STATE_AT + at.STATE.mode, [m.mode]);
     this.put(STATE_AT + at.STATE.playing, [m.playing ? 1 : 0]);
+    this.put(STATE_AT + at.STATE.clockOut, m.clockOut);
+    this.put(STATE_AT + at.STATE.syncStop, [m.clockStopped ? 1 : 0]);
     const name = (s: string, n: number) => Array.from({ length: n }, (_, i) => text(s)[i] ?? 0);
     this.put(at.PROJECT, name(m.project ? `0://PYRA_${m.project}` : "", at.PROJECT_LEN));
     this.put(at.LOADED, name(m.loaded, at.LOADED_LEN));
@@ -447,10 +449,10 @@ class DemoUnit implements Demo {
     }
     const l = this.lent;
     if (!l || (target !== l.address + at.HELPER_RUN && target !== l.address + at.HELPER_CRC)) throw new Crash(`a call to ${hex(target)}`);
-    const free = same(this.block(l.address, at.HELPER_FREE.length), at.HELPER_FREE);
-    if (!free && !same(this.block(l.address, at.HELPER.length), at.HELPER)) throw new Crash("the helper wasn't there whole when it was called");
+    const guarded = same(this.block(l.address, at.HELPER_GUARDED.length), at.HELPER_GUARDED);
+    if (!guarded && !same(this.block(l.address, at.HELPER.length), at.HELPER)) throw new Crash("the helper wasn't there whole when it was called");
     // it leaves out what only M5 and later keep apart by themselves
-    if (free && !featuresOf(this.firmware)?.freeCard) throw new Crash("the helper for 4.03-M5 and later was called on an older one");
+    if (guarded && !featuresOf(this.firmware)?.guarded) throw new Crash("the helper for 4.03-M5 and later was called on an older one");
     if (target === l.address + at.HELPER_CRC) {
       if (!this.reads(a0, a1)) throw new Crash(`a CRC of ${hex(a0)} (+${a1})`);
       this.spent += a1 / 4000;
@@ -461,14 +463,14 @@ class DemoUnit implements Demo {
     // FatFs needs about 1 KB for itself: below that it would run over the paths
     if (stack % 8 || stack < l.address + at.HEAP.count + 1024 || stack > l.address + l.length) throw new Crash(`a stack at ${hex(stack)}`);
     this.ran = true;
-    if (free) {
+    if (guarded) {
       const no = this.refuses(routine, v.getUint32(28, true));
       if (no) return (v.setUint32(24, no, true), no);
     }
     if (this.m.playing) this.note("card work while it plays");
     if (this.m.page?.project) this.note("card work while its project screen is open");
     else if (this.drive.next !== null) this.note("card work while the unit is at the card itself");
-    const r = free && routine <= at.OWN.end ? this.several(routine, v) : this.drive.call(routine, [w, x, y, z]);
+    const r = guarded && routine <= at.OWN.end ? this.several(routine, v) : this.drive.call(routine, [w, x, y, z]);
     v.setUint32(24, r, true);
     if (routine !== at.FAT.read && routine !== at.FAT.readdir) this.tell();
     return r;

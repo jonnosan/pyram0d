@@ -112,7 +112,7 @@ export class CardDrive {
     if (name === "check") return this.up && !faults.cardOut ? GOOD : 1;
     if (name === "mount") {
       if (!this.up || faults.cardOut) return NOT_READY;
-      const bad = this.disk(2);
+      const bad = faults.badMounts > 0 ? (faults.badMounts--, NOT_READY) : this.disk(2);
       this.mounted = !bad;
       this.mounts++;
       return bad;

@@ -8,8 +8,8 @@ export interface Trial {
   /** how it was tried so far */ how: string;
 }
 const WAY = "On our Pyramid, through a MIDI interface and a studio network";
-/** The four parts that work on the card went through on a unit on 25 Dec 2026, and what does that work was changed the day after. */
-const SINCE = "Since then the page's work on the card was changed, for 4.03-M5 and M6 most of all: that was tried on the demo unit and against our firmware in an emulator only";
+/** The four parts that work on the card went through on a unit on 25 Dec 2026, and what does that work was changed on the two days after. */
+const SINCE = "Since then the page's work on the card was changed, for 4.03-M5 and M6 most of all. A first form of that, run by our own tool, failed at 7 of 420 starts on our Pyramid; the form that is in the page now was tried on the demo unit and against our firmware in an emulator only";
 const STEPS = "Every step, with failures, on the demo unit";
 export const TRIALS = {
   connect: { part: "Connecting over USB, losing the unit and finding it again", state: "unit", how: "On our Pyramid with a lead straight to a Windows computer, in the browser; losing it and finding it again through a MIDI interface and a studio network" },

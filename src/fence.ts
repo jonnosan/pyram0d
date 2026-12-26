@@ -90,7 +90,7 @@ export class Fence {
   /** `helper`: the one write of our own helper into the start of the block. Nothing else goes there. */
   write(address: number, length: number, helper = false) {
     const h = this.lent;
-    if (h && inside(helper ? { address: h.address, length: at.HELPER_FREE.length } : { address: h.address + at.HEAP.file, length: h.length - at.HEAP.file }, address, length)) return;
+    if (h && inside(helper ? { address: h.address, length: at.HELPER_GUARDED.length } : { address: h.address + at.HEAP.file, length: h.length - at.HEAP.file }, address, length)) return;
     throw new Fenced(`writing ${hex(address)} (+${length})`);
   }
   /** Where a file's name goes, before SEND. Only a name, only there. */

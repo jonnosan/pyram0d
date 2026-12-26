@@ -535,7 +535,7 @@ describe("taking a file off the card while the Pyramid is at SysEx itself", () =
     r.d.hand("second", "down"), r.d.hand("time", "press"), r.d.hand("second", "up");
     r.d.hand("pad1", "press");
     await s.remove();
-    expect([there(r), s.said]).toEqual([true, { bad: true, text: expect.stringMatching(/project screen is open: leave it first/) }]);
+    expect([there(r), s.said]).toEqual([true, { bad: true, text: expect.stringMatching(/SAVE\/LOAD is open on the Pyramid: press LIVE on it/) }]);
     expect(r.d.mistakes).toEqual([]);
     r.d.hand("stop", "press"), r.d.hand("live", "press");
     await until(() => !r.up());

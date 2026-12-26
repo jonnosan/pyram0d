@@ -176,14 +176,14 @@ describe("refusals", () => {
     await none(b, "project-screen");
     await none(new CardUnit("4.03-M2"), "no-features");
   });
-  it("clock goes out though it is stopped: refused, whichever output; either of the two alone is no reason", async () => {
+  it.each(["4.03-M3", "4.03-M4", "4.03-M5", "4.03-M6"])("clock goes out though it is stopped: refused, whichever output, on %s; either of the two alone is no reason", async (version) => {
     for (const out of [0, 1, 2]) {
-      const u = song();
+      const u = song(undefined, version);
       u.syncStop = 1;
       u.clocks[out] = 1;
       const e = await failed(cardRig(u).card.projects());
       expect([e.fault, u.calls]).toEqual(["playing", []]);
-      expect(e.message).toContain("SYNC STOP");
+      expect(e.message).toMatch(/fall out of time during card work.*SETTINGS, MIDI OUT.*SYNC STOP to MUTE CLOCK/);
       u.syncStop = 0;
       expect(await cardRig(u).card.projects()).toBeTruthy();
       u.syncStop = 1;
@@ -860,36 +860,69 @@ describe("a FAT16 card, whose first folder can't grow", () => {
   });
 });
 
-// ---------------------------------------------------------------- 4.03-M5 and later: the unit goes on meanwhile
+// ---------------------------------------------------------------- 4.03-M5 and later: a guard against the unit's own card work
 
-describe("the unit goes on with everything else during card work (4.03-M5 and later)", () => {
+describe("the page's card work and the unit's own (4.03-M5 and later)", () => {
   const helperOf = (u: CardUnit) => u.heard.reduce((n, m) => n + (m.op === "poke" && m.address < u.lends + HEAP.file ? m.data.length : 0), 0);
   it("the helper goes by the firmware's version", async () => {
-    for (const [v, n] of [["4.03-M3", 106], ["4.03-M4", 106], ["4.03-M5", 492], ["4.03-M6", 492]] as const) {
+    for (const [v, n] of [["4.03-M3", 106], ["4.03-M4", 106], ["4.03-M5", 508], ["4.03-M6", 508]] as const) {
       const u = song(undefined, v);
       await finish(cardRig(u).card.projects());
       expect([helperOf(u), u.mistakes, u.lent], v).toEqual([n, [], 0]);
     }
   });
-  it("clock while it is stopped is no hindrance on MIDI A and B; over USB it is, and it says which settings to change", async () => {
-    for (const v of ["4.03-M5", "4.03-M6"]) {
-      const u = song(undefined, v);
-      u.syncStop = 1;
-      u.clocks = [1, 1, 0];
-      expect(await finish(cardRig(u).card.projects())).toHaveLength(2);
-      u.clocks = [0, 0, 1];
-      const n = u.calls.length, e = await failed(cardRig(u).card.projects());
-      expect([e.fault, u.calls.length]).toEqual(["playing", n]);
-      expect(e.message).toMatch(/over USB.*SETTINGS, MIDI OUT.*SYNC STOP to MUTE CLOCK.*USB SYNC/);
-      u.syncStop = 0;
-      expect(await finish(cardRig(u).card.projects())).toHaveLength(2);
-    }
-  });
-  it("USB clock switched on in the middle ends the job, and what it had begun goes", async () => {
+  it.each([0, 1, 2])("clock switched on in the middle ends the job, and what it had begun goes (output %i)", async (out) => {
     const u = base("4.03-M6");
-    u.before = (c) => void (c.routine === "write" && ((u.syncStop = 1), (u.clocks[2] = 1)));
+    u.before = (c) => void (c.routine === "write" && ((u.syncStop = 1), (u.clocks[out] = 1)));
     const e = await failed(cardRig(u).card.use("t", (f) => f.put("/synth.txt", NEW)));
     expect([e.fault, e.left, u.files().has("/synth.txt"), u.lent, u.mounted, u.mistakes]).toEqual(["playing", [], false, 0, false, []]);
+  });
+  const begun = (u: CardUnit) => u.calls.filter((c) => c.routine === "begin").length;
+  it.each([[1, 2], [2, 3], [3, 4], [4, 4], [1e6, 4]])("the card's first reads fail %i times: %i tries, each after a short pause, then the old words", async (bad, tries) => {
+    for (const v of ["4.03-M5", "4.03-M6"]) {
+      const u = song(undefined, v), at: number[] = [];
+      u.badMounts = bad;
+      u.before = (c) => void (c.routine === "begin" && at.push(performance.now()));
+      const { card } = cardRig(u);
+      if (bad < 4) expect(await finish(card.projects())).toHaveLength(2);
+      else expect(await failed(card.projects())).toMatchObject({ fault: "no-card", message: "There is no card in the Pyramid, or it can't be read", left: [] });
+      expect([begun(u), u.mounted, u.lent, u.mistakes, card.note]).toEqual([tries, false, 0, [], null]);
+      const gaps = at.slice(1).map((t, i) => t - (at[i] ?? 0));
+      expect([Math.min(...gaps) >= 99, Math.max(...gaps) < 500]).toEqual([true, true]);
+    }
+  });
+  it("only a start that said it failed is tried again: not a refusal, not one whose fate isn't known, and not after Stop, PLAY, a clock or SAVE/LOAD", async () => {
+    const then: Record<string, [string, (u: CardUnit, stop: AbortController) => void]> = {
+      "SAVE/LOAD": ["project-screen", (u) => u.opens(true)], PLAY: ["playing", (u) => (u.playing = 1)], clock: ["playing", (u) => ((u.syncStop = 1), (u.clocks[0] = 1))], Stop: ["stopped", (_, stop) => stop.abort()],
+    };
+    for (const [what, [fault, does]] of Object.entries(then)) {
+      const u = song(undefined, "4.03-M6"), stop = new AbortController();
+      u.badMounts = 1e6;
+      u.before = (c) => void (c.routine === "begin" && setTimeout(() => does(u, stop), 20));
+      const e = await failed(cardRig(u).card.projects({ signal: stop.signal }));
+      expect([e.fault, begun(u), u.lent, u.mistakes], what).toEqual([fault, 1, 0, []]);
+    }
+    const u = song(undefined, "4.03-M6");
+    u.badMounts = 1e6;
+    u.fault = (c) => (c.routine === "begin" ? "request" : undefined);
+    expect([(await failed(cardRig(u).card.projects())).fault, begun(u), u.lent]).toEqual(["lost", 1, 0]);
+    // SAVE/LOAD opened before the first look and closed again: refused once, and that is the end
+    const w = song(undefined, "4.03-M6");
+    w.before = (c) => void (c.routine === "begin" && w.opens(true));
+    expect([(await failed(cardRig(w).card.projects())).fault, begun(w), w.lent, w.mistakes]).toEqual(["busy", 1, 0, []]);
+  });
+  it("a failed start whose answer got lost: the unit is asked what it said, and then it is tried again like any other", async () => {
+    const u = song(undefined, "4.03-M6");
+    let n = 0;
+    u.badMounts = 1;
+    u.fault = (c) => (c.routine === "begin" && !n++ ? "reply" : undefined);
+    expect(await finish(cardRig(u).card.projects())).toHaveLength(2);
+    expect([begun(u), u.lent, u.mistakes]).toEqual([2, 0, []]);
+  });
+  it("M3 and M4 are asked once, as before", async () => {
+    const u = song(undefined, "4.03-M4");
+    u.badMounts = 1;
+    expect([(await failed(cardRig(u).card.projects())).fault, u.calls.filter((c) => c.routine === "mount").length, u.lent]).toEqual(["no-card", 1, 0]);
   });
   it("the unit at its card itself: asked again until it is done", async () => {
     const u = base("4.03-M6");
@@ -1019,7 +1052,7 @@ describe("the unit goes on with everything else during card work (4.03-M5 and la
     const u = base("4.03-M6");
     u.out = true;
     const e = await failed(cardRig(u).card.projects());
-    expect([e.fault, u.calls.flatMap((c) => c.routine ?? []), u.lent, u.mistakes]).toEqual(["no-card", ["begin", "end"], 0, []]);
+    expect([e.fault, u.calls.flatMap((c) => c.routine ?? []), u.lent, u.mistakes]).toEqual(["no-card", ["begin", "begin", "begin", "begin", "end"], 0, []]);
   });
   it("the answer to the start or the end lost: neither is called again on a guess, and nothing stays mounted", async () => {
     for (const r of ["begin", "end"] as const) for (const f of ["request", "reply"] as const) {

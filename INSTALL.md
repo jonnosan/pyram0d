@@ -173,7 +173,7 @@ No card reader is needed: the page puts the file on the card over USB. Reckon on
 
 Before you go on:
 
-- [ ] The Pyramid is stopped, and no SAVE/LOAD page is open
+- [ ] The Pyramid is stopped, and SAVE/LOAD isn't open on it (LIVE closes it)
 - [ ] The card is in, and it stays in until the page says so
 - [ ] I have noted my settings
 
@@ -216,7 +216,7 @@ On Windows: It lands in Downloads, maybe shown as PyraOs without .bin. If you ha
 
 The page writes the file under another name, reads it back whole, and only then gives it its real name. The file that was there is kept as PyraOs-old.bin. Before and after, it looks whether the file lies in the first 4 GB of the card, where it can be read at power-on. It takes some minutes.
 
-Leave the panel alone and the card in while it runs. With 4.03-M3, pulling the card makes the Pyramid hang until it is switched off. Close its SAVE/LOAD page first.
+Leave the panel alone and the card in while it runs. With 4.03-M3, pulling the card makes the Pyramid hang until it is switched off. Close its SAVE/LOAD page first, with LIVE.
 
 You can stop at any time but the last few seconds. The Pyramid keeps running on what it has, and starting again goes on where it was.
 
@@ -383,7 +383,7 @@ If not: download PyraOs.bin 4.03 from Squarp's page. Take 4.03: the older versio
 
 The page writes the file under another name, reads it back whole, and only then gives it its real name. The file that was there is kept as PyraOs-old.bin. Before and after, it looks whether the file lies in the first 4 GB of the card, where it can be read at power-on. It takes some minutes.
 
-Leave the panel alone and the card in while it runs. With 4.03-M3, pulling the card makes the Pyramid hang until it is switched off. Close its SAVE/LOAD page first.
+Leave the panel alone and the card in while it runs. With 4.03-M3, pulling the card makes the Pyramid hang until it is switched off. Close its SAVE/LOAD page first, with LIVE.
 
 You can stop at any time but the last few seconds. The Pyramid keeps running on what it has, and starting again goes on where it was.
 

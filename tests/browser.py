@@ -584,7 +584,9 @@ def help_page(v):
     else:
         check("the licences are in the file", "Permission is hereby" in (ROOT / "dist/pyram0d-demo.html").read_text()[:9000])
     limits = [t for t in v.p.locator("#help-limits li").all_inner_texts() if "SAVE/LOAD" in t]
-    check("one limit about SAVE/LOAD, with what M3 and M4 can't do", len(limits) == 1 and "could spoil files" in limits[0] and "emulator only" in limits[0])
+    check("one limit about SAVE/LOAD, with what M3 and M4 can't do", len(limits) == 1 and "could spoil files" in limits[0] and "LIVE closes it" in limits[0])
+    clock = v.text("#help-clock")
+    check("clock while it is stopped: refused with every version, and which setting to change", all(w in clock for w in ("every version", "A, B or USB", "SYNC STOP to MUTE CLOCK")))
     check("what was tried: neither way back since the card work was changed", [r.split("\t")[1].strip() for r in v.p.locator("#help-tried tbody tr").all_inner_texts() if r.startswith("Going back")] == ["no", "no"])
     check("help: all sections, and not made by Squarp", "Not made, checked or endorsed by Squarp" in v.text("#help-credits"))
     v.shot("help")

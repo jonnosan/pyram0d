@@ -2,7 +2,7 @@
  *  beside) the demo unit; `fat` stands in for the card's routines. No delays but `after`. */
 import type { Port } from "../kit/src/core/port.js";
 import { Session } from "../kit/src/core/session.js";
-import { ADDON, ADDON_SIG, FAT, FREE, HEAP_LEFT, HELPER, HELPER_CRC, HELPER_FREE, HW_VERSION, MALLOC, OWN, PANEL, STATE_PTR, TOUCH, VERSION_AT, type CardCall } from "../src/map.js";
+import { ADDON, ADDON_SIG, FAT, FREE, HEAP_LEFT, HELPER, HELPER_CRC, HELPER_GUARDED, HW_VERSION, MALLOC, OWN, PANEL, STATE_PTR, TOUCH, VERSION_AT, type CardCall } from "../src/map.js";
 import { PING, UnitMemory } from "../src/memory.js";
 import { crc32, decode, encode, u32le } from "../src/protocol.js";
 
@@ -66,7 +66,7 @@ export class FakeUnit implements Port {
     if (target === MALLOC) return this.lent ? 0 : ((this.lent = true), LENT);
     if (target === FREE) return a0 === LENT ? ((this.lent = false), 0) : 1;
     if (target === PANEL || target === TOUCH) return 0;
-    if (![HELPER, HELPER_FREE].some((h) => !Buffer.compare(Buffer.from(this.get(LENT, h.length)), Buffer.from(h)))) throw new Error("the helper isn't there: this would have crashed the unit");
+    if (![HELPER, HELPER_GUARDED].some((h) => !Buffer.compare(Buffer.from(this.get(LENT, h.length)), Buffer.from(h)))) throw new Error("the helper isn't there: this would have crashed the unit");
     if (target === LENT + HELPER_CRC) return crc32(this.get(a0, a1));
     if (target === LENT) {
       const w = Array.from({ length: 5 }, (_, i) => u32le(this.get(a0 + 4 * i, 4)));
