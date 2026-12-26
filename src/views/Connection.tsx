@@ -10,6 +10,12 @@ import { Live } from "./SysEx.js";
 
 /** The owner's choice of ports, with a word on which one is likely. */
 export function Ports({ app }: { app: App }) {
+  // The kit tells of the chosen ports only. A lead that is pulled to see which port is its own must be seen to go, whichever is chosen
+  const [, again] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const t = setInterval(() => again(0), 500);
+    return () => clearInterval(t);
+  }, []);
   if (!app.ports) return null;
   const none = !app.ports.ports("output").length || !app.ports.ports("input").length;
   return (

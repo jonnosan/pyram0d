@@ -197,19 +197,25 @@ it("the owner's word about a card can be taken back, and goes with the unit it w
   b.start("back", "reader");
   const j = b.journey!;
   const all = () => { for (const t of j.step.ticks ?? []) j.tick(t.id, true); };
-  const word = () => OF_THE_CARD.map((id) => j.ticked(id));
+  const word = () => OF_THE_CARD.map((id) => j.ticked(id)); // less than 4 GB on it; a small card; or a formatted one
   all();
-  expect(word()).toEqual([true, true]);
-  j.tick("low", false);
-  expect([word(), j.next()]).toEqual([[true, false], false]);
+  expect([j.next(), j.at]).toEqual([true, "ready"]);
   all();
+  j.tick("small", true);
+  expect(word()).toEqual([true, true, false]);
+  j.tick("under4gb", false);
+  expect([word(), j.next()]).toEqual([[false, true, false], false]);
+  all();
+  j.tick("fresh", true); // one or the other
+  expect(word()).toEqual([true, false, true]);
   expect(j.next()).toBe(true);
   ears.forEach((f) => f()); // something else changed in the page
-  expect(word()).toEqual([true, true]);
+  expect(word()).toEqual([true, false, true]);
   another();
-  expect([word(), j.at, j.ticked("copied")]).toEqual([[false, false], "before", true]);
+  expect([word(), j.at, j.ticked("copied")]).toEqual([[false, false, false], "ready", true]);
   // from the step where it is flashed the unit comes and goes, and nobody is asked again, unless they go back
   all();
+  j.tick("small", true);
   j.next();
   await j.pick(demoStock());
   j.next();
@@ -218,9 +224,26 @@ it("the owner's word about a card can be taken back, and goes with the unit it w
   j.tick("cardback", true);
   expect(j.next()).toBe(true);
   another();
-  expect([word(), j.at]).toEqual([[true, true], "flash"]);
+  expect([word(), j.at]).toEqual([[true, true, false], "flash"]);
   j.back();
-  expect([word(), j.at]).toEqual([[false, false], "before"]);
+  expect([word(), j.at]).toEqual([[false, false, false], "ready"]);
+});
+
+it("from the demo unit to the first step for one's own Pyramid: the demo goes, unless it is at work", async () => {
+  const m = model({});
+  m.startDemo({ instant: true });
+  await until(() => m.unit?.info);
+  const b = bench(m);
+  b.start("back", "usb");
+  let end: (() => void) | null = null;
+  const job = m.card!.use("Something long", () => new Promise<void>((ok) => (end = ok)));
+  await until(() => end);
+  expect([b.startOwn(), m.unit?.kind]).toEqual(["Wait until this has ended: Something long.", "demo"]);
+  end!();
+  await job;
+  expect(b.startOwn()).toBeNull();
+  expect([m.demo, m.unit, m.tab, b.demo, b.journey?.route, b.journey?.at]).toEqual([null, null, "Firmware", false, "install", "fit"]);
+  expect(b.said).toContain("own Pyramid");
 });
 
 it("a key that stays held is named wherever one is in the page", async () => {

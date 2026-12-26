@@ -90,6 +90,9 @@ export class Journey {
   get step(): Step {
     return this.steps.find((s) => s.id === this.at)!;
   }
+  get last() {
+    return this.at === this.steps[this.steps.length - 1]?.id;
+  }
   /** While this is true the tab should warn before it is closed and keep the screen awake. */
   get running() {
     return this.put.is === "running" || this.onCard.is === "running";
@@ -111,7 +114,7 @@ export class Journey {
     const at = (id: StepId) => this.steps.findIndex((s) => s.id === id);
     if (!this.other || this.running || at(this.at) >= at("flash")) return;
     this.other = false;
-    const asked = this.steps.find((s) => s.ticks?.some((t) => OF_THE_CARD.includes(t.id) && this.ticks.has(t.id)));
+    const asked = this.steps.find((s) => [...(s.ticks ?? []), ...(s.oneOf ?? [])].some((t) => OF_THE_CARD.includes(t.id) && this.ticks.has(t.id)));
     for (const id of OF_THE_CARD) this.ticks.delete(id);
     if (asked && at(this.at) > at(asked.id)) this.at = asked.id;
   }
@@ -207,9 +210,22 @@ export class Journey {
     this.file = file;
     this.tell();
   }
+  /** A file that wasn't opened, and why. */
+  cantTake(why: string) {
+    if (this.running) return;
+    this.turn++;
+    this.image = this.stock = null;
+    this.forgetAfterFile();
+    this.file = { is: "bad", why };
+    this.tell();
+  }
   /** The checked file, to be saved to the card with a card reader. Null while something before it is missing. */
   toSave(): { name: "PyraOs.bin"; bytes: Uint8Array } | null {
     return this.via === "reader" && this.image && this.open("put") ? { name: "PyraOs.bin", bytes: new Uint8Array(this.image) } : null;
+  }
+  /** Squarp's own file, to go beside ours by hand. Null when only one file is to go on, or when ours was chosen and not made here. */
+  stockToSave(): { name: "PyraOs-stock.bin"; bytes: Uint8Array } | null {
+    return this.stock && this.toSave() && { name: "PyraOs-stock.bin", bytes: new Uint8Array(this.stock) };
   }
   /** The card in this computer, as the folder the owner chose: PyraOs.bin goes on it, and Squarp's file beside ours. `sure`: it is the card,
    *  the owner says (after `onCard` asked). */
@@ -268,12 +284,20 @@ export class Journey {
   look(name: string, bytes: Uint8Array) {
     const image = this.image;
     if (!image || this.running) return;
-    const whole = bytes.length === image.length && bytes.every((v, i) => v === image[i]);
-    this.looked = !whole
-      ? { good: false, say: bytes.length < image.length ? "The file on the card isn't whole, or is another one. Save it again, and eject the card before you pull it out." : "This is another file. Save the finished one again." }
+    const same = (a: Uint8Array) => bytes.length === a.length && bytes.every((v, i) => v === a[i]);
+    const whole = same(image);
+    this.looked = !whole && this.stock && same(this.stock)
+      ? { good: false, say: /stock/i.test(name) ? "This is Squarp's own file, your way back. Choose PyraOs.bin on the card." : "This is Squarp's own file, not the finished one: both are called PyraOs.bin. In Downloads take the newest, perhaps PyraOs (1).bin, and call it PyraOs.bin on the card." }
+      : !whole ? { good: false, say: bytes.length < image.length ? "The file on the card isn't whole, or is another one. Save it again, and eject the card before you pull it out." : "This is another file. Save the finished one again." }
       : name !== "PyraOs.bin" ? { good: false, say: `It is the right file, but it is called ${name}. Rename it to PyraOs.bin.` }
       : { good: true, say: "It is the right file, whole, and has the right name. Make sure that it isn't in a folder. Where on the card it lies the page can't see from here: that it is in the first 4 GB is your word." };
     if (whole && this.open("put")) this.saved ??= "saved";
+    this.tell();
+  }
+  /** The file on the card couldn't be opened, and why. */
+  cantLook(why: string) {
+    if (!this.image || this.running) return;
+    this.looked = { good: false, say: why };
     this.tell();
   }
   /** Over USB. Goes on after a stop; the unit's program isn't touched. */
@@ -347,7 +371,7 @@ export class Journey {
     }
     if (shows !== "ours") return no(answer === OURS ? `The page gets an answer from ${OURS}, but INFO shows another firmware. Are there two Pyramids?` : "It isn't on: the old firmware is still there, and works as before.", "still-old", "no-file", "ready-to-jump");
     if (heard.is === "not-asked" || heard.is === "asking") return no("INFO is right. Now let the page ask.");
-    if (answer === null) return no("It is on, but the page can't reach it yet.", "off-on", "no-answer");
+    if (answer === null) return no("It is on, but the page can't reach it yet.", "off-on");
     if (answer !== OURS) return no(`The page gets an answer from ${answer}, not ${OURS}. Look in SETTINGS > INFO again, and at which Pyramid is connected.`, "still-old");
     return { done: true, say: `It is on: the Pyramid says ${OURS} by itself and to this page.`, troubles: [] };
   }

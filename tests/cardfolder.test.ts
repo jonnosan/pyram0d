@@ -58,7 +58,7 @@ const same = (a: Uint8Array | undefined, b: Uint8Array) => !!a && Buffer.from(a)
 describe("the files on a card in this computer", () => {
   it("a formatted card: PyraOs.bin first, then Squarp's; what a computer leaves on a card doesn't count", async () => {
     const d = new Folder("NO NAME", { ".Spotlight-V100": OTHER, "System Volume Information": OTHER });
-    expect(await putInFolder(d, files, "PyraOs-old.bin")).toEqual({ is: "done", text: "On NO NAME, each read back right: PyraOs.bin and PyraOs-stock.bin. Now eject it before you pull it out: only then is all of it on the card." });
+    expect(await putInFolder(d, files, "PyraOs-old.bin")).toEqual({ is: "done", text: "PyraOs.bin and PyraOs-stock.bin are on NO NAME, and read back right. If you formatted the card, copy your own files back now, all but the PyraOs.bin in your copy. Then eject it before you pull it out: only then is all of it on the card." });
     expect(d.order).toEqual(["PyraOs.bin", "PyraOs-stock.bin"]);
     expect([same(d.get("PyraOs.bin"), OURS), same(d.get("PyraOs-stock.bin"), STOCK), d.on.size]).toEqual([true, true, 4]);
     // again: nothing is written twice
@@ -68,13 +68,14 @@ describe("the files on a card in this computer", () => {
   });
   it("Squarp's file there as PYRAOS.BIN: it is kept as PyraOs-stock.bin before ours takes its place", async () => {
     const d = new Folder("CARD", { "PYRAOS.BIN": STOCK, PYRA_SONG: OTHER });
-    expect((await putInFolder(d, files, "PyraOs-old.bin", true)).is).toBe("done");
+    const r = await putInFolder(d, files, "PyraOs-old.bin", true);
+    expect(r).toEqual({ is: "done", text: "PyraOs.bin and PyraOs-stock.bin are on CARD, and read back right. Now eject it before you pull it out: only then is all of it on the card." }); // nothing to copy back
     expect([d.order, same(d.get("PyraOs.bin"), OURS), same(d.get("PyraOs-stock.bin"), STOCK)]).toEqual([["PyraOs-stock.bin", "PyraOs.bin"], true, true]);
   });
   it("something else under any of the names is kept, and never written over", async () => {
     const d = new Folder("CARD", { "PyraOs.bin": OTHER, "PyraOs-stock.bin": bytes(5, 1), "PyraOs-old.bin": bytes(6, 1) });
     const r = await putInFolder(d, files, "PyraOs-old.bin", true);
-    expect(r).toMatchObject({ is: "done", text: expect.stringContaining("PyraOs.bin and PyraOs-stock2.bin. The PyraOs.bin that was there is kept as PyraOs-old2.bin.") });
+    expect(r).toMatchObject({ is: "done", text: expect.stringContaining("PyraOs.bin and PyraOs-stock2.bin are on CARD, and read back right. The PyraOs.bin that was there is kept as PyraOs-old2.bin.") });
     expect([same(d.get("PyraOs-old2.bin"), OTHER), d.get("PyraOs-stock.bin")!.length, d.get("PyraOs-old.bin")!.length, same(d.get("PyraOs-stock2.bin"), STOCK)]).toEqual([true, 5, 6, true]);
   });
   it("what may be a folder on the computer, a copy of the card or an empty one: asks, and writes nothing; a folder on the card is refused", async () => {

@@ -1,6 +1,9 @@
 /** The way there and back as a visitor goes it, on the demo's files. */
 import { beforeAll, describe, expect, it } from "vitest";
 import { CardError, featuresOf, type Installer, type UnitInfo } from "../src/contracts.js";
+import { putInFolder } from "../src/firmware/cardfolder.js";
+import { folderOf } from "../src/firmware/democard.js";
+import { STARTS } from "../src/firmware/guide.js";
 import { demoPatch, demoPatcher, demoStock, Journey, LIMITS, newJourney, SHOWS, stepsOf, TRIED, TROUBLES, waysFor, type Route, type Via } from "../src/firmware/index.js";
 
 const stock = demoStock();
@@ -53,6 +56,14 @@ describe("the words", () => {
     expect(new Set(TROUBLES.map((t) => t.id)).size).toBe(TROUBLES.length);
     for (const t of TROUBLES) expect(t.try.length, t.id).toBeGreaterThan(0);
     expect(TROUBLES.filter((t) => t.start).length).toBeGreaterThan(3);
+    expect([...STARTS].sort()).toEqual(TROUBLES.filter((t) => t.start).map((t) => t.id).sort());
+    expect(STARTS.slice(0, 2)).toEqual(["dark", "ready-to-jump"]);
+  });
+  it("USB goes on before the photos are taken, and is ON afterwards whatever they show", () => {
+    const list = stepsOf("install", "reader")!.find((s) => s.id === "usb")!.list!, after = stepsOf("install", "reader")!.find((s) => s.id === "flash")!.list!;
+    expect(list.findIndex((t) => t.includes("photos"))).toBeGreaterThan(list.findIndex((t) => t.includes("USB to ON")));
+    expect(after.findIndex((t) => /MISC > USB to ON whatever they show/.test(t))).toBe(after.length - 2);
+    expect(after[after.length - 1]).toMatch(/switch off and on once more/);
   });
 });
 
@@ -102,7 +113,7 @@ describe("the steps", () => {
   it("back isn't offered the file before the 4 GB question is answered", async () => {
     const j = newJourney("back", "reader", true);
     await j.pick(stock);
-    j.tick("copied", true), j.tick("noted", true), j.tick("risk", true), j.tick("low", true);
+    j.tick("copied", true), j.tick("noted", true), j.tick("risk", true), j.tick("fresh", true);
     expect(j.toSave()).toBeNull();
     j.tick("under4gb", true);
     expect(Buffer.from(j.toSave()!.bytes).equals(Buffer.from(stock))).toBe(true);
@@ -139,6 +150,37 @@ describe("the steps", () => {
     j.look("PyraOs.bin", ours);
     expect(j.next()).toBe(true);
   });
+  it("Squarp's own file on the card is called that, and not half of ours", async () => {
+    const j = newJourney("install", "reader", true);
+    await walkTo(j, "put");
+    j.look("PyraOs.bin", stock);
+    expect(j.looked).toMatchObject({ good: false, say: expect.stringMatching(/Squarp's own file, not the finished one.*PyraOs \(1\)\.bin/) });
+    j.look("PyraOs-stock.bin", stock);
+    expect(j.looked).toMatchObject({ good: false, say: expect.stringContaining("your way back") });
+    expect(j.next()).toBe(false);
+  });
+  it("by hand both files are given out; Squarp's only where ours was made from it", async () => {
+    const j = newJourney("install", "reader", true);
+    await j.pick(stock);
+    expect(j.stockToSave()).toBeNull(); // what comes before isn't done
+    await walkTo(j, "put");
+    expect(j.stockToSave()!.name).toBe("PyraOs-stock.bin");
+    expect(Buffer.from(j.stockToSave()!.bytes).equals(Buffer.from(stock))).toBe(true);
+    await j.pick(ours);
+    expect([j.toSave()?.name, j.stockToSave()]).toEqual(["PyraOs.bin", null]);
+    const b = newJourney("back", "reader", true);
+    await walkTo(b, "put");
+    expect([b.toSave()?.name, b.stockToSave()]).toEqual(["PyraOs.bin", null]);
+  });
+  it("a file that wasn't opened is refused with its own reason, and an answer still on its way doesn't come after it", async () => {
+    const j = newJourney("install", "reader", true), late = j.pick(stock);
+    j.cantTake("This file has 4,100 KB");
+    await late;
+    expect(j.file).toEqual({ is: "bad", why: "This file has 4,100 KB" });
+    await walkTo(j, "put");
+    j.cantLook("too large");
+    expect([j.looked, j.next()]).toEqual([{ good: false, say: "too large" }, false]);
+  });
   it("isn't passed on the owner's tick alone: the page looks, or the owner says that it can't", async () => {
     const k = newJourney("install", "reader", true);
     await walkTo(k, "put");
@@ -158,10 +200,15 @@ describe("the steps", () => {
   it("with a card reader the owner says where the file will lie, before the file is given; over USB the page measures and asks nothing", () => {
     for (const [r, v] of WAYS) {
       const steps = stepsOf(r, v)!, put = steps.findIndex((s) => s.id === "put");
-      const asked = steps.findIndex((s) => s.ticks?.some((t) => t.id === "low")), little = steps.findIndex((s) => s.ticks?.some((t) => t.id === "under4gb"));
+      const asked = steps.findIndex((s) => s.oneOf?.map((t) => t.id).join() === "small,fresh"), little = steps.findIndex((s) => s.ticks?.some((t) => t.id === "under4gb"));
       if (v === "usb") expect([asked, little], `${r} ${v}`).toEqual([-1, -1]);
       else {
         expect(asked >= 0 && asked < put, `${r} ${v}`).toBe(true);
+        // formatting erases the card: whoever works from the top has been asked for a copy in a step before
+        const copied = steps.findIndex((s) => [...(s.ticks ?? []), ...(s.oneOf ?? [])].some((t) => t.id === "copied"));
+        expect(copied >= 0 && copied < asked, `${r} ${v}`).toBe(true);
+        expect(steps.slice(0, asked).some((s) => /format it \(FAT32\)/.test(JSON.stringify(s))), `${r} ${v}`).toBe(false);
+        expect([steps[asked]!.mac, steps[asked]!.windows].every((w) => w?.includes("To format"))).toBe(true);
         expect(steps[asked]!.text.join(" ")).toMatch(/power-on reads right only in the first 4 GB.*whatever firmware is on.*format it \(FAT32\)/);
         expect(little >= 0, r).toBe(r !== "install"); // Squarp's firmware needs all of it low
         if (little >= 0) expect([steps[little]!.mac, steps[little]!.windows].every((w) => w?.includes("Used"))).toBe(true);
@@ -172,9 +219,20 @@ describe("the steps", () => {
     const j = newJourney("install", "reader", true);
     await walkTo(j, "backup");
     expect(j.next()).toBe(false);
-    j.tick("low", true), j.tick("copied", true), j.tick("nothing", true);
+    j.tick("copied", true), j.tick("nothing", true);
     expect([j.ticked("copied"), j.ticked("nothing")]).toEqual([false, true]);
     expect(j.next()).toBe(true);
+  });
+});
+
+describe("the demo's card as a folder", () => {
+  const name = "NO NAME", files = [{ name: "PyraOs.bin", bytes: Uint8Array.of(1, 2) }, { name: "PyraOs-stock.bin", bytes: Uint8Array.of(3) }] as const;
+  it("goes through the same code as a real one, with the same questions", async () => {
+    const card = new Map([["/PYRAOS.BIN", Uint8Array.of(9)], ["/PYRA_A/core.pyr", Uint8Array.of(8)]] as [`/${string}`, Uint8Array][]);
+    expect(await putInFolder(folderOf(name, card), files, "PyraOs-old.bin")).toMatchObject({ is: "ask", text: expect.stringContaining("In it: PYRAOS.BIN, PYRA_A.") });
+    expect((await putInFolder(folderOf(name, card), files, "PyraOs-old.bin", true)).is).toBe("done");
+    expect(Object.fromEntries([...card].map(([k, v]) => [k, [...v]]))).toEqual({ "/PYRAOS.BIN": [1, 2], "/PYRA_A/core.pyr": [8], "/PyraOs-old.bin": [9], "/PyraOs-stock.bin": [3] });
+    expect((await putInFolder(folderOf("PYRA_A", new Map()), files, "x.bin")).text).toContain("a folder on the card");
   });
 });
 
@@ -236,7 +294,8 @@ describe("did it take", () => {
   it("needs the display and the answer, both", async () => {
     expect((await asked("install", "ours", "4.03-M6")).done).toBe(true);
     expect((await asked("install", "ours", undefined)).done).toBe(false);
-    expect(await asked("install", "ours", null)).toMatchObject({ done: false, troubles: ["off-on", "no-answer"] });
+    expect(await asked("install", "ours", null)).toMatchObject({ done: false, troubles: ["off-on"] });
+    expect(TROUBLES.find((t) => t.id === "off-on")!.try.join(" ")).toContain("another port"); // one list with every cause, not two that say half of it twice
     for (const v of ["4.03-M3", "4.03-M4", "4.03-M5"]) expect(await asked("install", "ours", v), v).toMatchObject({ done: false, troubles: ["still-old"] });
     expect((await asked("install", "older", "4.03-M6")).say).toContain("two Pyramids");
     expect((await asked("install", "stock", null)).troubles[0]).toBe("still-old");

@@ -44,6 +44,7 @@ delete window.showSaveFilePicker; Window.prototype.showSaveFilePicker && delete 
   } };
   window.portGone = (gone) => { input.state = output.state = gone ? 'disconnected' : 'connected'; states.forEach((f) => f({})) };
   const access = { inputs: new Map([['i1', input]]), outputs: new Map([['o1', output]]), addEventListener: (_, f) => states.add(f), removeEventListener: (_, f) => states.delete(f) };
+  window.otherPort = (there) => { for (const [m, id] of [[access.inputs, 'i2'], [access.outputs, 'o2']]) there ? m.set(id, { ...(id === 'i2' ? input : output), id, name: 'The other lead' }) : m.delete(id); states.forEach((f) => f({})) };
   Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => { if (window.fakeMidi === 'refused') throw new DOMException('no', 'NotAllowedError'); return access } });
 })();
 """
@@ -583,6 +584,9 @@ def to_put(v, stock=False):
     p = v.p
     while not p.locator("#at-file.here").count():
         check(f"{v.text('.here > b')}: Next waits for the ticks", p.locator("#step-next").is_disabled()) if p.locator(".step-body > .tick").count() else None
+        if p.locator("#at-ready.here").count():
+            check("the card is asked about only after its copy, with how to format it in sight", p.locator("#at-backup.done, #at-before.done, #at-see.done").count() == 1 and p.locator(".step-body > details[open]").count() == 2)
+            v.shot("fw-ready")
         v.tick_all()
         v.next()
     p.click("#demo-file-bad")
@@ -614,6 +618,47 @@ def install(v):
     check("the steps are labelled until this file went on our own unit by them, and say what an update erases", "UNTESTED" in v.text("#way") and "erases the saved SETTINGS" in v.text("#way"))
     v.shot("fw-1")
     to_put(v)
+    # the card, as the browser would let it be chosen: a folder on it, a copy of it, and then the card itself
+    check("the demo's step has the button that its words name", "press Choose the card" in v.text(".step-body") and p.locator("#card-choose").is_enabled())
+    p.click("#card-choose")
+    v.wait("#demo-folders")
+    v.shot("fw-demo-choose")
+    p.click("#demo-folder-folder")
+    check(f"a folder on the card: {v.text('#card-state')[:60]}", "is a folder on the card" in v.text("#card-state") and p.locator("#step-next").is_disabled())
+    p.click("#card-choose")
+    p.click("#demo-folder-copy")
+    v.wait("#card-sure")
+    check(f"a copy on the computer: {v.text('#card-state')[:70]}", "Pyramid copy the card itself" in v.text("#card-state"))
+    p.click("#card-choose")
+    p.click("#demo-folder-card")
+    v.wait("#card-sure")
+    p.click("#card-sure")
+    v.wait("#card-state .good")
+    check(f"the card: {v.text('#card-state')[:90]}", "PyraOs.bin and PyraOs-stock.bin are on NO NAME" in v.text("#card-state"))
+    v.shot("fw-demo-card")
+    p.check("#tick-cardback")
+    check("and Next goes on", p.locator("#step-next").is_enabled())
+    p.click("#step-back")
+    # a formatted card: the rest goes back after the two files
+    p.locator("#at-ready button").click()
+    p.click("#demo-format")
+    p.check("#tick-fresh")
+    v.next()
+    v.next()
+    p.click("#card-choose")
+    check("a formatted card has no folder to take for it", p.locator("#demo-folder-folder").count() == 0)
+    p.click("#demo-folder-card")
+    v.wait("#card-state", "It is empty")
+    p.click("#card-sure")
+    v.wait("#card-state .good", "copy your own files back now")
+    p.click("#demo-copy-back")
+    v.until("!document.querySelector('#demo-copy-back')")
+    p.click("#step-back")
+    p.locator("#demo-file").click()
+    v.wait("#file-state code")
+    v.next()
+    p.locator("#by-hand summary").click()
+    v.shot("fw-demo-by-hand")
     p.click("#demo-put-wrong")
     v.wait("#looked.bad")
     v.tick_all()
@@ -637,6 +682,7 @@ def install(v):
     v.next()
     p.click("#ask")
     v.wait("#verdict .bad", ms=12000)
+    check("one list of what to try, not two", p.locator("#verdict .troubles tbody tr").count() == 1)
     check(f"asked too soon: {v.text('#verdict p')}", "can't reach it" in v.text("#verdict"))
     v.shot("fw-ask")
     p.click("#demo-off")
@@ -646,6 +692,7 @@ def install(v):
     check(f"after off and on once more: {v.text('#verdict')}", "4.03-M6" in v.text("#verdict"))
     v.next()
     v.shot("fw-first-light")
+    check("at the end of the practice: on to one's own Pyramid, where there can be one", p.locator("#step-own").count() == (1 if v.p.url.startswith("http") else 0))
     p.click("#to-panel")
     check("first light: the panel is live", v.until("document.querySelector('#now')?.textContent.includes('mode')"))
     v.clean()
@@ -666,7 +713,7 @@ def there_over_usb(v):
         p.click("#way-leave")
     p.click("#practise-update")
     v.wait("#way-update-usb").click()
-    check("over USB the update asks nothing about 4 GB, and says that the page looks", p.locator("#tick-under4gb, #tick-low").count() == 0 and "looks for itself" in v.text("#way"))
+    check("over USB the update asks nothing about 4 GB, and says that the page looks", p.locator("#tick-under4gb, #tick-small, #tick-fresh, #at-ready").count() == 0 and "looks for itself" in v.text("#way"))
     to_put(v)
     # a large card that was full once: a new file would lie past the first 4 GB
     demo_fault(v, "#fault-was-full", True)
@@ -702,7 +749,9 @@ def back(v):
     """Back to Squarp's over USB, the lead pulled on the way; then recovery with a card reader."""
     p = v.p
     v.wait("#way-back-usb").click()
-    check("before going back over USB: the page measures the card, and asks nothing about it", "measures the card itself" in v.text("#way") and p.locator("#tick-under4gb, #tick-low").count() == 0)
+    check("before going back over USB: the page measures the card, and asks nothing about it", "measures the card itself" in v.text("#way") and p.locator("#tick-under4gb, #tick-small, #tick-fresh, #at-ready").count() == 0)
+    check(f"three boxes open: {v.text('#step-missing')}", v.text("#step-missing") == "First tick the boxes above")
+    v.shot("fw-back")
     to_put(v)
     p.click("#put-start")
     v.wait("#put-state progress")
@@ -736,11 +785,17 @@ def back(v):
     p.click("#step-end")
     p.click("#way-recover-reader")
     check("recovery starts from what is seen", "READY TO JUMP" in v.text("#way .troubles"))
-    v.tick_all()
-    p.uncheck("#tick-low")
-    check("with a card reader the owner says where the file will lie, and can take it back", p.locator("#tick-under4gb").is_checked() and p.locator("#step-next").is_disabled())
+    first = v.p.locator("#way .troubles tbody tr").first
+    check(f"the table is in sight at once, one that is dark first ({first.bounding_box()['y'] - p.locator('#way').bounding_box()['y']:.0f} px down)", "stays dark" in first.inner_text() and first.bounding_box()["y"] - p.locator("#way").bounding_box()["y"] < 420)
     v.shot("fw-recover")
+    v.tick_all()
+    v.next()
+    check("more than two boxes aren't said again beside Next", len(v.text("#step-missing")) < 120)
+    v.tick_all()
+    p.uncheck("#tick-under4gb")
+    check("with a card reader the owner says how much is on the card, and can take it back", p.locator("#tick-small").is_checked() and p.locator("#step-next").is_disabled())
     to_put(v)
+    p.locator("#by-hand summary").click()
     p.click("#demo-put")
     v.tick_all()
     v.next()
@@ -827,6 +882,8 @@ def own_unit(browser):
     v.tab("start")
     p.click("#original")
     check("Show me how goes to the first step", p.locator("#at-fit.here").count() == 1 and p.locator("#practise-here").count() == 1)
+    check("and says what goes, before anything is done", "voltmeter" in v.text("#way") and "half an hour" in v.text("#way"))
+    v.shot("fw-own-1")
     while not p.locator("#at-file.here").count():
         v.tick_all()
         v.next()
@@ -834,6 +891,9 @@ def own_unit(browser):
     pick.set_input_files({"name": "PyraOs.bin", "mimeType": "application/octet-stream", "buffer": b"PK\x03\x04" + bytes(99)})
     v.wait("#file-state.bad")
     check(f"a zip instead of the file: {v.text('#file-state')[:60]}", "zip" in v.text("#file-state"))
+    pick.set_input_files({"name": "PyraOs.bin", "mimeType": "application/octet-stream", "buffer": bytes(4_100_000)})
+    v.wait("#file-state.bad", "4,100 KB")
+    check(f"one that is too large: {v.text('#file-state')}", "empty" not in v.text("#file-state"))
     if STOCK:
         pick.set_input_files(STOCK)
         v.wait("#file-state code")
@@ -853,6 +913,7 @@ def own_unit(browser):
         check(f"both files on the card, the right SHA-256 each: {sorted(on)}", on.get("PyraOs.bin") == patch["result"]["sha256"] and on.get("PyraOs-stock.bin") == patch["stock"]["sha256"] and len(on) == 3)
         check(f"it asked for the right to write: {p.evaluate('asked.mode')}", p.evaluate("asked.mode") == "readwrite")
         v.shot("fw-card")
+        check("on a card with files on it nothing is to be copied back", "formatted" not in v.text("#card-state"))
         p.check("#tick-cardback")
         check("and Next goes on", p.locator("#step-next").is_enabled())
         p.uncheck("#tick-cardback")
@@ -863,6 +924,8 @@ def own_unit(browser):
         v.wait("#file-state code")
         v.next()
         check("without that in the browser: the steps by hand are open", p.locator("#by-hand").get_attribute("open") is not None and p.locator("#card-choose").count() == 0)
+        check("and one list alone, with no word of a button that isn't there", p.locator(".step-body ol.todo").count() == 1 and "press Choose the card" not in v.text(".step-body") and v.text(".step-body").count("Eject the card") == 1)
+        v.shot("fw-by-hand")
         with p.expect_download() as d:
             p.click("#fw-save")
         made = Path(d.value.path()).read_bytes()
@@ -870,16 +933,91 @@ def own_unit(browser):
         p.check("#tick-cardback")
         check("Next waits until the page has looked", p.locator("#step-next").is_disabled())
         check(f"the real file made in the browser: {d.value.suggested_filename}, {len(made)} bytes, the right SHA-256", hashlib.sha256(made).hexdigest() == patch["result"]["sha256"])
+        with p.expect_download() as d:
+            p.click("#fw-save-stock")
+        check(f"and Squarp's own beside it: {d.value.suggested_filename}", d.value.suggested_filename == "PyraOs-stock.bin" and Path(d.value.path()).read_bytes() == Path(STOCK).read_bytes())
         look = p.locator("#fw-look + input")
+        look.set_input_files(STOCK)
+        v.wait("#looked.bad", "Squarp's own file")
+        look.set_input_files({"name": "PyraOs.bin", "mimeType": "", "buffer": bytes(4_100_000)})
+        v.wait("#looked.bad", "4,100 KB")
         look.set_input_files({"name": "PyraOs.bin.txt", "mimeType": "", "buffer": made})
         v.wait("#looked.bad")
         look.set_input_files({"name": "PyraOs.bin", "mimeType": "", "buffer": made})
         v.wait("#looked.good")
         check("the page looks at the file on the card, its name too", p.locator("#step-next").is_enabled())
         v.shot("fw-real")
+        silent_at_the_end(v)
     else:
         print("  --   the real firmware file: skipped, PYRAOS_STOCK isn't set")
     p.click("text=All ways")
+    v.end()
+
+
+def silent_at_the_end(v):
+    """Step 9 with a Pyramid that says nothing on the port that was chosen: the lists stay, and the right one can still be chosen."""
+    p = v.p
+    p.check("#tick-cardback")
+    v.next()
+    p.check("#shows-ours")
+    v.next()
+    p.evaluate("window.fakeMidi = 'silent'; otherPort(true)")
+    if p.locator("#ask-connect").count():
+        p.click("#ask-connect")
+    v.wait("#port-output")
+    p.select_option("#port-output", "o1")
+    p.select_option("#port-input", "i1")
+    v.until("!document.querySelector('#ask').disabled")
+    p.click("#ask")
+    v.wait("#verdict .bad", ms=15000)
+    check("nothing answered: the ports are still there to choose from, and another port is among the causes", p.locator("#port-output").count() == 1 and "another port" in v.text("#verdict") and p.locator("#verdict .troubles tbody tr").count() == 1)
+    v.shot("fw-ask-silent")
+    p.evaluate("otherPort(false)")
+    check("a lead that is pulled goes from the list, though it isn't the chosen one", v.until("document.querySelectorAll('#port-output option').length === 2", 3000))
+    p.evaluate("otherPort(true)")
+    v.until("document.querySelectorAll('#port-output option').length === 3", 3000)
+    p.evaluate("window.fakeMidi = '4.03-M6'")
+    p.select_option("#port-output", "o2")
+    p.select_option("#port-input", "i2")
+    v.until("document.querySelector('header').textContent.includes('4.03-M6')")
+    check("once it answers, the lists go", v.until("!document.querySelector('#ports')"))
+
+
+def demo_first(browser, width=1280, height=800):
+    """Somebody tries the demo, and then wants it on a Pyramid of their own."""
+    v = Visit(browser, SITE, width, height, f"demo-first-{width}")
+    p = v.p
+    v.shot("start")
+    p.click("#demo")
+    v.wait("#now", "mode")
+    v.tab("start")
+    p.click("#original")
+    v.wait("#at-fit.here")
+    check(f"from the demo: the first step for the own Pyramid. {v.text('#way-said')}", p.locator("#practise-here").count() == 1 and "own Pyramid" in v.text("#way-said") and "Not connected" in v.text("header"))
+    v.shot("own-after-demo")
+    p.click("#practise-here")
+    v.wait("#at-fit.here")
+    v.tick_all()
+    v.next()
+    v.tab("start")
+    p.click("#original")
+    check(f"half-way on the demo: it asks. {v.text('#half-way p')}", p.locator("#half-way").count() == 1 and "Demo unit" in v.text("header"))
+    v.shot("half-way")
+    p.click("#half-demo")
+    check("and the demo's steps are where they were", p.locator("#at-risk.here").count() == 1)
+    v.tab("start")
+    p.click("#original")
+    p.click("#half-own")
+    v.wait("#at-fit.here")
+    check("or it goes over", p.locator("#practise-here").count() == 1)
+    p.click("#way-leave")
+    v.shot("fw-ways")
+    v.tab("start")
+    p.click("#demo")
+    v.wait("#now", "mode")
+    v.tab("firmware")
+    p.click("#way-own")
+    check("from the demo's ways too", p.locator("#at-fit.here").count() == 1 and p.locator("#practise-here").count() == 1)
     v.end()
 
 
@@ -929,6 +1067,8 @@ RUNS = {
     "site-768": lambda b: walk(b, SITE, 1366, 768, "site-768", whole=False),
     "single-1280": lambda b: walk(b, (ROOT / "dist/pyram0d-demo.html").as_uri(), 1280, 860, "single-1280"),
     "own": own_unit,
+    "demo-first": demo_first,
+    "demo-first-390": lambda b: demo_first(b, 390, 844),
     "no-midi": no_midi,
 }
 with sync_playwright() as pw:
