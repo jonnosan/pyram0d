@@ -19,7 +19,7 @@ in headless Chrome at 1280 and 390 px. **On our Pyramid** (25 Dec 2026) W6, W7, 
 | W3 | Getting the firmware on | demo | rows B1 to B8 |
 | W4 | Going back, and recovery | demo | with a card reader and over USB (there the page measures the card first); recovery begins with the table of what the owner sees. **Gap:** no Pyramid has gone back yet |
 | W5 | Every feature of the firmware | demo | panel, card, instrument names, SYX folder, sending and catching SysEx. **Gap:** sending to USB isn't offered, with the reason beside it; the Pyramid's own page does it. **Gap:** which Pyramid memory is free isn't asked before Listen: when there is too little, the Pyramid says so and the page repeats it |
-| W6 | The front panel, live | part | screen, 35 lights, all keys and encoders; a press on the unit is seen within a second. **Gaps:** the panel is on its own tab and not on top of every view, as in the agreed mock-up; REC's own light colour isn't known; the touchpad's effect was never seen on a unit |
+| W6 | The front panel, live | part | screen, 35 lights, all keys and encoders; a press on the unit is seen within a second. **Gaps:** the panel is on its own tab and not on top of every view, as in the agreed mock-up (under 820 px the screen and DATA stay in sight while the keys go by); REC's own light colour isn't known; the touchpad's effect was never seen on a unit |
 | W7 | Your data as files | part | projects and the whole card as zips, a project back, definition and .syx files both ways. **Gaps:** the unit's settings and CV tuning can't be read; a whole backup goes back only with a card reader. A file in the SYX folder is removed as a project is: its copy first. **Gap:** not one whose name has letters that the page can't send; it says so |
 | W8 | Help, with credits | demo | rows H1 to H9 |
 | W9 | MIDI log | demo | rows L1 to L5 |
@@ -55,7 +55,7 @@ in headless Chrome at 1280 and 390 px. **On our Pyramid** (25 Dec 2026) W6, W7, 
 | ID | Section | State | What is missing |
 |---|---|---|---|
 | H1 | Start | demo | Firefox is said to be untested, and is |
-| H2 | Controls | demo | |
+| H2 | Controls | demo | and what each button does, as a list and as tooltips. From Squarp's guide, the 4.03 code and an emulator: not every one was tried on a unit |
 | H3 | The Pyramid with our firmware | demo | |
 | H4 | Firmware | demo | in one section with H3 |
 | H5 | Limits | demo | |
@@ -86,7 +86,9 @@ in headless Chrome at 1280 and 390 px. **On our Pyramid** (25 Dec 2026) W6, W7, 
 | A4 | Held keys are let go | built | what stays held is named in the header on every tab, with a button to let go. A release that couldn't go out is sent when the unit answers again, however often it falls silent (demo unit). On closing the tab, also the keys whose release is still on its way: the code is there, not tried in a browser. **Gap:** closed in the moment after a longer silence, before the page has read the version again, it sends nothing. **Gap:** 2ND latched while the link is already silent shows as held though nothing was sent, until it is pressed again (the drawn panel takes no pointer then). **Gap:** 2ND latched at the moment the tab goes, in a browser that keeps the page to come back to: it may go down after its release |
 | A5 | One tab at a time, no change of port by itself | demo | |
 | A6 | No raw poke or call | built | `src/fence.ts` and its tests |
-| A7 | 390 px, a low window, the keyboard, a clean console | demo | the focus goes with the firmware steps; the smallest print on the panel is 10.5 px. Of the drawn controls only one key was worked by keyboard alone |
+| A7 | 390 px, a low window, the keyboard, a clean console | demo | the focus goes with the firmware steps; the smallest print on the panel is 10.5 px. Of the drawn controls only one key was worked by keyboard alone. After a card job the focus goes back to where it was, and a question before removing has it. No real screen reader was tried |
+| A11 | Tabs have addresses, and Back | demo | `#card`, `#help-nothing` and so on. While a unit is connected Back never leaves the page. **Gap:** tried by script; a browser may skip an entry that was made without a click, so Back by hand, on Android above all, has still to be seen |
+| A12 | Names not kept yet | demo | the browser asks before a reload while an instrument name is neither on the card nor on the computer |
 | A8 | Works on a phone | open | touch is only Chrome's imitation of it |
 
 ## Before a real unit
