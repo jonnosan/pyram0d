@@ -19,10 +19,10 @@ export type Via = "reader" | "usb";
 export const triedOf = (route: Route, via: Via) => TRIALS[route === "back" && via === "reader" ? "backReader" : route].state;
 export { labelOf };
 /** Only over USB has our own Pyramid gone back, and only from M4. */
-export const GONE = "We have taken our own Pyramid, an MK1, from our 4.03-M4 back to Squarp's firmware with this page, over USB as here; not yet from a later version. What you do is at your own risk.";
-export const GONE_READER = "We have taken our own Pyramid back to Squarp's firmware with this page over USB only. With a card reader, as here, we have gone through the steps on the demo unit, not yet on a Pyramid. What you do is at your own risk.";
+export const GONE = "We have taken our own Pyramid, an MK1, from our 4.03-M6 back to Squarp's firmware with this page, over USB as here. What you do is at your own risk.";
+export const GONE_READER = "We have taken our own Pyramid, an MK1, from our 4.03-M6 back to Squarp's firmware with this page and a card reader, as here. What you do is at your own risk.";
 /** Of 4.03-M6: the way is the one that M4 went, the file isn't. */
-export const NEW_FILE_WORDS = "4.03-M6 runs on our own Pyramid, an MK1, but we didn't put it on with this page. An earlier one, 4.03-M4, we did, with a card reader as here (some of the steps have been reworked since), and we went back from it over USB. What you do is at your own risk.";
+export const NEW_FILE_WORDS = "We have put 4.03-M6 on our own Pyramid, an MK1, with this page: over Squarp's 4.03 with a card reader, and over our 4.03-M5 by USB. We went back from it both ways too. What you do is at your own risk.";
 /** What an update takes with it, whoever's file it is. */
 export const ERASES = "Every firmware update erases the saved SETTINGS, the saved track names and channels, and the tuning of the CV outputs, also one with Squarp's own file. That is how the part that takes the file works; we read it in its code.";
 const CV = "Do you use the CV outputs? Then they have to be tuned again afterwards, with a voltmeter, as the Pyramid's manual describes.";
@@ -431,8 +431,8 @@ export const TROUBLES: readonly Trouble[] = [
   {
     id: "ready-to-jump",
     see: "It stops at READY TO JUMP, with a line that starts with JUMPING TO",
-    try: ["Copy the card to the computer, format it (FAT32), and put only PyraOs.bin on it. Then again with the encoder held.", "Try another card."],
-    source: "an owner",
+    try: ["Was the card out, or the power, while it updated? Put the card in, switch off, and on again with the encoder held: ours came back so.", "Copy the card to the computer, format it (FAT32), and put only PyraOs.bin on it. Then again with the encoder held.", "Try another card."],
+    source: "our unit",
     start: true,
   },
   {

@@ -24,7 +24,7 @@ export function HelpView({ app }: { app: App }) {
             <li>Our firmware must be on it. SETTINGS, INFO (hold 2ND and press FX) says PYRAM0D, or 4.03-M3; the newest is {SHOWS.ours.name}. If not, see <button class="link" onClick={() => app.go("Firmware")}>Firmware</button>.</li>
             <li>On the Pyramid hold 2ND, press FX, choose MISC and set USB to ON; then SAVE, SAVE SETTINGS. It looks at this only when it is switched on.</li>
             <li>Connect its USB socket to the computer, with a lead that carries data. No driver is needed.</li>
-            <li>Open this page in Chrome or Edge, on a computer or on Android, choose Connect, and allow MIDI. Then choose the Pyramid for both directions. Firefox may work and is untested.</li>
+            <li>Open this page in Chrome or Edge, on a computer or on Android, or in Firefox on a computer. Choose Connect, and allow MIDI: Firefox asks to add a permission for this page. Then choose the Pyramid for both directions. The page can't write to a card in the computer in Firefox: there you copy the firmware files yourself.</li>
           </ol>
           <p><b>First things to do:</b> press LIVE and look at the screen; press PLAY and watch the lights; on the Card tab save the whole card to your computer.</p>
         </section>

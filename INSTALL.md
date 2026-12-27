@@ -7,8 +7,6 @@ Squarp's file: <https://squarp.net/legacy/pyramid/firmware/>. Not made, checked 
 
 ## Putting it on a Pyramid with its original firmware
 
-**UNTESTED ON A UNIT**
-
 ### 1. Is this for you?
 
 For a Squarp Pyramid that runs PyraOS 4.03, the last version Squarp made. Not for a Hapax, a Hermod or any other box.
@@ -36,7 +34,7 @@ Before you go on:
 
 ### 2. What can go wrong
 
-4.03-M6 runs on our own Pyramid, an MK1, but we didn't put it on with this page. An earlier one, 4.03-M4, we did, with a card reader as here (some of the steps have been reworked since), and we went back from it over USB. What you do is at your own risk.
+We have put 4.03-M6 on our own Pyramid, an MK1, with this page: over Squarp's 4.03 with a card reader, and over our 4.03-M5 by USB. We went back from it both ways too. What you do is at your own risk.
 
 What is replaced is the Pyramid's own program, and with it the saved settings and the CV tuning go. It happens only when you switch on with the big encoder held down. The part that does this at power-on is not in the file and is never changed by it. So a program that doesn't start can always be replaced in the same way, with ours or with Squarp's.
 
@@ -153,8 +151,6 @@ If something that sounds is connected, turn it down first.
 
 ## Updating from 4.03-M3, M4 or M5, over USB
 
-**UNTESTED ON A UNIT**
-
 ### 1. Is this for you?
 
 For a Pyramid that already has our firmware, 4.03-M3, M4 or M5, and is connected to this page. This puts 4.03-M6 on.
@@ -247,8 +243,6 @@ If something that sounds is connected, turn it down first.
 
 ## Going back to Squarp's firmware, with a card reader
 
-**UNTESTED ON A UNIT**
-
 ### 1. Before you go back
 
 Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before. What goes is this page, which can no longer see or reach the Pyramid, and with it sending and catching SysEx.
@@ -259,7 +253,7 @@ Do you use the CV outputs? Then they have to be tuned again afterwards, with a v
 
 Copy the card to the computer first, in a card reader or over USB with the Card tab.
 
-We have taken our own Pyramid back to Squarp's firmware with this page over USB only. With a card reader, as here, we have gone through the steps on the demo unit, not yet on a Pyramid. What you do is at your own risk.
+We have taken our own Pyramid, an MK1, from our 4.03-M6 back to Squarp's firmware with this page and a card reader, as here. What you do is at your own risk.
 
 Before you go on:
 
@@ -349,8 +343,6 @@ To put ours on again, start at the first step.
 
 ## Going back to Squarp's firmware, over USB
 
-**UNTESTED ON A UNIT**
-
 ### 1. Before you go back
 
 Going back gives you Squarp's firmware exactly as it was. Projects saved with ours load as before. What goes is this page, which can no longer see or reach the Pyramid, and with it sending and catching SysEx.
@@ -361,7 +353,7 @@ Do you use the CV outputs? Then they have to be tuned again afterwards, with a v
 
 Copy the card to the computer first, in a card reader or over USB with the Card tab.
 
-We have taken our own Pyramid, an MK1, from our 4.03-M4 back to Squarp's firmware with this page, over USB as here; not yet from a later version. What you do is at your own risk.
+We have taken our own Pyramid, an MK1, from our 4.03-M6 back to Squarp's firmware with this page, over USB as here. What you do is at your own risk.
 
 Squarp's firmware loses its way past the first 4 GB of a card: what lies there it reads and writes in the wrong place, at the start of the card. Ours doesn't. So the page measures the card itself before it changes anything: it stops when there are more than 3.5 GB on it, when anything at all lies past the first 4 GB, or when Squarp's file wouldn't lie in them, where it can be read at power-on. Then it says what to do. On a card of 16 GB the look takes a minute or two, on a larger one longer.
 
@@ -409,8 +401,6 @@ Load a project and play it. PyraOs.bin can stay on the card: it is used only whe
 To put ours on again, start at the first step.
 
 ## It doesn't start any more
-
-**UNTESTED ON A UNIT**
 
 ### 1. What do you see?
 
@@ -517,7 +507,7 @@ To put ours on again, start at the first step.
 | N2 | INFO still shows the old firmware: the update didn't start | 1. Switch off, hold the big encoder down first, then switch on, and keep holding.<br>2. Look at the file: exactly PyraOs.bin, in the card itself and not in a folder.<br>3. Look at the card: FAT32 and not exFAT.<br>4. Copy the card, format it (FAT32), and put only PyraOs.bin on it. Or try another card. | from Squarp's own instructions |
 | N3 | The page says that nothing answers | 1. Look in SETTINGS > INFO (hold 2ND and press FX). Without PYRAM0D or M3 there, it is Squarp's firmware, which doesn't answer.<br>2. USB may have been OFF at power-on: set it to ON, choose SAVE SETTINGS, and switch off and on.<br>3. Use Chrome or Edge, and allow MIDI when it asks.<br>4. Try another lead, straight to the computer. | read from the firmware, never seen |
 | N4 | The page doesn't take the file you chose | 1. Download 4.03 again from Squarp's page: every version there is called PyraOs.bin.<br>2. Choose the file as it was downloaded, not one that a program has opened and saved. | read from the firmware, never seen |
-| N5 | It stops at READY TO JUMP, with a line that starts with JUMPING TO | 1. Copy the card to the computer, format it (FAT32), and put only PyraOs.bin on it. Then again with the encoder held.<br>2. Try another card. | an owner's report, not seen by us |
+| N5 | It stops at READY TO JUMP, with a line that starts with JUMPING TO | 1. Was the card out, or the power, while it updated? Put the card in, switch off, and on again with the encoder held: ours came back so.<br>2. Copy the card to the computer, format it (FAT32), and put only PyraOs.bin on it. Then again with the encoder held.<br>3. Try another card. | seen on our own Pyramid |
 | N6 | It says that it finds no card or no PyraOs | 1. Push the card in until it clicks.<br>2. Look at the name: exactly PyraOs.bin, not in a folder.<br>3. Try another card, of 4 GB or less. Or copy this one to the computer, and only then format it as FAT32. | read from the firmware, never seen |
 | N7 | It says ERASE ERROR or FLASH ERROR | 1. Switch off, and on again with the encoder held.<br>2. Use the power supply and not a USB port for it.<br>3. Try Squarp's own file. | read from the firmware, never seen |
 | N8 | The display stays dark, or it stays on its first picture | 1. Put Squarp's PyraOs.bin on another card, of 4 GB or less, and switch on with the encoder held. With no other card: copy this one to the computer first, then format it (FAT32) and put only that file on it.<br>2. Try another power supply.<br>3. If the display stays dark with the encoder held too, the update isn't what is in the way: one owner had that, and no cause was found. It may need a repair. | an owner's report, not seen by us |

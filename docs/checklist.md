@@ -54,7 +54,7 @@ in headless Chrome at 1280 and 390 px. **On our Pyramid** (25 Dec 2026) W6, W7, 
 
 | ID | Section | State | What is missing |
 |---|---|---|---|
-| H1 | Start | demo | Firefox is said to be untested, and is |
+| H1 | Start | demo | Firefox was used on our unit on 27 Dec 2026, with its permission given by a setting and not by its own window |
 | H2 | Controls | demo | and what each button does, as a list and as tooltips. From Squarp's guide, the 4.03 code and an emulator: not every one was tried on a unit |
 | H3 | The Pyramid with our firmware | demo | |
 | H4 | Firmware | demo | in one section with H3 |

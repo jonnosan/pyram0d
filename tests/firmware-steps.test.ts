@@ -52,15 +52,14 @@ describe("the words", () => {
     expect(LIMITS[0]!.text).toContain("don't press SAVE again");
     expect(LIMITS[1]!.text).toContain("load again and don't save");
   });
-  it("carry the label on every way that our own unit has not gone", () => {
-    for (const [r, v] of WAYS) expect(newJourney(r, v, false).label, `${r} ${v}`).toBe("UNTESTED ON A UNIT"); // as tried.ts has it: also back over USB, since the card work under it was changed
-    expect(new Set(WAYS.map(([r, v]) => triedOf(r, v)))).toEqual(new Set(["untested"]));
-    // no way says that our own unit has gone it, but the one that it has
+  it("carry no label: our own unit has gone every way, and each says so and how", () => {
+    for (const [r, v] of WAYS) expect(newJourney(r, v, false).label, `${r} ${v}`).toBeNull(); // as tried.ts has it
+    expect(new Set(WAYS.map(([r, v]) => triedOf(r, v)))).toEqual(new Set(["unit"]));
     const says = (r: Route, v: Via) => stepsOf(r, v)!.flatMap((s) => s.text).filter((t) => /We have taken our own Pyramid/.test(t));
-    expect(says("back", "usb")).toEqual([expect.stringMatching(/from our 4\.03-M4 .*over USB as here; not yet from a later version/)]);
-    expect(says("back", "reader")).toEqual([expect.stringMatching(/over USB only\. With a card reader, as here, .*not yet on a Pyramid/)]);
+    expect(says("back", "usb")).toEqual([expect.stringMatching(/from our 4\.03-M6 .*over USB as here/)]);
+    expect(says("back", "reader")).toEqual([expect.stringMatching(/from our 4\.03-M6 .*a card reader, as here/)]);
     for (const [r, v] of [["install", "reader"], ["update", "usb"], ["recover", "reader"]] as const) expect(says(r, v), r).toEqual([]);
-    expect(JSON.stringify(stepsOf("install", "reader"))).toContain("we went back from it over USB");
+    expect(JSON.stringify(stepsOf("install", "reader"))).toContain("over Squarp's 4.03 with a card reader, and over our 4.03-M5 by USB");
     for (const [r, v] of WAYS) expect(JSON.stringify(stepsOf(r, v)), r).toContain("at your own risk");
   });
   it("have each trouble once, with something to try", () => {

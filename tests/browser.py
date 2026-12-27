@@ -588,7 +588,8 @@ def help_page(v):
     check("one limit about SAVE/LOAD, with what M3 and M4 can't do", len(limits) == 1 and "could spoil files" in limits[0] and "LIVE closes it" in limits[0])
     clock = v.text("#help-clock")
     check("clock while it is stopped: refused with every version, and which setting to change", all(w in clock for w in ("every version", "A, B or USB", "SYNC STOP to MUTE CLOCK")))
-    check("what was tried: neither way back since the card work was changed", [r.split("\t")[1].strip() for r in v.p.locator("#help-tried tbody tr").all_inner_texts() if r.startswith("Going back")] == ["no", "no"])
+    tried = [r.split("\t") for r in v.p.locator("#help-tried tbody tr").all_inner_texts()]
+    check("what was tried on our unit: all but the models we don't have", [r[0].strip() for r in tried if r[1].strip() != "yes"] == ["MK2 and MK3"])
     check("help: all sections, and not made by Squarp", "Not made, checked or endorsed by Squarp" in v.text("#help-credits"))
     v.shot("help")
 
@@ -629,7 +630,7 @@ def install(v):
     p.click("#step-back")
     for t in p.locator(".step-body > .tick input").all():
         t.uncheck()
-    check("the steps are labelled until this file went on our own unit by them, and say what an update erases", "UNTESTED" in v.text("#way") and "erases the saved SETTINGS" in v.text("#way"))
+    check("the steps have no label since this file went on our own unit by them, and say what an update erases", "UNTESTED" not in v.text("#way") and "erases the saved SETTINGS" in v.text("#way"))
     v.shot("fw-1")
     to_put(v)
     # the card, as the browser would let it be chosen: a folder on it, a copy of it, and then the card itself
@@ -768,10 +769,10 @@ def back(v):
     """Back to Squarp's over USB, the lead pulled on the way; then recovery with a card reader."""
     p = v.p
     v.wait("#way-back-reader").click()
-    check("back with a card reader is labelled, and says that only USB was gone", "UNTESTED" in v.text("#way h2") and "over USB only" in v.text("#way"))
+    check("back with a card reader: no label, and it says that our own unit went it", "UNTESTED" not in v.text("#way h2") and "with this page and a card reader" in v.text("#way"))
     p.click("#way-leave")
     v.wait("#way-back-usb").click()
-    check("back over USB is too, since the card work was changed, and says from which version", "UNTESTED" in v.text("#way h2") and "4.03-M4 back to" in v.text("#way"))
+    check("back over USB too, and from which version", "UNTESTED" not in v.text("#way h2") and "4.03-M6 back to" in v.text("#way"))
     check("before going back over USB: the page measures the card, and asks nothing about it", "measures the card itself" in v.text("#way") and p.locator("#tick-under4gb, #tick-small, #tick-fresh, #at-ready").count() == 0)
     check(f"three boxes open: {v.text('#step-missing')}", v.text("#step-missing") == "First tick the boxes above")
     v.shot("fw-back")

@@ -37,23 +37,23 @@ The labels on the page come from the same list, `src/tried.ts`. The demo unit do
 
 | ID | Part | On a Pyramid, through this page | How it was tried so far |
 |---|---|---|---|
-| T1 | Connecting over USB, losing the unit and finding it again | yes | On our Pyramid with a lead straight to a Windows computer and to a Mac, in Chrome; on the Mac also with the lead pulled out and put back, and with a second tab taking over, 27 Dec 2026 |
+| T1 | Connecting over USB, losing the unit and finding it again | yes | On our Pyramid with a lead straight to a Windows computer and to a Mac, in Chrome; on the Mac also with the lead pulled out and put back, and with a second tab taking over, 27 Dec 2026. In Firefox 162 on the Mac the same, and the panel, SysEx and instrument names |
 | T2 | Screen, lights, buttons, pads and encoders | yes | On our Pyramid, through a MIDI interface and a studio network: every pad and encoder, most keys |
 | T3 | Touchpad | yes | On our Pyramid, through a MIDI interface and a studio network: a slide sent the two controllers assigned to X and Y |
 | T4 | Reading files and projects off the card | yes | On our Pyramid with 4.03-M6, through a studio network, 27 Dec 2026: a project, the same byte for byte as our own tool reads it |
 | T5 | Putting files and projects on the card, replacing and removing them | yes | On our Pyramid with 4.03-M6, through a studio network, 27 Dec 2026: a project put on, read back the same, and removed. Stopped and cut off in the middle: with firmware before 4.03-M5, and since then on the demo unit |
-| T6 | Instrument names | yes | On our Pyramid with 4.03-M6 and a lead straight to a Mac, in Chrome, 27 Dec 2026: an instrument made, put on, read again and removed. Its names were not looked at on the display |
+| T6 | Instrument names | yes | On our Pyramid with 4.03-M6 and a lead straight to a Mac, in Chrome, 27 Dec 2026: an instrument made, put on, read again and removed; switched on again, the Pyramid had loaded it |
 | T7 | The SYX folder | yes | On our Pyramid with 4.03-M6, through a studio network, 27 Dec 2026: a file put on and read back the same. Before that, more than 200 real .syx files looked into |
 | T8 | Sending a SysEx file from the Pyramid | yes | On our Pyramid with 4.03-M6 and a lead straight to a Mac, in Chrome, 27 Dec 2026: files of 200 to 60,000 bytes out of MIDI A and out of MIDI B, the same byte for byte at the other end of the lead, and one stopped half-way. With the page itself on MIDI IN and MIDI A: out of MIDI B, by the Pyramid's count |
 | T9 | Catching a dump | yes | On our Pyramid with 4.03-M6 and a lead straight to a Mac, in Chrome, 27 Dec 2026: dumps of 6,470 and 119,000 bytes at MIDI IN, sent by a MIDI interface, on the card and back the same byte for byte. Over USB while the page was on MIDI IN and MIDI A: the same. No synth has sent one yet |
-| T10 | Making the firmware file from Squarp's | no | 4.03-M6: off line, byte for byte the file that runs on our Pyramid. 4.03-M4 was made in the browser and put on it |
-| T11 | Putting the firmware on with a card reader | no | 4.03-M6: every step on the demo unit. 4.03-M4 on our MK1, from a Windows computer, with a freshly formatted card, by the steps as they were on 25 Dec 2026 |
-| T12 | Updating over USB | no | Every step, with failures, on the demo unit; where the file comes to lie on the card, against our firmware running in an emulator |
-| T13 | Going back to Squarp's firmware over USB | no | From 4.03-M4 on our MK1: Squarp's file put on by the page, then switched over. From 4.03-M6: every step on the demo unit. Since then the page's work on the card was changed. Reading, putting on and removing were gone through again on our Pyramid with 4.03-M6; this wasn't |
-| T14 | When it doesn't start any more | no | Every step, with failures, on the demo unit |
+| T10 | Making the firmware file from Squarp's | yes | In Chrome on a Mac from Squarp's own file, 27 Dec 2026: 4.03-M6 with the right SHA-256, and our MK1 runs it |
+| T11 | Putting the firmware on with a card reader | yes | 4.03-M6 on our MK1 that had Squarp's 4.03, every step, 27 Dec 2026: in Chrome on a Mac, with a 16 GB card, formatted. 4.03-M4 two days before, from a Windows computer |
+| T12 | Updating over USB | yes | From 4.03-M5 to M6 on our MK1, every step, in Chrome on a Mac, 27 Dec 2026 |
+| T13 | Going back to Squarp's firmware over USB | yes | From 4.03-M6 on our MK1, every step, in Chrome on a Mac, 27 Dec 2026. From 4.03-M4 two days before |
+| T14 | When it doesn't start any more | yes | On our MK1, 27 Dec 2026: the card was pulled out while it flashed, and it stopped at READY TO JUMP. With the card in again and the encoder held it took the file and ran. The steps with a card reader were gone through too, on a Pyramid that did start |
 | T15 | MK2 and MK3 | no | Not at all. Squarp says that their electronics are those of the MK1 |
 | T16 | Taking a SysEx file off the card | yes | On our Pyramid with 4.03-M6, through a studio network, 27 Dec 2026: one file, its copy given first |
-| T17 | Going back to Squarp's firmware with a card reader | no | Every step, with failures, on the demo unit |
+| T17 | Going back to Squarp's firmware with a card reader | yes | From 4.03-M6 on our MK1, every step, in Chrome on a Mac, with a 16 GB card, formatted, 27 Dec 2026 |
 | T18 | Backing up the whole card | yes | On our Pyramid with 4.03-M6 and a lead straight to a Mac, in Chrome, 27 Dec 2026: 25 files, 2.7 MB, in 7 and a half minutes; the nine files that we have copies of were the same |
 
 ## Working on it

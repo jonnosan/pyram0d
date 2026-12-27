@@ -57,7 +57,7 @@ export function StartView({ app }: { app: App }) {
       name={<Wordmark />} lead="Work your Squarp Pyramid from the browser"
       text="Its screen, lights, buttons, encoders and SD card, over one USB lead. It needs our free add-on to PyraOS 4.03 on the unit."
       cant={no && <span id="no-midi">{no}</span>} demo={demo} cards={[mine, stock]}
-      small="Chrome or Edge on a computer or Android. In Safari and on an iPhone only the demo works. Not made or endorsed by Squarp Instruments."
+      small="Chrome or Edge on a computer or Android, or Firefox on a computer. In Safari and on an iPhone only the demo works. Not made or endorsed by Squarp Instruments."
     />
   );
 }
