@@ -88,4 +88,4 @@ Some tests need the maker's firmware, or an emulator that is in no public place.
 | E2 | `unit-emulator`, `card-emulator`, `place-emulator` | `PYRAMID_EMU`: that emulator's folder. `PYRAOS_IMAGE`: a 4.03-M6 file; M4 does too. `PYRAOS_M3`, a 4.03-M3 file, adds the half of the last one that shows what M3 does past 4 GB |
 | E3 | `traffic-emulator` (sending and catching) | `PYRAMID_SYSEX`: the folder of the emulator that runs the whole firmware. `PYRAMID_PYTHON`: its Python. `PYRAOS_M6` |
 
-Licence: [MIT](LICENSE).
+Licence: [MIT](LICENSE). The licence covers this project's own code and drawings. It gives no rights in the firmware of the Squarp Pyramid (PyraOS), which belongs to Squarp Instruments and is not in this repository.
