@@ -14,6 +14,9 @@ export const HEAD = 0x0809b010, HEAD_LEN = 0x2c;
 /** Is a CALL taken and not begun yet? One byte for USB, one for MIDI IN. It waits there while our own page works on the card, and a PEEK is answered
  *  all the same. From 4.03-M5 on. (code, emulator) */
 export const WAITING = [0x1000f300, 0x1000f310] as const;
+/** Our firmware reads USB and MIDI IN each with 16 bytes of its own; the second four hold the address that was last asked for there. A question
+ *  that came by MIDI IN is answered on MIDI A. From 4.03-M5 on. (code; both ways on our unit) */
+export const DIN_PORT = 0x1000f010, DIN_ASKED = DIN_PORT + 4;
 /** What such an address must lie in: our code, and the memory of ours that the firmware itself never uses. */
 export const ADDON_CODE = { from: ADDON, to: 0x080e0000 } as const;
 export const ADDON_RAM = { from: 0x1000e400, to: 0x10010000 } as const;

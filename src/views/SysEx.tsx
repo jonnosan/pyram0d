@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { App, SysexReport } from "../contracts.js";
 import { shelf, type Going, type Kept, type Shelf } from "../files/shelf.js";
-import { traffic, TRAFFIC, whyNotSend, type Traffic } from "../files/traffic.js";
+import { A_TAKEN, IN_TAKEN, traffic, TRAFFIC, whyNotSend, type Traffic } from "../files/traffic.js";
 import { count, kb, shown, takes } from "../files/text.js";
 import { OURS } from "../firmware/index.js";
 import { badAdvice, damageWords, MOST, OUTPUTS, PAGE, secondsLeft, type Input, type Output } from "../librarian.js";
@@ -90,7 +90,7 @@ function Later({ app, what }: { app: App; what: "send" | "catch" }) {
 
 /** `here`: the chosen file is still on this computer only. */
 function Send({ app, t, f, here }: { app: App; t: Traffic; f: Kept | null; here: boolean }) {
-  const [out, setOut] = useState<Output>(1);
+  const din = !!app.unit?.info?.din, [chosen, setOut] = useState<Output>(1), out: Output = din ? 2 : chosen;
   const can = !!app.unit?.info?.features?.sendsSysex;
   const no = f ? whyNotSend(f) : here ? "This file is still on this computer. Put it on the card first: the Pyramid sends from its card." : "Click a file in the list first.", shut = t.shut;
   return (
@@ -99,10 +99,11 @@ function Send({ app, t, f, here }: { app: App; t: Traffic; f: Kept | null; here:
       {!can ? <Later app={app} what="send" /> : (
         <>
           <div class="row">
-            <label class="mute">Out of <select class="field" id="syx-out" value={out} onChange={(e) => setOut(e.currentTarget.value === "2" ? 2 : 1)}><option value={1}>MIDI A</option><option value={2}>MIDI B</option></select></label>
+            <label class="mute">Out of <select class="field" id="syx-out" value={out} onChange={(e) => setOut(e.currentTarget.value === "2" ? 2 : 1)}>{!din && <option value={1}>MIDI A</option>}<option value={2}>MIDI B</option></select></label>
             <button class="btn" id="syx-send" disabled={!!no || !!shut} aria-describedby="syx-send-why" onClick={() => f && void t.send(f, out)}>Send</button>
           </div>
           <p class="mute" id="syx-send-why">{no ?? shut ?? `Set the other unit to receive first. The Pyramid reads the file from its card and sends it out of ${OUTPUTS[out]}, with a pause of 0.1 s after each message. Notes for that output are dropped meanwhile; the clock goes on.`}</p>
+          {din && <p class="mute" id="syx-a-taken">{A_TAKEN}</p>}
           <p class="mute">USB isn't offered here: those bytes would only come to this computer, and Save to computer gives you the same file faster. To send to another program, use the Pyramid's own page: SAVE/LOAD, pad 1.</p>
         </>
       )}
@@ -111,7 +112,7 @@ function Send({ app, t, f, here }: { app: App; t: Traffic; f: Kept | null; here:
 }
 
 function Catch({ app, t }: { app: App; t: Traffic }) {
-  const [from, setFrom] = useState<Input>(1);
+  const din = !!app.unit?.info?.din, [chosen, setFrom] = useState<Input>(1), from: Input = din ? 2 : chosen;
   const can = !!app.unit?.info?.features?.catchesSysex, shut = t.shut;
   return (
     <>
@@ -120,9 +121,10 @@ function Catch({ app, t }: { app: App; t: Traffic }) {
       {!can ? <Later app={app} what="catch" /> : (
         <>
           <div class="row">
-            <label class="mute">In from <select class="field" id="syx-in" value={from} onChange={(e) => setFrom(e.currentTarget.value === "2" ? 2 : 1)}><option value={1}>MIDI IN</option><option value={2}>USB</option></select></label>
+            <label class="mute">In from <select class="field" id="syx-in" value={from} onChange={(e) => setFrom(e.currentTarget.value === "2" ? 2 : 1)}>{!din && <option value={1}>MIDI IN</option>}<option value={2}>USB</option></select></label>
             <button class="btn" id="syx-listen" disabled={!!shut} aria-describedby="syx-listen-why" onClick={() => void t.listen(from)}>Listen</button>
           </div>
+          {din && <p class="mute" id="syx-in-taken">{IN_TAKEN}</p>}
           <p class="mute" id="syx-listen-why">{shut ?? (from === 1
             ? `Connect the other unit's MIDI OUT to the Pyramid's MIDI IN. At most ${MOST.toLocaleString("en")} bytes, less with a large project loaded.`
             : "For a dump that another program on this computer sends to the Pyramid, such as a librarian or a DAW. While it runs, the buttons on the Panel tab wait. On Windows two programs often can't use the Pyramid at once. To put a file from this computer on the card, use Put files on the card: that is safer and faster.")}</p>

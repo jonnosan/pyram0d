@@ -42,7 +42,7 @@ const HERE: readonly [number, number][] = [
 class DemoUnit implements Demo {
   readonly name = "Demo unit";
   readonly mistakes: string[] = [];
-  readonly faults: DemoFaults = { silent: false, loseEvery: 0, slow: 0, cardOut: false, cardRoom: 64_000_000, badSector: 0, spoilNextWrite: false, wasFull: false, cardBusy: 0, badMounts: 0 };
+  readonly faults: DemoFaults = { din: false, silent: false, loseEvery: 0, slow: 0, cardOut: false, cardRoom: 64_000_000, badSector: 0, spoilNextWrite: false, wasFull: false, cardBusy: 0, badMounts: 0 };
   readonly card: Map<CardPath, Uint8Array>;
   firmware: Runs;
   on = true;
@@ -311,7 +311,10 @@ class DemoUnit implements Demo {
     if (a >= at.RAM.from) this.ram.set(Array.from(b), a - at.RAM.from);
     else this.ccm.set(Array.from(b), a - CCM);
   }
+  /** what was last asked for by MIDI IN */ private dinAsked = 0;
   private look(a: number, n: number): Uint8Array | null {
+    if (this.faults.din) this.dinAsked = a;
+    if (featuresOf(this.firmware)?.sendsSysex && a >= at.DIN_PORT && a + n <= at.DIN_PORT + 8) return Uint8Array.from([0, 0, 0, 0, ...u32(this.dinAsked)]).slice(a - at.DIN_PORT, a - at.DIN_PORT + n);
     if (n === 1 && featuresOf(this.firmware)?.sendsSysex && (at.WAITING as readonly number[]).includes(a)) return Uint8Array.of(a === at.WAITING[0] && this.calling ? 1 : 0);
     const inRam = a >= at.RAM.from && a + n <= at.RAM.to;
     if (!inRam && ![...HERE, ...this.ours].some(([from, len]) => a >= from && a + n <= from + len)) {

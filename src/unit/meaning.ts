@@ -64,6 +64,7 @@ export function describer(lent: () => { address: number; length: number } | null
     if (l && within(address, l.sending, SENDING_LEN)) return { text: "read how far sending SysEx is", poll: true };
     if (l && within(address, l.name, NAME_LEN)) return { text: "read the name of the file to send" };
     if (l && l.receiving !== null && within(address, l.receiving, RECEIVING_LEN)) return { text: "read how far the dump is", poll: true };
+    if (within(address, at.DIN_PORT, 8)) return { text: "does it hear us over USB or at MIDI IN?" };
     if (within(address, at.HEAD, at.HEAD_LEN)) return { text: "where are its SysEx pages?" };
     if (address === at.ADDON) return { text: "is our firmware there?" };
     if (within(address, at.ADDON, 16)) return { text: "which version?" };

@@ -132,7 +132,7 @@ export function PanelView({ app }: { app: App }) {
       <p class="mute" id="panel-words">Drag an encoder to turn it. A click presses it, and after that the mouse wheel and the arrow keys turn it too. Computer keys: arrows = DATA, Enter = its click, Space = PLAY, 1–8 and Q–I = pads, Shift = 2ND. <Untested id="panel" /></p>
       <p class="mute">What does a button do? Rest the mouse on it, or see <button class="link" id="to-buttons" onClick={() => app.go("Help", "help-buttons")}>the list in Help</button>. <Manual>Squarp's manual</Manual> has all of it.</p>
       <p class="mute">The touchpad sends X and Y slides. Slides in STEP mode and drawing automation don't go this way: use the encoders for those. <Untested id="touchpad" /></p>
-      <p class="mute" id="clock-note">If the Pyramid is your MIDI clock: while this page is connected its clock can be slightly uneven, by up to about 0.15 ms in an emulator (not measured on a real unit). The tempo stays right. Disconnect for a clock as steady as without this page.</p>
+      <p class="mute" id="clock-note">If the Pyramid is your MIDI clock: with this page connected over USB its clock was as even as without, measured on our Pyramid at MIDI A. Differences under about 0.3 ms wouldn't have shown there; an emulator says up to 0.15 ms. The tempo stays right.</p>
       <DemoBox app={app} />
     </>
   );

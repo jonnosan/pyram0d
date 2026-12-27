@@ -81,6 +81,39 @@ describe("what is offered", () => {
   });
 });
 
+describe("connected by MIDI leads, where MIDI IN and MIDI A are the page's own", () => {
+  const din = (d: Demo) => void (d.faults.din = true);
+  const again = async (r: Rig) => {
+    r.u.memory.forget();
+    (r.u as unknown as { unknown(): void }).unknown();
+    await r.u.session.run((x) => (r.u as unknown as { who(x: unknown): Promise<unknown> }).who(x));
+  };
+  it("it knows, whatever was asked there before, and over USB it knows that too", async () => {
+    const r = await rig();
+    expect(r.u.info!.din).toBe(false);
+    din(r.d);
+    await again(r);
+    expect(r.u.info!.din).toBe(true);
+    r.d.faults.din = false; // what MIDI IN was asked last is still there
+    await again(r);
+    expect(r.u.info!.din).toBe(false);
+    clean(r);
+  });
+  it("MIDI A and MIDI IN are refused before anything is opened or asked for, MIDI B and USB go", async () => {
+    const r = await rig("4.03-M6", din);
+    await r.t.send(file(r.d, "TUNING.SYX"), 1);
+    expect(r.t.said).toMatchObject({ bad: true, text: expect.stringMatching(/^MIDI A is taken/) });
+    await r.t.listen(1);
+    expect(r.t.said).toMatchObject({ bad: true, text: expect.stringMatching(/^MIDI IN is taken/) });
+    expect(r.calls()).toEqual([]);
+    clean(r);
+    await r.t.send(file(r.d, "TUNING.SYX"), 2);
+    expect(r.t.said).toMatchObject({ bad: false });
+    expect(r.calls()).toEqual(["send2"]);
+    clean(r);
+  });
+});
+
 describe("sending", () => {
   it("a whole file: SAVE/LOAD opens, the count runs, the words, and all is shut again", async () => {
     const r = await rig(), seen = new Set<string>();
@@ -471,6 +504,8 @@ describe("accidents", () => {
     await sleep(2100); // long enough for the page to ask anew who it is
     r.d.switchOn();
     await until(() => r.t.said?.text.includes("switched off and on"), 8000);
+    await until(() => !r.t.doing, 500); // the words come first; then it shuts what it showed
+    expect(r.t.said?.text).toContain("switched off and on");
     clean(r);
   }, 20_000);
   it("no card work and no second job meanwhile; and it isn't remembered as card work that was cut off", async () => {

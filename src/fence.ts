@@ -71,7 +71,7 @@ export class Fence {
   }
   private get pages(): Span[] {
     const l = this.lib;
-    return l ? [...at.WAITING.map((address) => ({ address, length: 1 })), { address: l.sending, length: SENDING_LEN }, { address: l.name, length: NAME_LEN }, ...(l.receiving === null ? [] : [{ address: l.receiving, length: RECEIVING_LEN }])] : [];
+    return l ? [...at.WAITING.map((address) => ({ address, length: 1 })), { address: at.DIN_PORT, length: 8 }, { address: l.sending, length: SENDING_LEN }, { address: l.name, length: NAME_LEN }, ...(l.receiving === null ? [] : [{ address: l.receiving, length: RECEIVING_LEN }])] : [];
   }
   get heap(): Span | null {
     return this.lent;

@@ -64,7 +64,8 @@ export function HelpView({ app }: { app: App }) {
             <li>Sending and catching need the Pyramid stopped. While they run, Start and Stop from other gear are ignored; the clock goes on.</li>
             <li><b>.BAD:</b> something was wrong with the dump, and the page says what. Such a file is kept for you to look at and is never sent. Repeat the dump.</li>
             <li><b>MIDI IN or USB?</b> MIDI IN is for a unit on a MIDI lead. USB is for a program on this computer that sends to the Pyramid.</li>
-            <li>The Pyramid does all of it by itself: if you close this page, it goes on. A dump that isn't saved is lost when the Pyramid is switched off. When you connect again, the page says what is still going on.</li>
+            <li><b>No USB lead to the Pyramid?</b> This page also works through a MIDI interface, on the Pyramid's MIDI IN and MIDI A, but slowly: about 4 minutes for a file of 120 KB. Those two sockets are then taken, so it can send out of MIDI B only, and to catch a dump from another unit you need the USB lead. Don't start one at MIDI IN on the Pyramid itself meanwhile: this page's questions would get into it.</li>
+            <li>The Pyramid does all of it by itself: if you close this page, it goes on. A dump that isn't saved is lost when the Pyramid is switched off. When you connect again over USB, the page says what is still going on.</li>
             <li>The Pyramid's own buttons work too: STOP ends it, a click of DATA saves a dump. A second STOP throws it away.</li>
           </ul>
         </section>

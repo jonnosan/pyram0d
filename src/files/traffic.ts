@@ -40,10 +40,15 @@ export interface TrafficTimes {
 }
 const TIMES: TrafficTimes = { look: 200, wait: 60, open: 6000, soon: 2500, after: 700, lost: 6000 };
 
+/** Connected by MIDI leads, the page and the Pyramid talk over MIDI IN and MIDI A. */
+export const A_TAKEN = "MIDI A is taken: the Pyramid answers this page there. Send out of MIDI B, or connect the Pyramid over USB.";
+export const IN_TAKEN = "MIDI IN is taken: this page talks to the Pyramid there. Connect the Pyramid over USB to catch a dump at MIDI IN.";
 /** Something the visitor should read, not a fault of ours. */
 class Say extends Error {}
 /** SEND or LISTEN was refused: nothing of this page's runs on the unit. */
 class No extends Say {}
+/** It needs the socket that this page is connected by. Nothing was opened or asked for. */
+class OwnSocket extends Say {}
 /** Something runs on the unit that isn't the page's to end. */
 class Taken extends Error {}
 /** What the key was for has happened already. */
@@ -451,8 +456,8 @@ export class Traffic {
       await sleep(4 * this.times.wait);
     }
   }
-  /** Opens what is needed, asks, and then follows. */
-  private async start(which: "send" | "listen", usb: boolean, ask: (u: Unit) => Promise<void>) {
+  /** Opens what is needed, asks, and then follows. `taken`: why it can't be done when the page itself is connected by MIDI leads. */
+  private async start(which: "send" | "listen", usb: boolean, taken: string | null, ask: (u: Unit) => Promise<void>) {
     const u = this.app.unit, no = this.shut;
     if (!u || no) return void (no && this.say(no, true, which));
     const turn = ++this.turn;
@@ -463,7 +468,9 @@ export class Traffic {
     shelf(this.app).say(""); // how the last card job went: no words for beside this
     this.set("opening");
     try {
-      if (!(await this.read(u, (x) => u.memory.librarian(x)))) throw new Say("This page can't find the SysEx pages of the firmware on this Pyramid. Load the page again: there may be a newer one.");
+      const [known, own] = await this.read(u, async (x) => [await u.memory.librarian(x), !!taken && (await u.memory.onDin(x))] as const);
+      if (!known) throw new Say("This page can't find the SysEx pages of the firmware on this Pyramid. Load the page again: there may be a newer one.");
+      if (taken && own) throw new OwnSocket(taken);
       await this.open(u);
       await ask(u);
     } catch (e) {
@@ -473,6 +480,10 @@ export class Traffic {
       this.say(text, true, which);
       const what = which === "send" ? `${this.file || "The file"} was not sent` : "This page doesn't listen";
       if (!(await (this.mine ? this.leave(u, false) : this.letGo(u)))) return;
+      if (e instanceof OwnSocket) { // what runs there was begun by somebody else just now
+        this.found = "there";
+        return this.say(text, true, which);
+      }
       if (e instanceof No) return this.say(`${what}: somebody began something else on the Pyramid itself.`, true, which);
       this.found = "back"; // the answer was missed, and it may well be what was asked for
       return this.say("", false, which);
@@ -485,7 +496,7 @@ export class Traffic {
   send(f: { name: string; size: number; report: SysexReport | null }, output: Output) {
     const no = this.features?.sendsSysex ? whyNotSend(f) : "This firmware can't send files.";
     if (no) return void this.say(no, true, "send");
-    return this.start("send", false, async (u) => {
+    return this.start("send", false, output === 1 ? A_TAKEN : null, async (u) => {
       this.file = shown(f.name);
       const was = (await this.status(u))[0];
       await this.read(u, (x) => u.memory.nameFile(x, f.name, async () => void (await this.idle(u, x))));
@@ -500,7 +511,7 @@ export class Traffic {
   }
   listen(input: Input) {
     if (!this.features?.catchesSysex) return void this.say("This firmware can't catch dumps.", true, "listen");
-    return this.start("listen", INPUTS[input] === "USB", async (u) => {
+    return this.start("listen", INPUTS[input] === "USB", input === 1 ? IN_TAKEN : null, async (u) => {
       const was = (await this.status(u))[1];
       await this.begin(u, "listen", input, async () => {
         const r = (await this.status(u))[1];

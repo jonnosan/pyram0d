@@ -93,6 +93,7 @@ export interface Memory {
   settle(x: Exchange): Promise<void>;
   /** Where the unit's own SysEx pages are, from its own list; null: this firmware has none, or none this page knows. Asked anew after `forget`. */
   librarian(x: Exchange): Promise<Librarian | null>;
+  /** Does the unit hear this page at MIDI IN, and answer on MIDI A? */ onDin(x: Exchange): Promise<boolean>;
   readonly pages: Librarian | null;
   /** One of their entries, sent once: the unit's answer, or `LostReply`: then read their status, and never ask again blindly. */
   enter(x: Exchange, which: Entry, a0?: number): Promise<number>;
@@ -134,6 +135,7 @@ export interface UnitInfo {
   /** as the unit says it, also when unknown */ version: string;
   features: Features | null;
   /** the hardware version byte; 0: not asked, since the unit was busy with a dump over USB */ hardware: number;
+  /** it hears this page at MIDI IN and answers on MIDI A, so neither is free for another unit */ din?: boolean;
 }
 /** Brightness 0 to 1 by the control's name in panel.json (`lamp`). A light that is dimmed is switched fast, so one look is on or off:
  *  average several looks, or work it out from the sources (map.ts, SRC). */
@@ -415,6 +417,7 @@ export interface Demo extends Port {
   onChange(fn: () => void): () => void;
 }
 export interface DemoFaults {
+  /** the page is connected by MIDI leads, to MIDI IN and MIDI A, and not over USB */ din: boolean;
   /** answers nothing, as with a lead pulled */ silent: boolean;
   /** loses every nth answer (0: none) */ loseEvery: number;
   /** ms more for each answer */ slow: number;

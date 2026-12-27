@@ -181,8 +181,9 @@ class LiveUnit implements Unit {
     }
     // of a version this page doesn't know, no address is sure: nothing more is asked
     const hardware = features && !dump ? (await this.memory.call(x, at.HW_VERSION)) & 255 : 0;
+    const din = !!features?.sendsSysex && (await this.memory.onDin(x));
     if (features) this.stateAt = await this.memory.pointer(x, "state", at.STATE_PTR);
-    this.info = { version, features, hardware };
+    this.info = { version, features, hardware, din };
     this.quietSince = null;
     this.due = { lamps: 0, state: 0, screen: 0 };
     this.tell("info");

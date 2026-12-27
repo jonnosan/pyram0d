@@ -372,7 +372,7 @@ def sysex(v):
     p.locator(".pick", has_text="TUNINGS.SYX").click()
     v.wait("#syx-report", "20, all whole")
     check("a whole file can be sent, and it says which outputs and why not USB", p.locator("#syx-send").is_enabled() and p.locator("#syx-out option").count() == 2 and "Save to computer gives you the same" in v.text("#view"))
-    check("what isn't tried on a unit through the page is labelled", v.text("#view").count("UNTESTED ON A UNIT") == 2)
+    check("sending and catching were tried on a unit through the page (src/tried.ts): no label there", "UNTESTED ON A UNIT" not in v.text("#view"))
     v.shot("sysex")
     if v.width < 500:
         tall = p.evaluate("[...document.querySelectorAll('.files.stack .btn, .files.stack .pick')].filter((b) => b.getBoundingClientRect().height > 50 && !b.querySelector('small')).map((b) => b.textContent)")

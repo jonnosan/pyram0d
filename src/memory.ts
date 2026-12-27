@@ -18,7 +18,7 @@ import { sleep } from "../kit/src/core/timer.js";
 import { LostReply, NotWhole, Restarted, type Borrowed, type Memory, type MemoryTimes } from "./contracts.js";
 import { Fence, inRam, type Followed } from "./fence.js";
 import { librarian, type Entry, type Librarian } from "./librarian.js";
-import { ADDON, ADDON_SIG, FAT, FREE, HEAP, HEAP_LEFT, HEAP_SIZE, HEAP_SPARE, HELPER, HELPER_CRC, HELPER_GUARDED, HELPER_RUN, HEAD, HEAD_LEN, HW_VERSION, BLOCK_OURS, MALLOC, OWN, WAITING, type CardCall } from "./map.js";
+import { ADDON, ADDON_SIG, DIN_ASKED, DIN_PORT, FAT, FREE, HEAP, HEAP_LEFT, HEAP_SIZE, HEAP_SPARE, HELPER, HELPER_CRC, HELPER_GUARDED, HELPER_RUN, HEAD, HEAD_LEN, HW_VERSION, BLOCK_OURS, MALLOC, OWN, WAITING, type CardCall } from "./map.js";
 import { crc32, decode, encode, PEEK_MAX, POKE_MAX, u32le } from "./protocol.js";
 
 const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.from(a).every((v, i) => v === b[i]);
@@ -116,6 +116,13 @@ export class UnitMemory implements Memory {
     const l = librarian(await this.peek(x, HEAD, HEAD_LEN));
     this.fence.adopt(l);
     return l;
+  }
+  /** Does it hear this page at MIDI IN, and so answer on MIDI A? Asked for two places in turn, its MIDI IN remembers just those two only if that
+   *  is where the questions came in: what is left there from another time can't be both. */
+  async onDin(x: Exchange): Promise<boolean> {
+    if (!this.pages) return false;
+    const first = u32le(await this.peek(x, DIN_PORT, 8), 4);
+    return u32le(await this.peek(x, DIN_ASKED, 4)) === DIN_ASKED && first === DIN_PORT;
   }
   async enter(x: Exchange, which: Entry, a0 = 0): Promise<number> {
     const target = this.fence.enter(which, a0);

@@ -4,7 +4,7 @@ Work a Squarp Pyramid from the browser: its screen, lights, buttons, encoders an
 dumps from other gear. It needs our free add-on to
 PyraOS 4.03 on the unit, and the page puts that on, updates it, and takes it off again. Everything can be tried first on a demo unit, with no Pyramid.
 
-**Tried on our own Pyramid, an MK1, with this page:** the panel, the card with firmware before 4.03-M5, putting an earlier version (4.03-M4) on with a card reader, and going back from it over USB. **Not yet with this page:** the card with 4.03-M5 or M6, where a new piece of code keeps the page's work and the Pyramid's own SAVE/LOAD apart; sending and catching SysEx, and putting the newest version (4.03-M6) on; the firmware's part of the last two was tried on that Pyramid with our own tools. Not at all: updating over USB with the page, going back with a card reader, one that doesn't start any more, an MK2 or MK3. The firmware file it makes is, byte for byte, the one that runs on our own Pyramid.
+**Tried on our own Pyramid, an MK1, with this page:** the panel, the card, sending and catching SysEx, instrument names and a whole-card backup, all with 4.03-M6; putting an earlier version (4.03-M4) on with a card reader, and going back from it over USB. **Not yet with this page:** putting the newest version (4.03-M6) on, and going back from it. Not at all: updating over USB with the page, going back with a card reader, one that doesn't start any more, an MK2 or MK3. The firmware file it makes is, byte for byte, the one that runs on our own Pyramid.
 
 **Every firmware update of a Pyramid erases its saved SETTINGS and the tuning of its CV outputs**, also one with Squarp's own file. The steps say what to note first.
 
@@ -42,10 +42,10 @@ The labels on the page come from the same list, `src/tried.ts`. The demo unit do
 | T3 | Touchpad | yes | On our Pyramid, through a MIDI interface and a studio network: a slide sent the two controllers assigned to X and Y |
 | T4 | Reading files and projects off the card | yes | On our Pyramid with 4.03-M6, through a studio network, 27 Dec 2026: a project, the same byte for byte as our own tool reads it |
 | T5 | Putting files and projects on the card, replacing and removing them | yes | On our Pyramid with 4.03-M6, through a studio network, 27 Dec 2026: a project put on, read back the same, and removed. Stopped and cut off in the middle: with firmware before 4.03-M5, and since then on the demo unit |
-| T6 | Instrument names | no | On our Pyramid, through a MIDI interface and a studio network, with firmware before 4.03-M5: a file read, changed, put back and read again; the changed name was not looked at on its display. Since then the page's work on the card was changed. Reading, putting on and removing were gone through again on our Pyramid with 4.03-M6; this wasn't |
+| T6 | Instrument names | yes | On our Pyramid with 4.03-M6 and a lead straight to a Mac, in Chrome, 27 Dec 2026: an instrument made, put on, read again and removed. Its names were not looked at on the display |
 | T7 | The SYX folder | yes | On our Pyramid with 4.03-M6, through a studio network, 27 Dec 2026: a file put on and read back the same. Before that, more than 200 real .syx files looked into |
-| T8 | Sending a SysEx file from the Pyramid | no | On the demo unit, with failures. The firmware's part on our Pyramid with our own tools: whole files over USB; what leaves MIDI A and B was not looked at on a lead |
-| T9 | Catching a dump | no | On the demo unit, with failures. The firmware's part on our Pyramid with our own tools: dumps up to 119,000 bytes over USB, on its card byte for byte the same; MIDI IN not with another unit yet |
+| T8 | Sending a SysEx file from the Pyramid | yes | On our Pyramid with 4.03-M6 and a lead straight to a Mac, in Chrome, 27 Dec 2026: files of 200 to 60,000 bytes out of MIDI A and out of MIDI B, the same byte for byte at the other end of the lead, and one stopped half-way. With the page itself on MIDI IN and MIDI A: out of MIDI B, by the Pyramid's count |
+| T9 | Catching a dump | yes | On our Pyramid with 4.03-M6 and a lead straight to a Mac, in Chrome, 27 Dec 2026: dumps of 6,470 and 119,000 bytes at MIDI IN, sent by a MIDI interface, on the card and back the same byte for byte. Over USB while the page was on MIDI IN and MIDI A: the same. No synth has sent one yet |
 | T10 | Making the firmware file from Squarp's | no | 4.03-M6: off line, byte for byte the file that runs on our Pyramid. 4.03-M4 was made in the browser and put on it |
 | T11 | Putting the firmware on with a card reader | no | 4.03-M6: every step on the demo unit. 4.03-M4 on our MK1, from a Windows computer, with a freshly formatted card, by the steps as they were on 25 Dec 2026 |
 | T12 | Updating over USB | no | Every step, with failures, on the demo unit; where the file comes to lie on the card, against our firmware running in an emulator |
@@ -54,7 +54,7 @@ The labels on the page come from the same list, `src/tried.ts`. The demo unit do
 | T15 | MK2 and MK3 | no | Not at all. Squarp says that their electronics are those of the MK1 |
 | T16 | Taking a SysEx file off the card | yes | On our Pyramid with 4.03-M6, through a studio network, 27 Dec 2026: one file, its copy given first |
 | T17 | Going back to Squarp's firmware with a card reader | no | Every step, with failures, on the demo unit |
-| T18 | Backing up the whole card | no | On our Pyramid it was never run to its end. On the demo unit, with failures |
+| T18 | Backing up the whole card | yes | On our Pyramid with 4.03-M6 and a lead straight to a Mac, in Chrome, 27 Dec 2026: 25 files, 2.7 MB, in 7 and a half minutes; the nine files that we have copies of were the same |
 
 ## Working on it
 
