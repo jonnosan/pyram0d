@@ -1,4 +1,5 @@
 /** The way there and back as a visitor goes it, on the demo's files. */
+import { FakeFolder } from "jtx-panel-kit/testing/fakefolder";
 import { readdirSync, readFileSync } from "node:fs";
 import { keepWalk } from "jtx-panel-kit/install/walk";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -265,6 +266,71 @@ describe("the steps", () => {
     j.didSave("saved");
     j.look("PyraOs.bin", ours);
     expect(j.next()).toBe(true);
+  });
+  it("a damaged PyraOs.bin on the card stays said, whatever is tried after it, until a right one has taken its place", async () => {
+    const j = newJourney("install", "reader", true), d = new FakeFolder("CARD", {});
+    await walkTo(j, "put");
+    d.spoil = "PyraOs.bin";
+    await j.putInFolder(d, true);
+    expect([j.onCard, j.warning]).toEqual([{ is: "bad", text: expect.stringMatching(/^PyraOs\.bin went onto the card damaged/) }, ""]); // it says it itself
+    j.noCard();
+    expect([j.warning, j.next()]).toEqual([expect.stringMatching(/is damaged\. Don't put the card in the Pyramid/), false]);
+    j.noFolder("SecurityError");
+    expect(j.warning).not.toBe("");
+    await j.putInFolder(new FakeFolder("PYRA_A", {}));
+    expect([j.onCard.is, j.warning]).toEqual(["bad", expect.stringContaining("damaged")]);
+    j.didSave(); // by hand then, and only the owner's word for it: a damaged file can have the right length
+    j.sawMyself(true);
+    j.tick("cardback", true);
+    expect([j.next(), j.missing("put").join()]).toEqual([false, expect.stringContaining("is damaged")]);
+    j.look("PyraOs.bin", ours); // copied over by hand, and seen to be right
+    expect([j.onCard.is, j.warning, j.looked?.good, j.next()]).toEqual(["no", "", true, true]);
+    j.back();
+    d.spoil = "PyraOs.bin";
+    d.on.clear();
+    await j.putInFolder(d, true);
+    d.spoil = "";
+    await j.putInFolder(d, true);
+    expect([j.onCard.is, j.warning]).toEqual(["done", ""]);
+  });
+  it("a card formatted after the files went on has to get them again, and so has the card of another unit over USB", async () => {
+    const j = newJourney("install", "reader", true);
+    await walkTo(j, "flash");
+    j.go("ready");
+    j.tick("fresh", true);
+    expect([j.saved, j.missing("put").length > 0]).toEqual([null, true]);
+    const u = newJourney("update", "usb", true);
+    u.useInstaller(good);
+    await walkTo(u, "put");
+    await u.putOnCard();
+    expect(u.missing("put")).toEqual([]);
+    u.otherCard(null); // switched off, perhaps to flash it: it can go on
+    expect(u.missing("put")).toEqual([]);
+    u.otherCard(good);
+    expect(u.missing("put")).toEqual(["Put the file on the card"]);
+    await u.putOnCard();
+    expect([u.next(), u.at]).toEqual([true, "flash"]);
+    u.otherCard(good); // from here it comes and goes by itself
+    expect(u.missing("put")).toEqual([]);
+    u.say("ours"); // the display says that it runs: nothing is to be put on again
+    u.back();
+    expect([u.at, u.missing("put")]).toEqual(["put", []]);
+    u.go("flash");
+    u.say("older");
+    u.back(); // but whoever goes back puts it on again: it may be another one
+    expect([u.at, u.missing("put")]).toEqual(["put", ["Put the file on the card"]]);
+  });
+  it("why putting it on failed stays said when the unit is connected again", async () => {
+    const u = newJourney("update", "usb", true), why = "It is under two names now. Don't switch on with the encoder held";
+    u.useInstaller({ ...good, putOnCard: async () => { throw new CardError("lost", why, []); } } as Installer);
+    await walkTo(u, "file");
+    await u.pick(demoStock());
+    u.next();
+    await u.putOnCard();
+    expect(u.put).toMatchObject({ is: "failed", why });
+    u.otherCard(null);
+    u.otherCard(good);
+    expect([u.put, u.next()]).toEqual([expect.objectContaining({ is: "failed", why }), false]);
   });
   it("another unit while files go onto a card: what was said of the card is asked again before the step is left", async () => {
     const j = newJourney("install", "reader", true), noise = new Map([["/System Volume Information", new Uint8Array(1)]] as [`/${string}`, Uint8Array][]);

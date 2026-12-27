@@ -215,6 +215,13 @@ const NAMES = {
   mac: "The card must be FAT32, which a Mac calls MS-DOS (FAT). To see the whole name of a file, click it and press Command I.",
   windows: "The card must be FAT32, not exFAT: right-click it and choose Properties. To see whole file names, switch on File name extensions in the View menu.",
 };
+/** What the step says when the owner brought our finished file: then there is none of Squarp's to put beside it. */
+export const ONLY_OURS = {
+  text: "Put the Pyramid's card in this computer, press Choose the card, and choose it. The page puts PyraOs.bin on it, the finished one, reads it back and says whether it is right. It deletes nothing: another PyraOs.bin that is there is kept as PyraOs-old.bin.",
+  hand: "This browser can't write to the card for you, so you copy PyraOs.bin yourself. In Chrome or Edge on a computer the page does it.",
+  save: `Save the file to the card itself, not into a folder. If it lands in Downloads, copy it over. ${NAMED}`,
+  back: "You chose our finished file, so the page has none of Squarp's to give you. If there is no PyraOs-stock.bin on the card, put your copy of Squarp's file there under that name: it is your way back.",
+} as const;
 const PUT_OURS: Step = {
   id: "put",
   rows: ["B5", "R3"],

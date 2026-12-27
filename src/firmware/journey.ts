@@ -43,6 +43,9 @@ export function waysFor(info: UnitInfo | null): readonly { route: Route; via: Vi
   return [...(info.version === OURS ? [] : [{ route: "update", via: "usb" } as const]), { route: "back", via: "usb" }, ...always];
 }
 
+/** How the kit begins when the file that the Pyramid looks for went on damaged (install/cardfolder; held by a test). */
+const SPOILED = `${LIVE} went onto the card damaged.`;
+
 export class Journey {
   readonly walk: Walk<Step>;
   /** "UNTESTED ON A UNIT", on every step, until the table in guide.ts says otherwise */
@@ -61,7 +64,10 @@ export class Journey {
   unopened = "";
   /** how putting the files on the card in this computer went */
   onCard: OnCard | { is: "no" } | { is: "running" } = { is: "no" };
+  /** A PyraOs.bin that isn't right was left on the card, and nothing right has taken its place yet: said until it has, whatever comes after. */
+  private spoiled = false;
   private folder: FolderLike | null = null;
+  /** a unit was connected since the file went on */ private came = false;
   /** Squarp's own file, when ours was made from it: it goes on the card beside ours */
   private stock: Uint8Array | null = null;
   private image: Uint8Array | null = null;
@@ -115,8 +121,22 @@ export class Journey {
 
   /** Another unit, or none: what the owner said about a card (guide.ts, `OF_THE_CARD`) was said of the one before, and is asked again. Not from
    *  the step on where it is flashed, since the unit comes and goes there: only when somebody goes back from it. */
-  otherCard() {
+  otherCard(installer: Installer | null = null) {
     this.walk.otherUnit();
+    if (installer) this.came = true;
+    this.askAgain();
+  }
+  /** Over USB the file went onto the card of the unit that was here then: with one that came since, it is put on again, which goes on from what is there.
+   *  Not when it only goes: that may be the owner, switching it off to flash it. Nor from the flash step on, unless somebody goes back from there. Why a
+   *  try failed stays said. */
+  private askAgain() {
+    if (!this.came || this.running || !this.beforeFlash || this.shows === this.wants) return; // it runs already: nothing is to be put on again
+    this.came = false;
+    if (this.via === "usb" && this.put.is === "done") this.put = { is: "no" };
+  }
+  private get beforeFlash() {
+    const ids = this.steps.map((s) => s.id);
+    return ids.indexOf(this.at) < ids.indexOf("flash");
   }
   /** What may be kept over a reload: the way, the step and the ticks. Not the file, not what the page saw, and no tick for what is true only now. */
   get kept(): Kept | null {
@@ -138,6 +158,7 @@ export class Journey {
     if (id === "file" && this.file.is !== "ready") out.push("Choose Squarp's PyraOs.bin 4.03");
     if (id === "put" && stands) return out;
     if (id === "put" && this.via === "reader" && !this.saved) out.push("Put the files on the card");
+    if (id === "put" && this.spoiled) out.push("The PyraOs.bin on the card is damaged: put it on again, or let the page look at it");
     if (id === "put" && this.via === "reader" && this.looked && !this.looked.good) out.push("The file on the card isn't right yet");
     if (id === "put" && this.via === "reader" && this.saved && !this.looked && !this.unseen) out.push("Let the page look at the file on the card");
     if (id === "put" && this.via === "usb" && this.put.is !== "done") out.push("Put the file on the card");
@@ -151,13 +172,17 @@ export class Journey {
     return this.walk.open(id);
   }
   go(id: StepId) {
-    return this.walk.go(id);
+    const went = this.walk.go(id);
+    this.askAgain();
+    return went;
   }
   next() {
     return this.walk.next();
   }
   back() {
-    return this.walk.back();
+    const went = this.walk.back();
+    this.askAgain();
+    return went;
   }
 
   // ---- what happens ----
@@ -165,18 +190,33 @@ export class Journey {
     return this.walk.ticked(id);
   }
   tick(id: string, on: boolean) {
+    if (id === "fresh" && on && !this.ticked(id) && !this.running && this.beforeFlash) { // formatted: what was put on it is gone
+      this.spoiled = false;
+      this.forgetCard();
+    }
     this.walk.tick(id, on);
   }
-  private forgetAfterFile() {
-    this.saved = null;
-    this.looked = null;
+  /** What was put on a card in this computer, and what the page saw of it. */
+  private forgetCard() {
+    this.saved = this.looked = null;
     this.unseen = false;
-    this.put = { is: "no" };
     this.onCard = { is: "no" };
     this.folder = null;
+    this.walk.untick("cardback");
+  }
+  /** Said beside whatever the card's line says now, unless that says it itself. */
+  get warning() {
+    return this.spoiled && this.onCard.is !== "running" && !(this.onCard.is === "bad" && this.onCard.text.startsWith(SPOILED)) ? "The PyraOs.bin that is on the card is damaged. Don't put the card in the Pyramid like this: choose the card again, or save the file by hand and let the page look at it." : "";
+  }
+  /** Squarp's own file is at hand, to go on the card as the way back. */
+  get hasStock() {
+    return !!this.stock;
+  }
+  private forgetAfterFile() {
+    this.forgetCard();
+    this.put = { is: "no" };
     this.shows = null;
     this.heard = { is: "not-asked" };
-    this.walk.untick("cardback");
   }
   /** The file the owner chose. Squarp's is checked, and ours made from it; ours itself is good too when ours is wanted. */
   async pick(bytes: Uint8Array) {
@@ -239,7 +279,9 @@ export class Journey {
     this.tell();
     const ours = this.wants === "ours";
     this.onCard = await putInFolder(dir, [{ name: LIVE, bytes: file.bytes }, ...(ours && this.stock ? [{ name: "PyraOs-stock.bin", bytes: this.stock }] : [])], ours ? "PyraOs-old.bin" : "PyraOs-pyram0d.bin", sure);
+    if (this.onCard.is === "bad" && this.onCard.text.startsWith(SPOILED)) this.spoiled = true;
     if (this.onCard.is === "done") {
+      this.spoiled = false;
       this.saved = "saved";
       this.looked = { good: true, say: this.onCard.text };
     }
@@ -305,6 +347,10 @@ export class Journey {
       : !whole ? { good: false, say: bytes.length < image.length ? "The file on the card isn't whole, or is another one. Save it again, and eject the card before you pull it out." : "This is another file. Save the finished one again." }
       : name !== "PyraOs.bin" ? { good: false, say: `It is the right file, but it is called ${name}. Rename it to PyraOs.bin.` }
       : { good: true, say: "It is the right file, whole, and has the right name. Make sure that it isn't in a folder. Where on the card it lies the page can't see from here: that it is in the first 4 GB is your word." };
+    if (this.looked.good && this.spoiled) { // put right by hand: what was said of the damaged one is over
+      this.spoiled = false;
+      this.onCard = { is: "no" };
+    }
     if (whole && this.open("put")) this.saved ??= "saved";
     this.tell();
   }
@@ -343,6 +389,7 @@ export class Journey {
         }
       }
       this.put = { is: "done" };
+      this.came = false;
     } catch (e) {
       this.put = { is: "failed", why: e instanceof CardError || e instanceof FirmwareError ? e.message : `It stopped: ${e instanceof Error ? e.message : String(e)}. Start again: it goes on from what is on the card.`, left: e instanceof CardError ? e.left : [], stopped: e instanceof CardError && e.fault === "stopped" };
     } finally {

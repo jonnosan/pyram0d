@@ -3,6 +3,7 @@ import { useEffect, useRef } from "preact/hooks";
 import type { App } from "../contracts.js";
 import { desk, type Desk, type Leaving, type Waiting } from "../files/desk.js";
 import { kb, shown, takes } from "../files/text.js";
+import { NOT_THERE } from "../files/save.js";
 import { Untested } from "./bits.js";
 import { DropCard, PickFiles, Question, Said, Shut, useWork } from "./files-common.js";
 
@@ -46,8 +47,8 @@ function Leave({ d, a }: { d: Desk; a: Leaving }) {
       ) : (
         <>
           {!a.files.size ? "There is nothing in this folder." : a.given === "saved" ? <>The copy was saved as {a.as}, or the name you gave it, where you chose.</>
-            : <>Is {a.as} in your downloads? The page can't see that, and the browser may have refused it. Look before you go on: after this it is the only copy.</>}
-          <div class="row"><button class="btn small" id="card-remove-yes" disabled={off} onClick={() => void d.remove()}>{a.given === "given" ? "It is there: remove it from the card" : "Remove it from the card"}</button>
+            : <>{a.given === "instead" && `${NOT_THERE(a.as)} `}Is {a.as} in your downloads? The page can't see that, and the browser may have refused it. Look before you go on: after this it is the only copy.</>}
+          <div class="row"><button class="btn small" id="card-remove-yes" disabled={off} onClick={() => void d.remove()}>{a.given !== "saved" ? "It is there: remove it from the card" : "Remove it from the card"}</button>
             {a.files.size > 0 && <button class="btn small" id="card-keep" data-here="" onClick={() => void d.keepCopy()}>Save the copy again…</button>}{no}</div>
         </>
       )}

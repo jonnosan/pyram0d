@@ -84,8 +84,8 @@ describe("a copy that is given to the visitor", () => {
   it("is saved only when it was written and closed; where the chosen place doesn't take it, it is a download, and said as one", async () => {
     const place = (fails: string) => async () => ({ createWritable: async () => ({ write: async () => { if (fails === "write") throw new Error("full"); }, close: async () => { if (fails === "close") throw new DOMException("gone", "AbortError"); } }) });
     expect(await how(place(""))).toEqual(["saved", []]);
-    expect(await how(place("write"))).toEqual(["given", ["a.zip"]]);
-    expect(await how(place("close"))).toEqual(["given", ["a.zip"]]); // nobody changed their mind: it was the card that went
+    expect(await how(place("write"))).toEqual(["instead", ["a.zip"]]);
+    expect(await how(place("close"))).toEqual(["instead", ["a.zip"]]); // nobody changed their mind: it was the card that went
     expect(await how(() => Promise.reject(new DOMException("no", "AbortError")))).toEqual(["no", []]);
     expect(await how()).toEqual(["given", ["a.zip"]]);
   });

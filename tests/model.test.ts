@@ -1,4 +1,5 @@
 /** The model with made-up MIDI ports: a demo unit behind them stands for the owner's own Pyramid. And the browser's keys. */
+import { keep } from "jtx-panel-kit/core/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MidiAccessLike } from "jtx-panel-kit/core/midi";
 import { sleep } from "jtx-panel-kit/core/timer";
@@ -154,6 +155,28 @@ describe("an own unit", () => {
     const n = model({ request: async () => d.access });
     await n.connect();
     expect([n.ports!.chosen.output, n.unit, d.sent.length]).toEqual([null, null, 0]);
+  });
+  it("the words about a cut-off card job outlast Disconnect and a take-over until the owner has seen to it", async () => {
+    keep(KEEPS.job, "Putting the firmware file on the card");
+    const demo = makeDemo({ instant: true }), one = cable(demo), a = model({ store: undefined, request: async () => one.access });
+    await chosen(a);
+    await until(() => a.unit?.info?.features);
+    expect(a.unfinished).toContain("firmware file");
+    await a.disconnect();
+    expect(shared.m.get(KEEPS.job)).toContain("firmware file");
+    await chosen(a);
+    await until(() => a.unit?.info?.features && a.card);
+    await a.card!.projects({}); // a job that goes well neither takes its place nor is called cut off
+    expect(shared.m.get(KEEPS.job)).toBe("Putting the firmware file on the card");
+    await until(() => a.unit?.info?.features);
+    const two = cable(demo), b = model({ store: undefined, request: async () => two.access });
+    await chosen(b);
+    await until(() => b.link.elsewhere);
+    b.link.takeOver();
+    await until(() => b.unit?.info?.features);
+    expect(b.unfinished).toContain("firmware file");
+    b.seenUnfinished();
+    expect([b.unfinished, shared.m.has(KEEPS.job)]).toEqual([null, false]);
   });
   it("a card job cut off by closing the tab is told at the next connection, one that ended isn't", async () => {
     const c = cable(makeDemo({ instant: true })), store = box();

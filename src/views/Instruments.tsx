@@ -5,6 +5,7 @@ import { CONTROLS, NOTES, place } from "../files/definitions.js";
 import { editor, type Editor } from "../files/editor.js";
 import { PLACES } from "../files/reader.js";
 import { count, shown } from "../files/text.js";
+import { NOT_THERE } from "../files/save.js";
 import { Untested } from "./bits.js";
 import { DropCard, PickFiles, Question, Said, Shut, useWork } from "./files-common.js";
 
@@ -66,11 +67,11 @@ function Edit({ e }: { e: Editor }) {
       {asking && (
         <Question label="Remove" stage={String(e.copied)} no={() => ask(false)}>
           {e.removal}
-          {e.copied === "given" && <p>Is the copy in your downloads? The page can't see that. Look before you go on: after this it is the only one.</p>}
+          {(e.copied === "given" || e.copied === "instead") && <p>{e.copied === "instead" && `${NOT_THERE("The copy")} `}Is the copy in your downloads? The page can't see that. Look before you go on: after this it is the only one.</p>}
           {e.copied === "saved" && <p>The copy was saved where you chose.</p>}
           <div class="row">
             {e.copied && <button class="btn small" id="def-keep" data-here="" onClick={() => void e.keepCopy()}>{e.copied === "no" ? "Save the copy…" : "Save the copy again…"}</button>}
-            {e.copied !== "no" && <button class="btn small" id="def-remove-yes" onClick={() => { ask(false); void e.remove(); }}>{e.copied === "given" ? "It is there: remove it" : "Yes, remove it"}</button>}
+            {e.copied !== "no" && <button class="btn small" id="def-remove-yes" onClick={() => { ask(false); void e.remove(); }}>{e.copied !== "saved" ? "It is there: remove it" : "Yes, remove it"}</button>}
             <button class="btn small" data-here={e.copied ? undefined : ""} onClick={() => ask(false)}>No</button>
           </div>
         </Question>

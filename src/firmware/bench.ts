@@ -55,7 +55,7 @@ export class Bench {
     }
     if (this.app.card !== this.card) {
       this.card = this.app.card;
-      this.journey?.otherCard(); // what the owner said was about the card and the unit of before
+      this.journey?.otherCard(this.installer); // what the owner said was about the card and the unit of before
       this.journey?.useInstaller(this.installer);
     }
     this.tell();

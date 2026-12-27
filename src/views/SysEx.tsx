@@ -6,6 +6,7 @@ import { A_TAKEN, IN_TAKEN, traffic, TRAFFIC, whyNotSend, type Traffic } from ".
 import { count, kb, shown, takes } from "../files/text.js";
 import { OURS } from "../firmware/index.js";
 import { badAdvice, damageWords, MOST, OUTPUTS, PAGE, secondsLeft, type Input, type Output } from "../librarian.js";
+import { NOT_THERE } from "../files/save.js";
 import { Go, Untested } from "./bits.js";
 import { DropCard, PickFiles, Question, Said, Shut, useWork } from "./files-common.js";
 
@@ -153,8 +154,8 @@ function Leave({ s, a }: { s: Shelf; a: Going }) {
       ) : (
         <>
           {!f.bytes.length ? `There is nothing in ${name}.` : given === "saved" ? <>The copy was saved as {name}, or the name you gave it, where you chose.</>
-            : <>Is {name} in your downloads? The page can't see that, and the browser may have refused it. Look before you go on: after this it is the only copy.</>}
-          <div class="row"><button class="btn small" id="syx-remove-yes" disabled={off} onClick={() => void s.remove()}>{given === "given" ? "It is there: remove it from the card" : "Remove it from the card"}</button>
+            : <>{given === "instead" && `${NOT_THERE(name)} `}Is {name} in your downloads? The page can't see that, and the browser may have refused it. Look before you go on: after this it is the only copy.</>}
+          <div class="row"><button class="btn small" id="syx-remove-yes" disabled={off} onClick={() => void s.remove()}>{given !== "saved" ? "It is there: remove it from the card" : "Remove it from the card"}</button>
             {f.bytes.length > 0 && <button class="btn small" id="syx-keep" data-here="" disabled={!!s.busy} onClick={() => void s.keepCopy()}>Save the copy again…</button>}{no}</div>
         </>
       )}

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { keepFile } from "jtx-panel-kit/files/save";
 import type { App } from "../contracts.js";
 import { bench, type Bench } from "../firmware/bench.js";
-import { demoStock, DEMO_WORDS, OURS, SHOWS, SQUARP_PAGE, STARTS, STILL, stepsOf, waysFor, type Journey, type Kept, type Route, type Shows, type Step, type Via } from "../firmware/index.js";
+import { demoStock, DEMO_WORDS, ONLY_OURS, OURS, SHOWS, SQUARP_PAGE, STARTS, STILL, stepsOf, waysFor, type Journey, type Kept, type Route, type Shows, type Step, type Via } from "../firmware/index.js";
 import { canPickFolder, pickFolder } from "../firmware/cardfolder.js";
 import { open, Pace } from "../files/work.js";
 import { shown } from "../files/text.js";
@@ -58,7 +58,7 @@ function FileStep({ b, j }: { b: Bench; j: Journey }) {
       </div>
       <p role="status" id="file-state" class={f.is === "bad" ? "bad" : ""}>
         {f.is === "checking" ? "Checking…" : f.is === "bad" ? f.why
-          : f.is === "ready" ? <>{f.what === "ours" ? "It is Squarp's 4.03. The finished file is made and checked." : "It is Squarp's 4.03, exactly."} <small>{f.length.toLocaleString("en")} bytes, SHA-256 <code>{f.sha256}</code></small></> : ""}
+          : f.is === "ready" ? <>{f.what === "ours" ? (j.hasStock ? "It is Squarp's 4.03. The finished file is made and checked." : `It is our finished ${OURS}, whole.`) : "It is Squarp's 4.03, exactly."} <small>{f.length.toLocaleString("en")} bytes, SHA-256 <code>{f.sha256}</code></small></> : ""}
       </p>
     </>
   );
@@ -68,12 +68,14 @@ function FileStep({ b, j }: { b: Bench; j: Journey }) {
 const byPage = (b: Bench) => b.demo || canPickFolder();
 function PutReader({ b, j, s }: { b: Bench; j: Journey; s: Step }) {
   const file = j.toSave(), c = j.onCard, can = byPage(b), [asked, ask] = useState(false);
+  const alone = j.wants === "ours" && !!file && !j.hasStock;
   const choose = () => b.demo ? ask(true) : void pickFolder().then((d) => {
     if (b.journey !== j || j.at !== "put") return; // somebody has gone elsewhere meanwhile
     return d ? j.putInFolder(d) : j.noCard();
   }, (e: unknown) => j.noFolder(e instanceof Error ? e.message : String(e)));
   return (
     <>
+      {alone && <p id="fw-one-file">{ONLY_OURS.back}</p>}
       {can && <>
         <div class="row"><button class={`btn ${c.is === "done" ? "" : "main"}`} id="card-choose" disabled={!file || j.running} onClick={choose}>{c.is === "running" ? "Writing…" : c.is === "done" ? "Choose it again…" : "Choose the card…"}</button></div>
         {asked && <fieldset id="demo-folders"><legend>Demo: here the browser's own window opens. What do you choose in it?</legend>
@@ -83,12 +85,13 @@ function PutReader({ b, j, s }: { b: Bench; j: Journey; s: Step }) {
         <div role="status" id="card-state">
           {c.is === "running" && <p>Writing the files and reading them back. Leave the card in.</p>}
           {(c.is === "done" || c.is === "bad") && <p class={c.is === "done" ? "good" : "bad"}>{c.text}</p>}
+          {j.warning && <p class="bad" id="card-damaged">{j.warning}</p>}
           {c.is === "done" && j.unopened && <p class="bad" id="card-unopened">{j.unopened}</p>}
           {c.is === "ask" && <><p class="bad">{c.text}</p><div class="row"><button class="btn" id="card-sure" onClick={() => void j.putInFolder(undefined, true)}>Yes, this is the card</button></div></>}
         </div>
       </>}
       {c.is !== "done" && c.is !== "running" && <details id="by-hand" open={!can}><summary>{can ? "Or put the files on by hand" : "By hand, one after the other:"}</summary>
-        {s.byHand && <ol class="todo">{s.byHand.map((t) => <li key={t}>{t}</li>)}</ol>}
+        {s.byHand && <ol class="todo">{s.byHand.map((t) => (alone && t.startsWith("Save both files") ? ONLY_OURS.save : t)).map((t) => <li key={t}>{t}</li>)}</ol>}
         <ByHand b={b} j={j} /></details>}
       {b.demo && b.formatted && j.saved && <div class="row"><button class="btn" id="demo-copy-back" onClick={() => b.demoCopyBack()}>Copy the rest back to the demo's card</button></div>}
     </>
@@ -123,7 +126,6 @@ function ByHand({ b, j }: { b: Bench; j: Journey }) {
                 else j.look(f.name, bytes);
               })()}>Look at the file on the card…</PickFiles></>}
       </div>
-      {!b.demo && ours && file && !stock && <p id="fw-no-stock">You chose our finished file, so the page has none of Squarp's to give you. If there is no PyraOs-stock.bin on the card, put your copy of Squarp's file there under that name: it is your way back.</p>}
       {!b.demo && j.saved && <p id="fw-saved" role="status">{j.saved === "saved" ? "It was saved where you chose. If that wasn't the card, copy it there."
         : "The browser put it among your downloads, not on the card, and perhaps as PyraOs (1).bin, since Squarp's file has the same name. Copy the newest one to the card, and call it PyraOs.bin there."}{beside === "yes" && " The same goes for PyraOs-stock.bin."}</p>}
       {beside === "failed" && stock && <p id="fw-stock-failed" class="bad" role="alert">{NOT_TAKEN(stock.name)} It is your way back: save it once more, there or in another place.</p>}
@@ -195,7 +197,8 @@ function Ask({ app, b, j }: { app: App; b: Bench; j: Journey }) {
 
 function StepBody({ app, b, j, s }: { app: App; b: Bench; j: Journey; s: Step }) {
   const at = j.steps.indexOf(s), last = at === j.steps.length - 1, missing = j.missing(s.id);
-  const hand = s.id === "put" && j.via === "reader" && !byPage(b) ? s.handText : undefined, list = hand ? undefined : s.list;
+  const byReader = s.id === "put" && j.via === "reader", alone = byReader && j.wants === "ours" && j.file.is === "ready" && !j.hasStock;
+  const hand = byReader && !byPage(b) ? (alone ? ONLY_OURS.hand : s.handText) : undefined, list = hand ? undefined : s.list;
   const special: ComponentChildren =
     s.id === "see" ? <Troubles only={STARTS} />
     : s.id === "file" ? <FileStep b={b} j={j} />
@@ -208,7 +211,7 @@ function StepBody({ app, b, j, s }: { app: App; b: Bench; j: Journey; s: Step })
     : null;
   return (
     <div class="step-body">
-      {(hand ? [hand] : s.text).map((t) => <p key={t}>{t}</p>)}
+      {(hand ? [hand] : alone ? [ONLY_OURS.text] : s.text).map((t) => <p key={t}>{t}</p>)}
       {list && <ol class="todo">{list.map((t) => <li key={t}>{t}</li>)}</ol>}
       {s.mac && <details open={s.id === "ready"}><summary>On a Mac</summary><p>{s.mac}</p></details>}
       {s.windows && <details open={s.id === "ready"}><summary>On Windows</summary><p>{s.windows}</p></details>}

@@ -5,6 +5,7 @@ No MIDI device can be reached: every page gets a made-up `requestMIDIAccess` bef
 
     npm run build && uv run --no-project --with playwright python tests/browser.py
     PYRAOS_STOCK=/path/to/PyraOs.bin ...     also makes the real firmware file in the browser (skipped without)
+    PYRAOS_M6=/path/to/our/PyraOs.bin ...    also brings our finished file instead of Squarp's (skipped without)
     ONLY=site-390 ...                        one of the runs
 """
 import functools
@@ -24,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SHOTS = ROOT / "shots"
 SHOTS.mkdir(exist_ok=True)
 ONLY = os.environ.get("ONLY")
-STOCK = os.environ.get("PYRAOS_STOCK")
+STOCK, FINISHED = os.environ.get("PYRAOS_STOCK"), os.environ.get("PYRAOS_M6")
 bad = 0
 
 # Two ports. `window.fakeMidi`: "silent" answers nothing; anything else is the version a unit with our add-on says it has.
@@ -926,6 +927,15 @@ def own_unit(browser):
     pick.set_input_files({"name": "PyraOs.bin", "mimeType": "application/octet-stream", "buffer": bytes(4_100_000)})
     v.wait("#file-state.bad", "4,100 KB")
     check(f"one that is too large: {v.text('#file-state')}", "empty" not in v.text("#file-state"))
+    if FINISHED:
+        pick.set_input_files(FINISHED)
+        v.wait("#file-state code")
+        check(f"our finished file: {v.text('#file-state')[:50]}", "our finished" in v.text("#file-state"))
+        v.next()
+        step = v.text("#at-put")
+        check("then the step speaks of one file, and says that Squarp's isn't there", "two files" not in step and "both files" not in step.lower() and "none of Squarp's" in step)
+        v.shot("fw-one-file")
+        p.click("#step-back")
     if STOCK:
         pick.set_input_files(STOCK)
         v.wait("#file-state code")

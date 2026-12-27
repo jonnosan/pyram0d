@@ -156,14 +156,16 @@ export class Model implements App {
         this.tell();
       }),
     );
+    this.unfinished = null;
     if (unit.kind === "real") {
       this.unfinished = this.remembered();
       // stays behind only when the tab goes while it runs: a job that fails ends too, and says itself what it left
       offs.push(busy.subscribe(() => {
         const job = busy.holds("job");
         // sending and catching SysEx is the unit's own work: at the next connection it says itself how that stands (traffic.ts)
-        if (job && !isTraffic(job)) this.remember(job);
-        else if (!this.unfinished) this.remember(null);
+        // words that nobody has seen to yet aren't lost to a job that goes well
+        const before = this.unfinished;
+        this.remember(job && !isTraffic(job) ? (before ? `${before}; after that: ${job}` : job) : before);
       }));
     }
     this.tell();
@@ -172,7 +174,7 @@ export class Model implements App {
   /** Out of the page's sight at once, though the last messages may still be on their way. */
   private hide() {
     this.leaving = true;
-    this.unit = this.card = this.unfinished = this.silentSince = null;
+    this.unit = this.card = this.silentSince = null; // `unfinished` stays until it was seen: while it stands, nothing takes the note out of the store
     this.tell();
   }
   startDemo(o: DemoOptions = {}) {
