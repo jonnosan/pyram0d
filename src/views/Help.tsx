@@ -64,6 +64,7 @@ export function HelpView({ app }: { app: App }) {
             <li>Sending and catching need the Pyramid stopped. While they run, Start and Stop from other gear are ignored; the clock goes on.</li>
             <li><b>.BAD:</b> something was wrong with the dump, and the page says what. Such a file is kept for you to look at and is never sent. Repeat the dump.</li>
             <li><b>MIDI IN or USB?</b> MIDI IN is for a unit on a MIDI lead. USB is for a program on this computer that sends to the Pyramid.</li>
+            <li><b>One tab at a time</b> uses the Pyramid. In a second one choose Take over; a tab with a long job keeps it until that has ended.</li>
             <li><b>No USB lead to the Pyramid?</b> This page also works through a MIDI interface, on the Pyramid's MIDI IN and MIDI A, but slowly: about 4 minutes for a file of 120 KB. Those two sockets are then taken, so it can send out of MIDI B only, and to catch a dump from another unit you need the USB lead. Don't start one at MIDI IN on the Pyramid itself meanwhile: this page's questions would get into it.</li>
             <li>The Pyramid does all of it by itself: if you close this page, it goes on. A dump that isn't saved is lost when the Pyramid is switched off. When you connect again over USB, the page says what is still going on.</li>
             <li>The Pyramid's own buttons work too: STOP ends it, a click of DATA saves a dump. A second STOP throws it away.</li>
@@ -119,7 +120,7 @@ export function HelpView({ app }: { app: App }) {
         <section class="card" id="help-privacy">
           <h2>Privacy</h2>
           <p>The page sends nothing anywhere (Report a bug opens GitHub, where you see what you send). It has no tracking and no cookies, and once it is loaded it fetches nothing more. Files you choose are read in this tab and stay on your computer.</p>
-          <p>In this browser it keeps the names of the two MIDI ports you chose, and, while a card job runs, what that job is, so that it can tell you if it was cut off. Until you close the tab it also keeps how far you are in the steps on the Firmware tab, with what you ticked, for when the page is loaded again; never the file. It never uses the microphone.</p>
+          <p>In this browser it keeps the names of the two MIDI ports you chose; while a card job runs, what that job is, so that it can tell you if it was cut off; and, when you take the Pyramid over from another tab, a short note to that tab with the time. Until you close the tab it also keeps how far you are in the steps on the Firmware tab, with what you ticked, for when the page is loaded again; never the file. It never uses the microphone.</p>
         </section>
       </div>
       <section class="card" id="help-credits">
@@ -128,7 +129,7 @@ export function HelpView({ app }: { app: App }) {
         <p><b>Not made, checked or endorsed by Squarp Instruments.</b> Squarp, Pyramid and PyraOS are theirs, and are named here only to say what this page works with. None of their firmware, pictures or texts is in it. They no longer support the Pyramid: please don't ask them about this page.</p>
         <ul>
           <li><Out to="https://preactjs.com/">Preact</Out>, by Jason Miller and contributors (MIT), draws the page</li>
-          <li><Out to={`${GH}jonnosan/jtx-panel-kit`}>jtx-panel-kit</Out>, by Jonno Downes (MIT): the panel drawing, the MIDI session and the log</li>
+          <li><Out to={`${GH}jonnosan/jtx-panel-kit`}>jtx-panel-kit</Out>, by Jonno Downes (MIT): the MIDI connection, the panel drawing, the log, the parts of the installer, and the page's frame and look</li>
           <li><Out to={`${GH}jonnosan/jtx-remote`}>jtx-remote</Out>, by Jonno Downes: the messages this page speaks, first written there</li>
           <li>Made with <Out to="https://vite.dev/">Vite</Out>, <Out to="https://www.typescriptlang.org/">TypeScript</Out> and <Out to="https://vitest.dev/">Vitest</Out></li>
           <li>The owner on <Out to="https://squarp.community/t/10230">squarp.community</Out> who found the cure for READY TO JUMP</li>

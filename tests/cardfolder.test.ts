@@ -1,58 +1,13 @@
-/** The card in the computer, as a folder: src/firmware/cardfolder.ts, on a made-up folder that can fail at every touch. */
+/** The card in the computer, as a folder: the kit's code with the Pyramid's names (src/firmware/cardfolder.ts), on the kit's made-up folder, which
+ *  can fail at every touch. */
+import { Err, FakeFolder as Folder } from "jtx-panel-kit/testing/fakefolder";
 import { describe, expect, it } from "vitest";
-import { putInFolder, type FolderLike } from "../src/firmware/cardfolder.js";
+import { putInFolder } from "../src/firmware/cardfolder.js";
 import { demoStock, newJourney } from "../src/firmware/index.js";
 
 const bytes = (n: number, k: number) => Uint8Array.from({ length: n }, (_, i) => (i * k + k) & 255);
 const OURS = bytes(900, 7), STOCK = bytes(800, 3), OTHER = bytes(700, 11);
 const files = [{ name: "PyraOs.bin", bytes: OURS }, { name: "PyraOs-stock.bin", bytes: STOCK }] as const;
-class Err extends Error {
-  constructor(name: string, m = name) {
-    super(m);
-    this.name = name;
-  }
-}
-/** As FAT does it: names without regard to big and small letters. A file is swapped in when it is closed. */
-class Folder implements FolderLike {
-  on = new Map<string, Uint8Array>();
-  order: string[] = [];
-  touches = 0;
-  fail = -1;
-  why = "NotFoundError";
-  spoil = "";
-  constructor(readonly name = "PYRAMID", at: Record<string, Uint8Array> = {}) {
-    for (const [k, v] of Object.entries(at)) this.on.set(k, v);
-  }
-  private touch() {
-    if (this.touches++ === this.fail) throw new Err(this.why === "NotFoundError" ? "InvalidStateError" : this.why, "pulled out");
-  }
-  private real(n: string) {
-    return [...this.on.keys()].find((k) => k.toLowerCase() === n.toLowerCase());
-  }
-  get(n: string) {
-    const k = this.real(n);
-    return k === undefined ? undefined : this.on.get(k);
-  }
-  async *keys() {
-    this.touch();
-    yield* [...this.on.keys()];
-  }
-  async getFileHandle(n: string, o?: { create?: boolean }) {
-    this.touch();
-    if (!this.real(n)) {
-      if (!o?.create) throw new Err("NotFoundError");
-      this.on.set(n, new Uint8Array(0));
-    }
-    return {
-      getFile: async () => (this.touch(), { size: this.get(n)!.length, arrayBuffer: async () => (this.touch(), new Uint8Array(this.get(n)!).buffer) }),
-      createWritable: async () => {
-        this.touch();
-        let d = new Uint8Array(0);
-        return { write: async (x: Uint8Array<ArrayBuffer>) => (this.touch(), void (d = x)), close: async () => (this.touch(), this.order.push(n), void this.on.set(this.real(n)!, n === this.spoil ? d.slice(1) : d)), abort: async () => undefined };
-      },
-    };
-  }
-}
 const same = (a: Uint8Array | undefined, b: Uint8Array) => !!a && Buffer.from(a).equals(Buffer.from(b));
 
 describe("the files on a card in this computer", () => {
@@ -124,7 +79,31 @@ describe("the files on a card in this computer", () => {
   it("a file that doesn't read back right is not called good", async () => {
     const d = new Folder();
     d.spoil = "PyraOs.bin";
-    expect(await putInFolder(d, files, "x.bin", true)).toMatchObject({ is: "bad", text: expect.stringContaining("PyraOs.bin doesn't read back right") });
+    expect(await putInFolder(d, files, "x.bin", true)).toMatchObject({ is: "bad", text: expect.stringMatching(/PyraOs\.bin went onto the card damaged\. Don't put the card in the unit like this/) });
+  });
+  it("... and what we spoiled is written over the next time, not kept as if it were the owner's file; the owner's is", async () => {
+    const d = new Folder("CARD", { "PyraOs.bin": OTHER });
+    d.spoil = "PyraOs.bin";
+    expect((await putInFolder(d, files, "PyraOs-old.bin", true)).is).toBe("bad");
+    d.spoil = "";
+    expect((await putInFolder(d, files, "PyraOs-old.bin", true)).is).toBe("done");
+    expect([...d.on.keys()].sort()).toEqual(["PyraOs-old.bin", "PyraOs-stock.bin", "PyraOs.bin"]);
+    expect([same(d.get("PyraOs.bin"), OURS), same(d.get("PyraOs-old.bin"), OTHER)]).toEqual([true, true]);
+  });
+  it("another card while it writes: that one's PyraOs.bin isn't touched", async () => {
+    const d = new Folder("CARD", { "PyraOs.bin": OTHER }), get = d.getFileHandle.bind(d), theirs = bytes(600, 5);
+    d.getFileHandle = async (n, o) => {
+      if (n === "PyraOs-stock.bin" && o?.create) d.on = new Map([["PyraOs.bin", theirs]]);
+      return get(n, o);
+    };
+    expect(await putInFolder(d, files, "PyraOs-old.bin", true)).toMatchObject({ is: "bad", text: expect.stringContaining("The card has changed meanwhile. Its PyraOs.bin wasn't touched.") });
+    expect(same(d.get("PyraOs.bin"), theirs)).toBe(true);
+  });
+  it("a full card: how much must be free", async () => {
+    const d = new Folder("CARD", { x: OTHER });
+    d.fail = 4;
+    d.why = "QuotaExceededError";
+    expect(await putInFolder(d, files, "x.bin", true)).toEqual({ is: "bad", text: "The card is full: 2 MB must be free." });
   });
   it("in the steps: both files, then Next; going back puts only Squarp's on and keeps ours", async () => {
     const card = new Folder("CARD");

@@ -5,11 +5,13 @@ import { shades } from "../src/demo/draw.js";
 import { makeDemo } from "../src/demo/index.js";
 import { KEYS, keyCode, pressWord, releaseWord } from "../src/keys.js";
 import * as at from "../src/map.js";
-import { hands } from "../src/panel.js";
+import { WIDE } from "../src/panel.js";
 import { decode, encode, type Message } from "../src/protocol.js";
 import { LampReader, SET, type Look } from "../src/unit/lamps.js";
-import { makeUnit, unitOn, type UnitOptions } from "../src/unit/index.js";
-import { MidiPorts, type MidiAccessLike } from "jtx-panel-kit/core/midi";
+import { makeUnit, sessionOn, unitLog, unitOver, type Lent, type UnitOptions } from "../src/unit/index.js";
+import { Link } from "jtx-panel-kit/core/link";
+import type { MidiAccessLike } from "jtx-panel-kit/core/midi";
+import { actOn } from "jtx-panel-kit/view/act";
 
 const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 const units: Unit[] = [];
@@ -289,12 +291,13 @@ describe("keys", () => {
   it("the drawing's hands: a click, a hold, a latch, an encoder", async () => {
     const { unit, words } = rig({}, { still: false });
     await unit.connect();
-    hands(unit.keys, "step", { do: "press" });
+    const act = actOn(WIDE, () => unit.keys);
+    act("step", { do: "press" });
     await vi.waitFor(async () => expect(unit.state?.mode).toBe("STEP"), { timeout: 1500 });
-    hands(unit.keys, "second", { do: "down", latch: false } as never, true);
+    act("second", { do: "down", latch: true });
     await vi.waitFor(() => expect(words()).toContain(word("second")));
-    hands(unit.keys, "fx", { do: "press" });
-    hands(unit.keys, "enc", { do: "turn", steps: 2 });
+    act("fx", { do: "press" });
+    act("enc", { do: "turn", steps: 2 });
     await vi.waitFor(() => expect(words().filter((w) => w === "20 0")).toHaveLength(2));
     unit.releaseAll();
     await vi.waitFor(() => expect(words()).toContain(word("second", true)));
@@ -481,7 +484,7 @@ describe("the log", () => {
   });
 });
 
-it("on the owner's ports: unplugged, nothing is sent; back, it is asked again", async () => {
+it("on the owner's ports, by the kit's Link: unplugged, nothing is sent; back, it is asked again", async () => {
   const demo = makeDemo({ instant: true });
   let there = true;
   const inputs = new Set<(e: { data: Uint8Array | null }) => void>(), changes = new Set<(e: unknown) => void>();
@@ -491,11 +494,14 @@ it("on the owner's ports: unplugged, nothing is sent; back, it is asked again", 
   const input = Object.defineProperties({ addEventListener: (_: string, f: never) => inputs.add(f), removeEventListener: (_: string, f: never) => inputs.delete(f) }, Object.getOwnPropertyDescriptors(port));
   const output = Object.defineProperties({ send: (d: Uint8Array) => (sent++, demo.send(Uint8Array.from(d))) }, Object.getOwnPropertyDescriptors(port));
   const map = <T,>(v: T) => ({ forEach: (f: (p: T) => void) => f(v), get: () => v });
-  const ports = new MidiPorts({ inputs: map(input), outputs: map(output), addEventListener: (_: string, f: never) => changes.add(f), removeEventListener: (_: string, f: never) => changes.delete(f) } as unknown as MidiAccessLike);
-  await ports.choose("input", "1");
-  await ports.choose("output", "1");
-  const unit = unitOn(ports, { hidden: () => false, timeoutMs: 60, every: { retry: 20 } });
-  units.push(unit);
+  Object.defineProperty(navigator, "requestMIDIAccess", { configurable: true, value: () => undefined });
+  let unit!: Lent;
+  const log = unitLog(() => unit), access = { inputs: map(input), outputs: map(output), addEventListener: (_: string, f: never) => changes.add(f), removeEventListener: (_: string, f: never) => changes.delete(f) } as unknown as MidiAccessLike;
+  const link = new Link({ name: "unit-test", log, session: (p) => sessionOn(p, 60), begin: (s) => ((unit = unitOver(s, log, { kind: "real", hidden: () => false, every: { retry: 20 } })), () => unit.gone()), end: () => unit.leave(), last: () => unit.lastWords() }, async () => access);
+  expect(await link.connect()).toBe(true);
+  await vi.waitFor(() => expect(unit).toBeDefined());
+  await link.ports!.choose("input", "1");
+  await link.ports!.choose("output", "1");
   expect((await unit.connect()).version).toBe("4.03-M6");
   there = false;
   changes.forEach((f) => f(null));
@@ -508,4 +514,6 @@ it("on the owner's ports: unplugged, nothing is sent; back, it is asked again", 
   there = true;
   changes.forEach((f) => f(null));
   await vi.waitFor(() => expect(unit.info?.version).toBe("4.03-M6"), { timeout: 1000 });
+  await link.disconnect();
+  expect([link.mode, unit.session.status.phase, unit.info]).toEqual(["none", "closed", null]);
 });

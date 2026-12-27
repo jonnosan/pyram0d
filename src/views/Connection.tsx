@@ -1,5 +1,7 @@
 /** What is wrong with the connection, in words, with the way on (row W10). Nothing while all is well. */
 import { useEffect, useReducer } from "preact/hooks";
+import { useLive } from "jtx-panel-kit/app/live";
+import { Trouble as KitTrouble } from "jtx-panel-kit/app/Trouble";
 import { PortPicker } from "jtx-panel-kit/view/PortPicker";
 import type { App } from "../contracts.js";
 import { shown } from "../files/text.js";
@@ -10,17 +12,13 @@ import { Live } from "./SysEx.js";
 
 /** The owner's choice of ports, with a word on which one is likely. */
 export function Ports({ app }: { app: App }) {
-  // The kit tells of the chosen ports only. A lead that is pulled to see which port is its own must be seen to go, whichever is chosen
-  const [, again] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => {
-    const t = setInterval(() => again(0), 500);
-    return () => clearInterval(t);
-  }, []);
-  if (!app.ports) return null;
-  const none = !app.ports.ports("output").length || !app.ports.ports("input").length;
+  const { ports } = app;
+  useLive((again) => ports?.watchList(again) ?? (() => undefined), [ports]); // the hint below; the lists look after themselves
+  if (!ports) return null;
+  const none = !ports.ports("output").length || !ports.ports("input").length;
   return (
     <div class="kit" id="ports">
-      <PortPicker ports={app.ports} />
+      <PortPicker ports={ports} />
       <p class="mute">{none
         ? "The browser sees no MIDI port. Is the Pyramid on, its USB lead in, and SETTINGS, MISC, USB ON when it was switched on? The list fills by itself."
         : "On its own USB lead the Pyramid has a port of its own: choose that one twice. The page never changes ports by itself."}</p>
@@ -85,6 +83,9 @@ function Trouble({ app }: { app: App }) {
   );
 }
 
+/** Another tab has the Pyramid: this one sends nothing, and may ask for it. On every tab. */
+export const Elsewhere = ({ app }: { app: App }) => (app.link.elsewhere ? <div class="trouble"><KitTrouble link={app.link} causes={null} /></div> : null);
+
 /** A job that was cut off is said whatever else is wrong. */
 export function Connection({ app }: { app: App }) {
   const unfinished = app.unfinished && app.unit && (
@@ -100,5 +101,5 @@ export function Connection({ app }: { app: App }) {
   const found = app.tab !== "SysEx" && app.tab !== "Panel" && t.found && t.doing !== "" && (
     <div id="sysex-going-on"><Live app={app} t={t} /></div>
   );
-  return <>{unfinished}<Trouble app={app} />{found}</>;
+  return <>{unfinished}<Elsewhere app={app} /><Trouble app={app} />{found}</>;
 }

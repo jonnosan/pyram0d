@@ -1,10 +1,12 @@
 /** The way there and back as a visitor goes it, on the demo's files. */
 import { readdirSync, readFileSync } from "node:fs";
+import { keepWalk } from "jtx-panel-kit/install/walk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { CardError, featuresOf, type Installer, type UnitInfo } from "../src/contracts.js";
 import { putInFolder } from "../src/firmware/cardfolder.js";
 import { folderOf } from "../src/firmware/democard.js";
 import { STARTS } from "../src/firmware/guide.js";
+import { forgetKept, KEPT, readKept } from "../src/firmware/kept.js";
 import { demoPatch, demoPatcher, demoStock, Journey, LIMITS, newJourney, SHOWS, stepsOf, triedOf, TROUBLES, waysFor, type Route, type Via } from "../src/firmware/index.js";
 import { TRIALS, type Trial } from "../src/tried.js";
 
@@ -253,6 +255,29 @@ describe("the steps", () => {
     k.sawMyself(true);
     expect(k.next()).toBe(true);
   });
+  it("a file that couldn't be written where the owner chose counts for nothing, also when one was saved before", async () => {
+    const j = newJourney("install", "reader", true);
+    await walkTo(j, "flash");
+    j.say("ours");
+    j.go("put");
+    j.couldntSave("it may be cut short");
+    expect([j.saved, j.looked, j.shows, j.unseen, j.next()]).toEqual([null, { good: false, say: "it may be cut short" }, null, false, false]);
+    j.didSave("saved");
+    j.look("PyraOs.bin", ours);
+    expect(j.next()).toBe(true);
+  });
+  it("another unit while files go onto a card: what was said of the card is asked again before the step is left", async () => {
+    const j = newJourney("install", "reader", true), noise = new Map([["/System Volume Information", new Uint8Array(1)]] as [`/${string}`, Uint8Array][]);
+    await walkTo(j, "put");
+    const writing = j.putInFolder(folderOf("CARD", noise));
+    j.otherCard();
+    expect([j.running, j.at, j.ticked("small")]).toEqual([true, "put", true]);
+    await writing;
+    j.tick("cardback", true);
+    expect([j.next(), j.at, j.ticked("small"), j.onCard.is]).toEqual([false, "ready", false, "done"]); // the files that are on stay said
+    j.tick("small", true);
+    expect([j.next(), j.next(), j.next(), j.at]).toEqual([true, true, true, "flash"]);
+  });
   it("with a card reader the owner says where the file will lie, before the file is given; over USB the page measures and asks nothing", () => {
     for (const [r, v] of WAYS) {
       const steps = stepsOf(r, v)!, put = steps.findIndex((s) => s.id === "put");
@@ -278,6 +303,40 @@ describe("the steps", () => {
     j.tick("copied", true), j.tick("nothing", true);
     expect([j.ticked("copied"), j.ticked("nothing")]).toEqual([false, true]);
     expect(j.next()).toBe(true);
+  });
+});
+
+describe("what is kept over a reload", () => {
+  const box = () => {
+    const m = new Map<string, string>();
+    return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  };
+  it("at every step of every way: the way, the step, and whether the file was on by then; never the file", async () => {
+    for (const [r, v] of WAYS) {
+      const store = box(), j = newJourney(r, v, true), ids = j.steps.map((s) => s.id);
+      j.useInstaller(good);
+      keepWalk(j.walk, store, KEPT, "4.03-M6");
+      for (const id of ids.slice(1)) {
+        await walkTo(j, id);
+        const last = id === ids[ids.length - 1], k = readKept(store);
+        if (last) expect(k, `${r} ${v}`).toBeNull();
+        else expect(k, `${r} ${v} ${id}`).toMatchObject({ route: r, via: v, step: id, put: ids.indexOf(id) > ids.indexOf("put") });
+        if (!last) expect(Object.keys(JSON.parse(store.getItem(KEPT)!) as object).sort()).toEqual(["for", "step", "ticks", "way"]);
+      }
+    }
+  });
+  it("this page and the one before it, one after the other in one tab, leave each other's alone", async () => {
+    const store = box(), before = JSON.stringify({ for: "4.03-M6", route: "install", via: "reader", step: "flash", put: true, ticks: ["is403", "reader", "risk"] });
+    store.setItem("pyram0d.steps", before); // its name and its shape
+    expect(readKept(store)).toBeNull();
+    const j = newJourney("back", "reader", true);
+    keepWalk(j.walk, store, KEPT, "4.03-M6");
+    await walkTo(j, "file");
+    expect(readKept(store)).toMatchObject({ way: "back-reader", step: "file" });
+    forgetKept(store);
+    expect([...store.m]).toEqual([["pyram0d.steps", before]]);
+    store.setItem(KEPT, before); // and its shape under our name counts as nothing
+    expect(readKept(store)).toBeNull();
   });
 });
 

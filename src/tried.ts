@@ -1,5 +1,6 @@
 /** What was tried and how, for every label on the page: the only table of it. A row becomes "unit" only after that part was done on a real
  *  Pyramid THROUGH THIS PAGE. The demo unit doesn't count, and neither do our own tools that do the same thing. */
+import type { Claim } from "jtx-panel-kit/core/claims";
 import type { TryState } from "./contracts.js";
 
 export interface Trial {
@@ -35,4 +36,6 @@ export const TRIALS = {
   backup: { part: "Backing up the whole card", state: "unit", how: `${LEAD}: 25 files, 2.7 MB, in 7 and a half minutes; the nine files that we have copies of were the same` },
 } as const satisfies Record<string, Trial>;
 export type TrialId = keyof typeof TRIALS;
+/** For the kit's label. */
+export const claimOf = ({ part, state, how }: Trial): Claim => ({ part, unit: state === "unit", how: `${part}. So far: ${how}.` });
 export const labelOf = (t: TryState): string | null => (t === "unit" ? null : "UNTESTED ON A UNIT");

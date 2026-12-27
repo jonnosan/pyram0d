@@ -26,7 +26,7 @@ interface Rig {
   up(): boolean;
 }
 async function rig(firmware: "4.03-M4" | "4.03-M5" | "4.03-M6" = "4.03-M6", before: (d: Demo) => void = () => undefined, o: ModelOptions = {}): Promise<Rig> {
-  const m = new Model({ support: { ok: true }, locks: null, store: null, ...o });
+  const m = new Model({ support: { ok: true }, store: null, ...o });
   models.push(m);
   m.startDemo({ instant: true, firmware });
   const d = m.demo!, u = m.unit!, heard: Message[] = [];

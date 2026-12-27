@@ -1,6 +1,9 @@
 /** Our firmware from the owner's copy of the maker's file. Only our bytes are in this repo (patch-4.03-M6.json, made by
- *  tools/make_patch.py); every step is checked by SHA-256, and nothing is given that isn't exactly the file it should be. */
-import type { FileKind, FirmwarePatch, PatchCheck, Patcher } from "../contracts.js";
+ *  tools/make_patch.py). The kit makes it (install/recipe): every step is checked by SHA-256, and nothing is given that isn't exactly the file it
+ *  should be. Here is which file somebody has brought, and what to say when it is another one. */
+import { sha256 } from "jtx-panel-kit/files/bytes";
+import { build, type Recipe } from "jtx-panel-kit/install/recipe";
+import type { FileKind, FirmwarePatch, Patcher } from "../contracts.js";
 import m6 from "./patch-4.03-M6.json";
 
 export class FirmwareError extends Error {
@@ -9,15 +12,7 @@ export class FirmwareError extends Error {
     this.name = "FirmwareError";
   }
 }
-export const sha256 = async (bytes: Uint8Array): Promise<string> => {
-  if (!globalThis.crypto?.subtle) throw new FirmwareError("This browser can't check files here: open the page by its https address");
-  const sum = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
-  return Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, "0")).join("");
-};
-export function fromHex(hex: string): Uint8Array {
-  if (hex.length % 2 || /[^0-9a-f]/.test(hex)) throw new FirmwareError("The page's own data is damaged: load it again");
-  return Uint8Array.from({ length: hex.length / 2 }, (_, i) => parseInt(hex.slice(i * 2, i * 2 + 2), 16));
-}
+export { fromHex, sha256 } from "jtx-panel-kit/files/bytes";
 
 /** What can be put on, newest last. */
 export const patches: readonly FirmwarePatch[] = [m6 as FirmwarePatch];
@@ -39,8 +34,9 @@ function whyNot(b: Uint8Array, stockLength: number): string {
   return "This isn't PyraOS 4.03 as Squarp gives it: another version, or a download that was cut short. Download 4.03 again.";
 }
 
+const recipeOf = (p: FirmwarePatch): Recipe => ({ version: p.version, stock: p.stock.sha256, result: p.result.sha256, length: p.result.length, edits: p.edits, append: { padTo: p.padTo, pieces: p.append } });
+
 export function makePatcher(known: readonly FirmwarePatch[], earlier: Readonly<Record<string, string>> = {}): Patcher {
-  const check = async (stock: Uint8Array, c: PatchCheck) => (await sha256(stock.subarray(c.at, c.at + c.length))) === c.sha256;
   return {
     async identify(bytes): Promise<FileKind> {
       const sum = await sha256(bytes);
@@ -51,25 +47,11 @@ export function makePatcher(known: readonly FirmwarePatch[], earlier: Readonly<R
     async build(given, p) {
       const stock = new Uint8Array(given); // a copy: what is checked is what is used
       if (stock.length !== p.stock.length || (await sha256(stock)) !== p.stock.sha256) throw new FirmwareError(whyNot(stock, p.stock.length));
-      const wrong = () => new FirmwareError("The page's own data doesn't fit the file: nothing was made. Load the page again.");
-      const out = new Uint8Array(p.result.length).fill(0xff);
-      if (p.padTo < stock.length || p.padTo > out.length) throw wrong();
-      out.set(stock);
-      for (const e of p.edits) {
-        const now = fromHex(e.now);
-        if (now.length !== e.length || e.at < e.was.at || e.at + e.length > e.was.at + e.was.length || e.at + e.length > stock.length || !(await check(stock, e.was))) throw wrong();
-        out.set(now, e.at);
+      try {
+        return await build(stock, recipeOf(p), { length: p.stock.length, keep: [] }); // what takes the file at power-on isn't in it: nothing to protect
+      } catch (e) {
+        throw new FirmwareError(e instanceof Error ? e.message : String(e)); // the page's own data, damaged or not for this file
       }
-      let at = p.padTo;
-      for (const a of p.append) {
-        if (typeof a !== "string" && (a.from < a.was.at || a.from + a.length > a.was.at + a.was.length || !(await check(stock, a.was)))) throw wrong();
-        const piece = typeof a === "string" ? fromHex(a) : stock.subarray(a.from, a.from + a.length);
-        if (at + piece.length > out.length) throw wrong();
-        out.set(piece, at);
-        at += piece.length;
-      }
-      if (at !== out.length || (await sha256(out)) !== p.result.sha256) throw wrong();
-      return out;
     },
   };
 }

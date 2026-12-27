@@ -1,12 +1,13 @@
 /** The way somebody is on in the Firmware tab. It lives outside the view, so that ticks and files outlast a change of tab, and it hands the
  *  installer of the unit that is there now to the way: the demo's for the demo's files, the real one for real files. */
+import { keepWalk } from "jtx-panel-kit/install/walk";
 import type { App, CardPath, CardService } from "../contracts.js";
 import { LIVE_FILE } from "../contracts.js";
 import { onePer } from "../files/work.js";
 import { askBeforeLeaving } from "../leaving.js";
 import type { FolderLike } from "./cardfolder.js";
 import { folderOf } from "./democard.js";
-import { readKept, tabStore, writeKept, type Kept, type TabStore } from "./kept.js";
+import { FITS, forgetKept, KEPT, readKept, tabStore, type Kept, type TabStore } from "./kept.js";
 import { makeDemoInstaller, makeInstaller, newJourney } from "./index.js";
 import type { Route, Via } from "./guide.js";
 import type { Journey } from "./journey.js";
@@ -67,15 +68,14 @@ export class Bench {
     return readKept(this.store);
   }
   forget() {
-    writeKept(this.store, null);
+    forgetKept(this.store);
     this.tell();
   }
   /** Goes on where it was. `still`: the owner has just said so of the card (guide.ts, `STILL`). The file, or why it couldn't be opened. */
   async resume(k: Kept, still: boolean, file: Uint8Array | string | null) {
-    this.start(k.route, k.via);
+    this.start(k.route, k.via, true);
     const j = this.journey;
     if (!j) return;
-    this.owns = true;
     j.restore(k, still);
     if (typeof file === "string") j.cantTake(file);
     else if (file) await j.pick(file);
@@ -94,7 +94,9 @@ export class Bench {
     this.app.go("Firmware");
     return null;
   }
-  start(route: Route, via: Via) {
+  /** `own`: it goes on from what was kept. Otherwise somebody may only be looking, and what was kept of another way stays until this one is past its
+   *  first step (the kit's `keepWalk`). */
+  start(route: Route, via: Via, own = false) {
     if (this.journey?.running) return;
     this.end();
     this.said = "";
@@ -104,15 +106,12 @@ export class Bench {
     this.card = this.app.card;
     const j = newJourney(route, via, this.demo);
     j.useInstaller(this.installer);
-    this.owns = false; // somebody may only be looking: what was kept of another way stays until this one is past its first step
-    this.off = j.subscribe(() => {
-      const k = j.kept;
-      if (!this.demo && (k || j.last)) {
-        this.owns = true;
-        writeKept(this.store, k); // at the last step nothing is left to go on with
-      }
+    this.owns = own;
+    const stop = this.demo ? null : keepWalk(j.walk, this.store, KEPT, FITS, own), off = j.subscribe(() => {
+      if (j.kept) this.owns = true;
       this.tell();
     });
+    this.off = () => (stop?.(), off());
     this.journey = j;
     this.tell();
   }

@@ -2,8 +2,9 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CardService } from "../src/contracts.js";
+import { keepFile } from "../src/files/save.js";
 import { projectsIn, projectsInZip, unzip, Zip, zipCard, ZipError, zipProject } from "../src/card/index.js";
 
 const text = (s: string) => new TextEncoder().encode(s), hex = (m: ReadonlyMap<string, Uint8Array>) => Object.fromEntries([...m].map(([k, d]) => [k, Buffer.from(d).toString("hex")]));
@@ -63,5 +64,29 @@ describe("zip", () => {
     const parts = await zipCard(card(false));
     expect([...(await unzip(new Uint8Array(await new Blob(parts).arrayBuffer()))).keys()]).toEqual(["PYRA_A/core.pyr", "a.txt"]);
     await expect(zipCard(card(true))).rejects.toThrow("pulled");
+  });
+});
+
+describe("a copy that is given to the visitor", () => {
+  afterEach(() => void vi.unstubAllGlobals());
+  const how = async (picker?: () => Promise<unknown>) => {
+    const downloads: string[] = [];
+    vi.useFakeTimers();
+    vi.stubGlobal("window", picker ? { showSaveFilePicker: picker } : {});
+    vi.stubGlobal("document", { createElement: () => ({ href: "", download: "", click() { downloads.push(this.download); } }) });
+    try {
+      return [await keepFile("a.zip", noise), downloads];
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
+  };
+  it("is saved only when it was written and closed; where the chosen place doesn't take it, it is a download, and said as one", async () => {
+    const place = (fails: string) => async () => ({ createWritable: async () => ({ write: async () => { if (fails === "write") throw new Error("full"); }, close: async () => { if (fails === "close") throw new DOMException("gone", "AbortError"); } }) });
+    expect(await how(place(""))).toEqual(["saved", []]);
+    expect(await how(place("write"))).toEqual(["given", ["a.zip"]]);
+    expect(await how(place("close"))).toEqual(["given", ["a.zip"]]); // nobody changed their mind: it was the card that went
+    expect(await how(() => Promise.reject(new DOMException("no", "AbortError")))).toEqual(["no", []]);
+    expect(await how()).toEqual(["given", ["a.zip"]]);
   });
 });

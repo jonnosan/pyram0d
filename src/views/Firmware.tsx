@@ -1,11 +1,11 @@
 /** Putting our firmware on, updating it, going back, and what to do when it doesn't start. The words are guide.ts, the order journey.ts. */
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { keepFile } from "jtx-panel-kit/files/save";
 import type { App } from "../contracts.js";
 import { bench, type Bench } from "../firmware/bench.js";
 import { demoStock, DEMO_WORDS, OURS, SHOWS, SQUARP_PAGE, STARTS, STILL, stepsOf, waysFor, type Journey, type Kept, type Route, type Shows, type Step, type Via } from "../firmware/index.js";
 import { canPickFolder, pickFolder } from "../firmware/cardfolder.js";
-import { keepFile } from "../files/save.js";
 import { open, Pace } from "../files/work.js";
 import { shown } from "../files/text.js";
 import { labelOf, TRIALS } from "../tried.js";
@@ -94,17 +94,28 @@ function PutReader({ b, j, s }: { b: Bench; j: Journey; s: Step }) {
     </>
   );
 }
+/** The place that was chosen for it, the card itself perhaps, didn't take it. */
+const NOT_TAKEN = (name: string) => `${name} couldn't be written where you chose: what lies there now may be empty or cut short. Don't use it.`;
 function ByHand({ b, j }: { b: Bench; j: Journey }) {
-  const file = j.toSave(), stock = j.stockToSave(), ours = j.wants === "ours", [beside, setBeside] = useState(false);
+  const file = j.toSave(), stock = j.stockToSave(), ours = j.wants === "ours", [beside, setBeside] = useState<"no" | "yes" | "failed">("no");
   const like = `the one for the card has about ${size(file?.bytes.length ?? 0)}`;
+  const save = async (f: { name: string; bytes: Uint8Array }) => {
+    const how = await keepFile(f.name, f.bytes);
+    if (how === "failed") j.couldntSave(`${NOT_TAKEN(f.name)} Save it once more, there or in another place.`);
+    else if (how !== "no") j.didSave(how);
+  };
+  const saveBeside = async (f: { name: string; bytes: Uint8Array }) => {
+    const how = await keepFile(f.name, f.bytes);
+    if (how !== "no") setBeside(how === "failed" ? "failed" : "yes");
+  };
   return (
     <>
       <div class="row">
         {b.demo
           ? <><button class="btn" id="demo-put" disabled={!file} onClick={() => b.demoPut("PyraOs.bin")}>Put {ours ? "both files" : "it"} on the demo's card</button>
               <button class="btn" id="demo-put-wrong" disabled={!file} onClick={() => b.demoPut("PyraOs (1).bin")}>…under the wrong name</button></>
-          : <><button class={`btn ${j.saved ? "" : "main"}`} id="fw-save" disabled={!file} onClick={() => file && void keepFile(file.name, file.bytes).then((how) => how !== "no" && j.didSave(how))}>Save PyraOs.bin ({ours ? "ours" : "Squarp's"})…</button>
-              {stock && <button class={`btn ${j.saved && !beside ? "main" : ""}`} id="fw-save-stock" onClick={() => void keepFile(stock.name, stock.bytes).then((how) => how !== "no" && setBeside(true))}>Save PyraOs-stock.bin (Squarp's, your way back)…</button>}
+          : <><button class={`btn ${j.saved ? "" : "main"}`} id="fw-save" disabled={!file} onClick={() => file && void save(file)}>Save PyraOs.bin ({ours ? "ours" : "Squarp's"})…</button>
+              {stock && <button class={`btn ${j.saved && beside !== "yes" ? "main" : ""}`} id="fw-save-stock" onClick={() => void saveBeside(stock)}>Save PyraOs-stock.bin (Squarp's, your way back)…</button>}
               <PickFiles id="fw-look" accept=".bin,.BIN" take={(x) => void (async () => {
                 const f = x[0], bytes = f && (await opened(f, like));
                 if (!f || !bytes) return;
@@ -114,7 +125,8 @@ function ByHand({ b, j }: { b: Bench; j: Journey }) {
       </div>
       {!b.demo && ours && file && !stock && <p id="fw-no-stock">You chose our finished file, so the page has none of Squarp's to give you. If there is no PyraOs-stock.bin on the card, put your copy of Squarp's file there under that name: it is your way back.</p>}
       {!b.demo && j.saved && <p id="fw-saved" role="status">{j.saved === "saved" ? "It was saved where you chose. If that wasn't the card, copy it there."
-        : "The browser put it among your downloads, not on the card, and perhaps as PyraOs (1).bin, since Squarp's file has the same name. Copy the newest one to the card, and call it PyraOs.bin there."}{beside && " The same goes for PyraOs-stock.bin."}</p>}
+        : "The browser put it among your downloads, not on the card, and perhaps as PyraOs (1).bin, since Squarp's file has the same name. Copy the newest one to the card, and call it PyraOs.bin there."}{beside === "yes" && " The same goes for PyraOs-stock.bin."}</p>}
+      {beside === "failed" && stock && <p id="fw-stock-failed" class="bad" role="alert">{NOT_TAKEN(stock.name)} It is your way back: save it once more, there or in another place.</p>}
       {j.looked && <p id="looked" role="status" class={j.looked.good ? "good" : "bad"}>{j.looked.say}</p>}
       {!b.demo && j.saved && !j.looked && <label class="check tick"><input type="checkbox" id="fw-unseen" checked={j.unseen} onChange={(e) => j.sawMyself(e.currentTarget.checked)} /> I can't let the page look. I saw myself that PyraOs.bin on the card has {file?.bytes.length.toLocaleString("en")} bytes</label>}
     </>

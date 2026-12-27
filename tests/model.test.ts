@@ -1,5 +1,5 @@
 /** The model with made-up MIDI ports: a demo unit behind them stands for the owner's own Pyramid. And the browser's keys. */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MidiAccessLike } from "jtx-panel-kit/core/midi";
 import { sleep } from "jtx-panel-kit/core/timer";
 import type { App, Demo } from "../src/contracts.js";
@@ -8,6 +8,8 @@ import { Desk } from "../src/files/desk.js";
 import { heldKeys } from "../src/held.js";
 import { hiddenJobs, TITLES } from "../src/hidden.js";
 import { keyCode } from "../src/keys.js";
+import { PANEL } from "../src/map.js";
+import { decode } from "../src/protocol.js";
 import { Busy } from "jtx-panel-kit/core/busy";
 import { bench, Bench } from "../src/firmware/bench.js";
 import { demoStock, OF_THE_CARD } from "../src/firmware/index.js";
@@ -33,13 +35,21 @@ function cable(unit: Demo, name = "Port") {
     for (const f of [...states]) f({});
   } };
 }
-const box = () => {
+function box() {
   const m = new Map<string, string>();
   return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
-};
+}
+/** What the tabs of one browser share, as the kit's own tests have it: the store, which tells the others, and the locks (Node has real ones). */
+const shared = box(), tabs = new Set<(e: unknown) => void>();
+const put = (k: string, value: unknown) => Object.defineProperty(globalThis, k, { configurable: true, value });
+put("localStorage", { ...shared, setItem: (k: string, v: string) => { shared.setItem(k, v); for (const t of [...tabs]) t({ key: k, newValue: v }); } });
+put("addEventListener", (t: string, f: (e: unknown) => void) => void (t === "storage" && tabs.add(f)));
+put("isSecureContext", true);
+Object.defineProperty(navigator, "requestMIDIAccess", { configurable: true, value: () => undefined });
+beforeEach(() => (shared.m.clear(), tabs.clear()));
 const models: Model[] = [];
 const model = (o: ModelOptions) => {
-  const m = new Model({ support: { ok: true }, locks: null, store: null, ...o });
+  const m = new Model({ support: { ok: true }, store: null, ...o });
   models.push(m);
   return m;
 };
@@ -52,9 +62,9 @@ afterEach(async () => {
 
 describe("an own unit", () => {
   it("asks for MIDI only when told to, sends nothing before the owner has chosen, then opens the panel", async () => {
-    const demo = makeDemo({ instant: true }), c = cable(demo), store = box();
+    const demo = makeDemo({ instant: true }), c = cable(demo);
     const request = vi.fn(async () => c.access);
-    const m = model({ request, store });
+    const m = model({ request });
     expect(request).not.toHaveBeenCalled();
     await m.connect();
     expect([m.unit, c.sent.length, m.ports?.link]).toEqual([null, 0, "none"]);
@@ -63,7 +73,7 @@ describe("an own unit", () => {
     await m.ports?.choose("input", "i");
     await until(() => m.unit?.info);
     expect([m.unit?.kind, m.unit?.info?.version, m.tab, m.answered]).toEqual(["real", "4.03-M6", "Panel", true]);
-    expect([store.m.get(KEEPS.input), store.m.get(KEEPS.output)]).toEqual(["Port", "Port"]);
+    expect(JSON.parse(shared.m.get(KEEPS.ports)!)).toEqual({ input: "Port", output: "Port" });
     c.gone(true);
     await until(() => m.unit?.session.status.phase === "unplugged");
     const n = c.sent.length;
@@ -75,24 +85,75 @@ describe("an own unit", () => {
     expect([m.unit, m.card, m.ports, m.log !== null]).toEqual([null, null, null, true]);
     expect(demo.mistakes).toEqual([]);
   });
-  it("another tab has the unit: nothing is asked for and nothing sent; free again after disconnecting", async () => {
-    const c = cable(makeDemo({ instant: true }));
-    let held = false;
-    const locks = { request: async (_n: string, _o: unknown, fn: (l: unknown) => Promise<unknown>) => {
-      if (held) return fn(null);
-      held = true;
-      await fn({});
-      held = false;
-    } };
-    const a = model({ request: async () => c.access, locks }), request = vi.fn(async () => c.access), b = model({ request, locks });
-    await a.connect();
-    await b.connect();
-    expect(request).not.toHaveBeenCalled();
-    expect(b.message).toContain("Another tab");
-    await a.disconnect();
-    await sleep(0);
-    await b.connect();
-    expect(request).toHaveBeenCalledOnce();
+  const chosen = async (m: Model) => {
+    await m.connect();
+    await m.ports?.choose("output", "o");
+    await m.ports?.choose("input", "i");
+  };
+  it("another tab has the unit: this one sends nothing until it takes over, and the other lets go of its keys and says why", async () => {
+    const demo = makeDemo({ instant: true }), one = cable(demo), a = model({ request: async () => one.access });
+    await chosen(a);
+    await until(() => a.unit?.info?.features);
+    const two = cable(demo), b = model({ request: async () => two.access });
+    await chosen(b);
+    await until(() => b.link.elsewhere);
+    expect([b.unit, two.sent.length, a.unit?.kind]).toEqual([null, 0, "real"]);
+    const keys = a.unit!.keys;
+    keys.down(keyCode("second"), { latch: true });
+    await until(() => keys.state().down.size);
+    b.link.takeOver();
+    await until(() => b.unit?.info?.features);
+    expect([a.unit, a.ports, a.message, b.link.elsewhere, keys.state().down.size]).toEqual([null, null, expect.stringContaining("Another tab of this page has taken"), false, 0]);
+    const n = one.sent.length;
+    await sleep(60);
+    expect([one.sent.length, demo.mistakes]).toEqual([n, []]);
+  });
+  it("a tab with a long job keeps the unit, and says what runs; no demo and no other ports meanwhile", async () => {
+    const demo = makeDemo({ instant: true }), c = cable(demo), a = model({ request: async () => c.access }), b = model({ request: async () => cable(demo).access });
+    await chosen(a);
+    await until(() => a.unit?.info?.features);
+    let end: () => void = () => undefined;
+    const job = a.card!.use("Something long", () => new Promise<void>((ok) => (end = ok)));
+    await until(() => a.unit!.session.busy.holds("job"));
+    await chosen(b);
+    await until(() => b.link.elsewhere);
+    b.link.takeOver();
+    await until(() => b.message);
+    a.startDemo({ instant: true });
+    expect([a.unit?.kind, a.message, b.message, b.link.elsewhere]).toEqual(["real", "Wait until this has ended: Something long.", expect.stringContaining("Something long"), true]);
+    await sleep(100);
+    end();
+    await job;
+  });
+  it("a key whose down is out but not answered is let go when the unit goes for the demo", async () => {
+    const demo = makeDemo({ instant: true }), c = cable(demo), m = model({ request: async () => c.access });
+    await chosen(m);
+    await until(() => m.unit?.info?.features);
+    const words = () => c.sent.flatMap((d) => { const x = decode(Uint8Array.from(d)); return x?.op === "call" && x.target === PANEL ? [x.a0] : []; });
+    demo.faults.slow = 200;
+    m.unit!.keys.down(keyCode("second"), { latch: true });
+    await until(() => words().length);
+    expect(words()).toEqual([0xb0]);
+    m.startDemo({ instant: true });
+    expect([words(), m.unit?.kind]).toEqual([[0xb0, 0xa0], "demo"]);
+  });
+  it("the names of the page before this one are used once, and left as they are; two ports of one name: the owner chooses", async () => {
+    shared.m.set("pyram0d.input", "Port").set("pyram0d.output", "Port");
+    const c = cable(makeDemo({ instant: true })), m = model({ request: async () => c.access });
+    await m.connect();
+    await until(() => m.unit?.info);
+    expect([...shared.m]).toEqual([["pyram0d.input", "Port"], ["pyram0d.output", "Port"], [KEEPS.ports, JSON.stringify({ input: "Port", output: "Port" })]]);
+    await m.ports!.choose("input", null);
+    await m.disconnect();
+    await m.connect();
+    expect([m.ports!.chosen.input, m.ports!.chosen.output?.name]).toEqual([null, "Port"]); // the old names don't come back
+    await m.disconnect();
+    const d = cable(makeDemo({ instant: true }));
+    const outs = d.access.outputs as unknown as Map<string, object>;
+    outs.set("o2", { ...outs.get("o"), id: "o2" });
+    const n = model({ request: async () => d.access });
+    await n.connect();
+    expect([n.ports!.chosen.output, n.unit, d.sent.length]).toEqual([null, null, 0]);
   });
   it("a card job cut off by closing the tab is told at the next connection, one that ended isn't", async () => {
     const c = cable(makeDemo({ instant: true })), store = box();
@@ -253,7 +314,7 @@ describe("the firmware steps over a reload of the page", () => {
   it("the way, the step and the ticks are kept, never the file, and nothing that is true only now", () => {
     const store = box();
     toFile(store);
-    expect(JSON.parse(store.getItem(KEPT)!)).toEqual({ for: "4.03-M6", route: "install", via: "reader", step: "file", put: false, ticks: ["is403", "reader", "risk", "usbon", "copied"] });
+    expect(JSON.parse(store.getItem(KEPT)!)).toEqual({ for: "4.03-M6", way: "install-reader", step: "file", ticks: ["is403", "reader", "risk", "usbon", "copied"] });
     const { b } = visit(store), k = b.keeps!;
     expect(b.journey).toBeNull(); // offered, never begun by itself
     void b.resume(k, false, null);
@@ -337,15 +398,15 @@ describe("the firmware steps over a reload of the page", () => {
   });
   it("over USB too: that it is stopped and its card in is asked again", async () => {
     const store = box();
-    store.setItem(KEPT, JSON.stringify({ for: "4.03-M6", route: "back", via: "usb", step: "put", put: true, ticks: ["copied", "noted", "risk"] }));
+    store.setItem(KEPT, JSON.stringify({ for: "4.03-M6", way: "back-usb", step: "put", ticks: ["copied", "noted", "risk"] }));
     expect(visit(store).b.keeps!.put).toBe(false); // it is worked out, not believed
-    store.setItem(KEPT, JSON.stringify({ for: "4.03-M6", route: "update", via: "usb", step: "flash", ticks: ["stopped", "cardin", "noted", "risk", "copied"] }));
+    store.setItem(KEPT, JSON.stringify({ for: "4.03-M6", way: "update-usb", step: "flash", ticks: ["stopped", "cardin", "noted", "risk", "copied"] }));
     const { b } = visit(store);
     await b.resume(b.keeps!, false, null);
     expect([b.journey!.at, b.journey!.ticked("stopped"), b.journey!.ticked("noted")]).toEqual(["fit", false, true]);
   });
   it("odd or old things in the store count as nothing, and a store that fails harms nothing", () => {
-    for (const v of ["{", "[]", "7", JSON.stringify({ for: "4.03-M4", route: "install", via: "reader", step: "file", ticks: [] }), JSON.stringify({ for: "4.03-M6", route: "install", via: "usb", step: "file", ticks: [] }), JSON.stringify({ for: "4.03-M6", route: "install", via: "reader", step: "fit", ticks: [] }), JSON.stringify({ for: "4.03-M6", route: "constructor", via: "name", step: "x", ticks: [] })]) {
+    for (const v of ["{", "[]", "7", JSON.stringify({ for: "4.03-M6", route: "install", via: "reader", step: "file", ticks: [] }), JSON.stringify({ for: "4.03-M4", way: "install-reader", step: "file", ticks: [] }), JSON.stringify({ for: "4.03-M6", way: "install-usb", step: "file", ticks: [] }), JSON.stringify({ for: "4.03-M6", way: "install-reader", step: "fit", ticks: [] }), JSON.stringify({ for: "4.03-M6", way: "constructor-name", step: "x", ticks: [] })]) {
       const store = box();
       store.setItem(KEPT, v);
       expect(visit(store).b.keeps, v).toBeNull();

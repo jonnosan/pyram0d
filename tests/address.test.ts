@@ -39,7 +39,7 @@ class Browser implements Win {
   }
 }
 const begin = (hash = "") => {
-  const b = new Browser(hash), m = new Model({ support: { ok: true }, locks: null, store: null });
+  const b = new Browser(hash), m = new Model({ support: { ok: true }, store: null });
   return { b, m, off: followAddress(m, b) };
 };
 
@@ -100,7 +100,7 @@ describe("the address", () => {
   });
   it("while files are written to a card in the computer, with no unit, Back doesn't leave either; afterwards it does", () => {
     for (const hash of ["", "#firmware"]) {
-      const b = new Browser(hash), m = new Model({ support: { ok: true }, locks: null, store: null }), ears = new Set<() => void>();
+      const b = new Browser(hash), m = new Model({ support: { ok: true }, store: null }), ears = new Set<() => void>();
       const work = { running: false, subscribe: (fn: () => void) => (ears.add(fn), () => void ears.delete(fn)) }, set = (on: boolean) => ((work.running = on), ears.forEach((e) => e()));
       const off = followAddress(m, b, work);
       if (!hash) m.go("Firmware");

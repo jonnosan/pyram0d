@@ -13,7 +13,6 @@ import type { Features, Lamps, Memory, MemoryTimes, PanelState, Unit, UnitInfo }
 import { featuresOf, LostReply } from "../contracts.js";
 import { Keys } from "jtx-panel-kit/core/keys";
 import { Log } from "jtx-panel-kit/core/log";
-import type { MidiPorts } from "jtx-panel-kit/core/midi";
 import { Pixels } from "jtx-panel-kit/core/pixels";
 import { tap, type Port } from "jtx-panel-kit/core/port";
 import { NoAnswer, Refused, Session, type Exchange, type Phase, type RunOptions } from "jtx-panel-kit/core/session";
@@ -68,13 +67,11 @@ const MAYBE_HELD = "the unit did not say whether it let go. If it acts as if it 
 /** The panel's routine was called, and its answer was missed. Any other NoAnswer of `sent`: it was not called. */
 class Unanswered extends NoAnswer {}
 
-class LiveUnit implements Unit {
+class LiveUnit implements Lent {
   readonly kind: "demo" | "real";
-  readonly session: Session;
   readonly memory: Memory;
   readonly keys: Keys;
   readonly screen = new Pixels(at.SCREEN_W, at.SCREEN_H);
-  readonly log: Log;
   info: UnitInfo | null = null;
   state: PanelState | null = null;
   private readonly lampReader = new LampReader();
@@ -90,16 +87,15 @@ class LiveUnit implements Unit {
   /** when the picture being read is out of date, and when one was last dropped for that */
   private redrawn = Infinity;
   private dropped = 0;
-  private phase: Phase = "checking";
+  private phase: Phase;
   private quietSince: number | null = null;
   private offs: (() => void)[] = [];
 
-  constructor(port: Port, private readonly o: UnitOptions) {
+  constructor(readonly session: Session, readonly log: Log, private readonly o: UnitOptions) {
     this.kind = o.kind;
+    this.phase = session.status.phase;
     this.every = { ...EVERY, ...o.every };
     this.hidden = o.hidden ?? (() => typeof document !== "undefined" && document.visibilityState === "hidden");
-    this.log = new Log(describer(() => this.memory?.heap ?? null, () => this.memory?.pages ?? null));
-    this.session = new Session(tap(port, (dir, m) => this.log.add(dir, m)), PING, o.timeoutMs ?? 300);
     this.memory = new UnitMemory(this.session, o.times);
     this.keys = new Keys(
       this.session,
@@ -121,10 +117,7 @@ class LiveUnit implements Unit {
     );
     this.offs.push(this.session.subscribe(() => this.linked()), () => this.keys.dispose());
     if (typeof window !== "undefined") {
-      const gone = () => {
-        this.keys.releaseAtOnce();
-        for (const k of this.down) this.atOnce(releaseWord(k));
-      };
+      const gone = () => this.lastWords();
       const back = (e: PageTransitionEvent) => e.persisted && this.session.recheck();
       const look = () => (this.hidden() ? this.releaseAll() : this.soon());
       window.addEventListener("pagehide", gone);
@@ -473,32 +466,46 @@ class LiveUnit implements Unit {
   releaseAll() {
     this.keys.releaseAll();
   }
-  async close(): Promise<void> {
+  leave() {
     this.releaseAll();
     this.end.abort();
-    // the ups are in the queue; whatever comes after them waits for them
-    if (this.phase === "ready" && !this.session.busy.holds("job")) await this.session.run(async () => undefined).catch(() => undefined);
+  }
+  lastWords() {
+    this.keys.releaseAtOnce();
+    for (const k of this.down) this.atOnce(releaseWord(k));
+  }
+  gone() {
+    this.end.abort();
     for (const off of this.offs.splice(0)) off();
-    this.session.close();
     this.phase = "closed";
     this.unknown();
     this.tell("link");
   }
+  async close(): Promise<void> {
+    this.leave();
+    // the ups are in the queue; whatever comes after them waits for them
+    if (this.phase === "ready" && !this.session.busy.holds("job")) await this.session.run(async () => undefined).catch(() => undefined);
+    this.gone();
+    this.session.close();
+  }
 }
 
-export const makeUnit = (port: Port, o: UnitOptions): Unit => new LiveUnit(port, o);
+/** A unit on a session that somebody else ends (the kit's `Link`), and what is to be done then, in this order. */
+export interface Lent extends Unit {
+  /** no more reading, and every key's up into the queue */ leave(): void;
+  /** nothing is waited for any more: what may still be down is let go of at once */ lastWords(): void;
+  /** nothing of this unit listens any more; the session is closed next */ gone(): void;
+}
+/** The session every unit has: nothing but a ping until our firmware has answered. */
+export const sessionOn = (port: Port, timeoutMs = 300) => new Session(port, PING, timeoutMs);
+/** The log's words for what goes to and from the unit that is there just now, or none. */
+export const unitLog = (unit: () => Unit | null) => new Log(describer(() => unit()?.memory?.heap ?? null, () => unit()?.memory?.pages ?? null));
 
-/** A unit on the owner's MIDI ports. While they are gone nothing is sent; when they are back it is asked again who it is. */
-export function unitOn(ports: MidiPorts, o: Partial<UnitOptions> = {}): Unit {
-  const u = makeUnit(ports.port, { kind: "real", ...o });
-  const off = ports.watch((link, back) => {
-    if (link !== "open") u.session.unplugged();
-    else if (back) u.session.recheck();
-  });
-  const close = u.close.bind(u);
-  u.close = async () => {
-    await close();
-    off();
-  };
-  return u;
+/** `log`: it hears what passes the session's port already (`unitLog`). */
+export const unitOver = (session: Session, log: Log, o: UnitOptions): Lent => new LiveUnit(session, log, o);
+/** A unit with a session and a log of its own, on any port. */
+export function makeUnit(port: Port, o: UnitOptions): Unit {
+  let unit: Unit | null = null;
+  const log = unitLog(() => unit);
+  return (unit = new LiveUnit(sessionOn(tap(port, (dir, m) => log.add(dir, m)), o.timeoutMs), log, o));
 }

@@ -1,22 +1,28 @@
 /** Small pieces that several tabs use. */
 import type { ComponentChildren } from "preact";
+import { Untested as Label } from "jtx-panel-kit/app/Untested";
+import type { Report } from "jtx-panel-kit/core/report";
+import { BugReport as ToReport, type Sources } from "jtx-panel-kit/view/Links";
 import type { App } from "../contracts.js";
 import { SOURCE_WORDS, SQUARP_PAGE, TROUBLES, type Trouble, type TroubleId } from "../firmware/index.js";
-import { reportUrl } from "../report.js";
-import { labelOf, TRIALS, type TrialId } from "../tried.js";
+import { claimOf, labelOf, TRIALS, type TrialId } from "../tried.js";
+
+/** set by the kit's build: the version and its commit */
+declare const __BUILD__: string;
 
 /** The label of one row of tried.ts; nothing once that part was done on a unit through the page. */
-export function Untested({ id }: { id: TrialId }) {
-  const l = labelOf(TRIALS[id].state);
-  return l ? <span class="untested" title={`${TRIALS[id].part}. So far: ${TRIALS[id].how}.`}>{l}</span> : null;
-}
+export const Untested = ({ id }: { id: TrialId }) => <Label of={claimOf(TRIALS[id])}>{labelOf(TRIALS[id].state) ?? ""}</Label>;
 export const Out = ({ to, children }: { to: string; children: ComponentChildren }) => <a href={to} target="_blank" rel="noopener noreferrer">{children}</a>;
-const GH = "https://github.com/jonnosan/";
+const REPO = "jonnosan/pyram0d", GH = "https://github.com/";
+/** For the footer of every tab, and for the links in the text. */
+export const SOURCES = { firmware: `${GH}${REPO}/tree/main/firmware`, page: `${GH}${REPO}`, notes: `${GH}jonnosan/jtx-undocumented-midi-details/tree/main/pyramid` } as const satisfies Sources;
+export const pageNow = `pyram0d ${__BUILD__}`;
 export const firmwareNow = ({ unit: u }: App) => u ? `${u.kind === "demo" ? "demo unit" : "own unit"}, ${u.info ? `PyraOS ${u.info.version}` : "no answer"}` : "not connected";
-export const BugReport = ({ app, children = "report a bug" }: { app: App; children?: ComponentChildren }) => <Out to={reportUrl(`pyram0d ${__VERSION__}`, firmwareNow(app))}>{children}</Out>;
-export const FirmwareSource = ({ children }: { children: ComponentChildren }) => <Out to={`${GH}pyram0d/tree/main/firmware`}>{children}</Out>;
-export const PageSource = ({ children }: { children: ComponentChildren }) => <Out to={`${GH}pyram0d`}>{children}</Out>;
-export const Notes = ({ children }: { children: ComponentChildren }) => <Out to={`${GH}jtx-undocumented-midi-details/tree/main/pyramid`}>{children}</Out>;
+export const reportOf = (app: App): Report => ({ repo: REPO, page: pageNow, firmware: firmwareNow(app) });
+export const BugReport = ({ app, children = "report a bug" }: { app: App; children?: ComponentChildren }) => <ToReport about={() => reportOf(app)}>{children}</ToReport>;
+export const FirmwareSource = ({ children }: { children: ComponentChildren }) => <Out to={SOURCES.firmware}>{children}</Out>;
+export const PageSource = ({ children }: { children: ComponentChildren }) => <Out to={SOURCES.page}>{children}</Out>;
+export const Notes = ({ children }: { children: ComponentChildren }) => <Out to={SOURCES.notes}>{children}</Out>;
 export const Manual = ({ children }: { children: ComponentChildren }) => <Out to="https://squarp.net/legacy/pyramid/">{children}</Out>;
 export const SquarpPage = () => <Out to={SQUARP_PAGE}>Squarp's firmware page</Out>;
 

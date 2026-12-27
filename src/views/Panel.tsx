@@ -1,13 +1,14 @@
-import { useEffect, useReducer, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import type { Pixels } from "jtx-panel-kit/core/pixels";
+import { actOn } from "jtx-panel-kit/view/act";
 import { Panel } from "jtx-panel-kit/view/Panel";
-import type { PanelData } from "jtx-panel-kit/view/types";
+import type { Action, PanelData } from "jtx-panel-kit/view/types";
 import type { App, Unit } from "../contracts.js";
 import { shown } from "../files/text.js";
 import { keyCode } from "../keys.js";
 import { INPUTS } from "../librarian.js";
 import { traffic, TRAFFIC, type Traffic } from "../files/traffic.js";
-import { hands, NARROW_REST, NARROW_TOP, WIDE } from "../panel.js";
+import { NARROW_REST, NARROW_TOP, WIDE } from "../panel.js";
 import { Wordmark } from "../wordmark.js";
 import { Manual, Untested } from "./bits.js";
 import { DemoBox } from "./DemoBox.js";
@@ -67,6 +68,9 @@ function SysexLine({ app, t }: { app: App; t: Traffic }) {
   return <p id="panel-sysex">{text} <button class="link" id="panel-show" onClick={() => app.go("SysEx")}>Show</button><span class="aloud" role="status">{doing === "open" ? "" : TRAFFIC[doing]}</span></p>;
 }
 
+/** Shift doesn't latch here: on this page it is 2ND. The page's own "stays held" does. */
+const latched = (a: Action, latch: boolean): Action => (a.do === "down" ? { do: "down", latch } : a);
+
 /** The front panel, live. */
 export function PanelView({ app }: { app: App }) {
   const [, again] = useReducer((n: number) => n + 1, 0);
@@ -87,6 +91,8 @@ export function PanelView({ app }: { app: App }) {
       for (const off of offs) off();
     };
   }, [u]);
+  // the kit's hands on keys and encoders; the touchpad is no key: only the newest place of the finger goes out
+  const act = useMemo(() => actOn(WIDE, () => u?.keys ?? null, (_, a) => a.do === "slide" && (void u?.touch(a.x, a.y).catch(() => undefined), true)), [u]);
   const s = u?.keys.state(), busy = u?.session.busy.holds("controls");
   const held = (code: number | undefined) => (code === undefined || !s ? null : s.latched.has(code) ? "latched" as const : s.down.has(code) || s.waiting.has(code) ? "down" as const : null);
   const second = keyCode("second");
@@ -98,8 +104,7 @@ export function PanelView({ app }: { app: App }) {
       act={(id, a) => {
         if (!u) return;
         if (a.do !== "up" && a.do !== "lift") hand();
-        if (a.do === "slide") void u.touch(a.x, a.y).catch(() => undefined);
-        else hands(u.keys, id, a, stay && id === "second");
+        act(id, latched(a, stay && id === "second"));
       }}
     />
   );

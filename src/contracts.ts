@@ -16,6 +16,7 @@
  *  Rules in force everywhere: no message for a unit is made outside memory.ts; a CALL is never sent twice; card work only while
  *  the transport is stopped; nothing on a card is written over; a file's or the unit's text is shown as text. */
 import type { Keys } from "jtx-panel-kit/core/keys";
+import type { Link } from "jtx-panel-kit/core/link";
 import type { Log } from "jtx-panel-kit/core/log";
 import type { MidiPorts, MidiSupport } from "jtx-panel-kit/core/midi";
 import type { Pixels } from "jtx-panel-kit/core/pixels";
@@ -453,6 +454,8 @@ export interface App {
   readonly message: string;
   /** the owner's MIDI ports, once the browser has given them; the owner chooses, never the page */
   readonly ports: MidiPorts | null;
+  /** the connection itself (the kit's): is another tab using the unit, and taking it over */
+  readonly link: Link;
   /** can this browser do MIDI at all? */
   readonly support: MidiSupport;
   /** a copy of the page that has only the demo unit in it (the single file) */

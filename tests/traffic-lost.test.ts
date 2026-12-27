@@ -24,7 +24,7 @@ interface Pages {
 }
 const LONG = madeUpDump(false), SHORT = LONG.slice(0, 408), STOP = 0xb3;
 async function rig() {
-  const m = new Model({ support: { ok: true }, locks: null, store: null } as unknown as ConstructorParameters<typeof Model>[0]);
+  const m = new Model({ support: { ok: true }, store: null } as unknown as ConstructorParameters<typeof Model>[0]);
   models.push(m);
   m.startDemo({ instant: false, firmware: "4.03-M6" });
   const d = m.demo!, u = m.unit!, t = new Traffic(m), pages = (d as unknown as { pages: Pages }).pages;

@@ -78,6 +78,7 @@ The labels on the page come from the same list, `src/tried.ts`. The demo unit do
 | F9 | `src/firmware/` | making the firmware file, installing, going back; `tools/make_patch.py` writes the patch data |
 | F12 | `firmware/` | the firmware's own source, and its build |
 | F10 | `src/tried.ts` | the one table of labels |
+| F11 | `jtx-panel-kit` (a package, at one commit) | the port, the session, one tab at a time, the drawing, the log, the parts of the installer, the page's frame and look |
 
 Some tests need the maker's firmware, or an emulator that is in no public place. They read these from the environment, and are skipped without them:
 

@@ -1,7 +1,7 @@
 /** The front panel, from panel.json: the controls once, with their codes, names and lights, and where each one is drawn in two layouts
  *  (`wide` as on a computer, `narrow` for a phone). In `at`, a rectangle is left, top, width, height; an encoder is centre x, y, radius. */
-import { keyRules, type Keys, type RawKeyRules, type WheelRule } from "jtx-panel-kit/core/keys";
-import type { Action, Control, Encoder, Key, PanelData, PanelText, PixelScreen, Touch } from "jtx-panel-kit/view/types";
+import { keyRules, type RawKeyRules, type WheelRule } from "jtx-panel-kit/core/keys";
+import type { Control, Encoder, Key, PanelData, PanelText, PixelScreen, Touch } from "jtx-panel-kit/view/types";
 import { hintOf } from "./keyhelp.js";
 import json from "./panel.json";
 
@@ -44,17 +44,3 @@ const part = (device: string, from: number, to: number): PanelData => {
 };
 export const NARROW_TOP = part(`${RAW.device}, top of the`, 0, CUT);
 export const NARROW_REST = part(RAW.device, CUT, NARROW.view[3]);
-const byId = new Map(WIDE.controls.map((c) => [c.id, c]));
-
-/** What a hand did on the drawing, to `Keys`. False if it is not for them (the touchpad: `Unit.touch`). A key's Shift is not a latch here:
- *  on this page Shift is 2ND. `latch`: the page's own "stays held" is on for this key. */
-export function hands(keys: Keys, id: string, a: Action, latch = false): boolean {
-  const c = byId.get(id);
-  const code = c?.kind === "key" ? c.code : c?.kind === "encoder" ? c.click : undefined;
-  if (a.do === "turn") return c?.kind === "encoder" && (keys.turn(a.steps, id), true);
-  if (code === undefined) return false;
-  if (a.do === "down") return (keys.down(code, { latch }), true);
-  if (a.do === "up") return (keys.up(code), true);
-  if (a.do === "press") return (keys.press(code), true);
-  return false;
-}
