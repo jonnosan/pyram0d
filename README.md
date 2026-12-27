@@ -37,7 +37,7 @@ The labels on the page come from the same list, `src/tried.ts`. The demo unit do
 
 | ID | Part | On a Pyramid, through this page | How it was tried so far |
 |---|---|---|---|
-| T1 | Connecting over USB, losing the unit and finding it again | yes | On our Pyramid with a lead straight to a Windows computer, in the browser; losing it and finding it again through a MIDI interface and a studio network |
+| T1 | Connecting over USB, losing the unit and finding it again | yes | On our Pyramid with a lead straight to a Windows computer and to a Mac, in Chrome; on the Mac also with the lead pulled out and put back, and with a second tab taking over, 27 Dec 2026 |
 | T2 | Screen, lights, buttons, pads and encoders | yes | On our Pyramid, through a MIDI interface and a studio network: every pad and encoder, most keys |
 | T3 | Touchpad | yes | On our Pyramid, through a MIDI interface and a studio network: a slide sent the two controllers assigned to X and Y |
 | T4 | Reading files and projects off the card | yes | On our Pyramid with 4.03-M6, through a studio network, 27 Dec 2026: a project, the same byte for byte as our own tool reads it |

@@ -16,7 +16,7 @@ const LEAD = "On our Pyramid with 4.03-M6 and a lead straight to a Mac, in Chrom
 const SINCE = "Since then the page's work on the card was changed. Reading, putting on and removing were gone through again on our Pyramid with 4.03-M6; this wasn't";
 const STEPS = "Every step, with failures, on the demo unit";
 export const TRIALS = {
-  connect: { part: "Connecting over USB, losing the unit and finding it again", state: "unit", how: "On our Pyramid with a lead straight to a Windows computer, in the browser; losing it and finding it again through a MIDI interface and a studio network" },
+  connect: { part: "Connecting over USB, losing the unit and finding it again", state: "unit", how: "On our Pyramid with a lead straight to a Windows computer and to a Mac, in Chrome; on the Mac also with the lead pulled out and put back, and with a second tab taking over, 27 Dec 2026" },
   panel: { part: "Screen, lights, buttons, pads and encoders", state: "unit", how: `${WAY}: every pad and encoder, most keys` },
   touchpad: { part: "Touchpad", state: "unit", how: `${WAY}: a slide sent the two controllers assigned to X and Y` },
   read: { part: "Reading files and projects off the card", state: "unit", how: `${NOW}: a project, the same byte for byte as our own tool reads it` },
