@@ -5,7 +5,7 @@
  *
  *  FatFs takes the first free cluster after its last one (a new file, a new folder) or after the end of what it lengthens. So if a stretch
  *  just below 4 GB is wholly free and both of these lie before it, as many clusters as the stretch has can be taken without going past. */
-import type { Exchange } from "../../kit/src/core/session.js";
+import type { Exchange } from "jtx-panel-kit/core/session";
 import { CardError, type Memory } from "../contracts.js";
 import { PAST, SECTOR, VOLUME, VOLUME_LEN, VOLUME_PTR } from "../map.js";
 import { crc32, u32le } from "../protocol.js";

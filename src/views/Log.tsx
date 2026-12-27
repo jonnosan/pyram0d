@@ -1,4 +1,4 @@
-import { LogView } from "../../kit/src/view/LogView.js";
+import { LogView } from "jtx-panel-kit/view/LogView";
 import type { App } from "../contracts.js";
 import { BugReport, firmwareNow } from "./bits.js";
 

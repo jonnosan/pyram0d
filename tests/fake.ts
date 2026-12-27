@@ -1,7 +1,7 @@
 /** The least that answers like our firmware: memory, an allocator, the helper's two entries. For tests of what sits on memory.ts until (and
  *  beside) the demo unit; `fat` stands in for the card's routines. No delays but `after`. */
-import type { Port } from "../kit/src/core/port.js";
-import { Session } from "../kit/src/core/session.js";
+import type { Port } from "jtx-panel-kit/core/port";
+import { Session } from "jtx-panel-kit/core/session";
 import { ADDON, ADDON_SIG, FAT, FREE, HEAP_LEFT, HELPER, HELPER_CRC, HELPER_GUARDED, HW_VERSION, MALLOC, OWN, PANEL, STATE_PTR, TOUCH, VERSION_AT, type CardCall } from "../src/map.js";
 import { PING, UnitMemory } from "../src/memory.js";
 import { crc32, decode, encode, u32le } from "../src/protocol.js";

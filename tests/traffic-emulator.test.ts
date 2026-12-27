@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Port } from "../kit/src/core/port.js";
+import type { Port } from "jtx-panel-kit/core/port";
 import { cardService } from "../src/card/index.js";
 import type { App, Unit } from "../src/contracts.js";
 import { sysexFiles } from "../src/files/index.js";

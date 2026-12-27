@@ -5,7 +5,7 @@
 | ID | What | Licence | Where |
 |---|---|---|---|
 | B1 | [Preact](https://preactjs.com/) 11.2.0, Copyright (c) 2015-present Jason Miller | MIT, below | `node_modules/preact` |
-| B2 | jtx-panel-kit, Copyright (c) 2026 Jonno | MIT, `kit/LICENSE` | `kit/` |
+| B2 | [jtx-panel-kit](https://github.com/jonnosan/jtx-panel-kit), Copyright (c) 2026 Jonno Downes | MIT, below | the MIDI port, the session, the panel drawing, the log, the installer's parts |
 
 ## Used to make it, not in it
 

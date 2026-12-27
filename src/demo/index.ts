@@ -6,7 +6,7 @@
  *  time, during which nothing else is answered. Nothing runs while nobody asks: the player's place is worked out from the time. */
 import { featuresOf } from "../contracts.js";
 import type { CardPath, Demo, DemoFaults, DemoOptions, MakeDemo } from "../contracts.js";
-import { later } from "../../kit/src/core/timer.js";
+import { later } from "jtx-panel-kit/core/timer";
 import { keyCode, panelWord, pressWord, releaseWord, turnCode, ENCODERS } from "../keys.js";
 import * as at from "../map.js";
 import { crc32, decode, encode } from "../protocol.js";

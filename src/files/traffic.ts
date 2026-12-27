@@ -7,8 +7,8 @@
  *  - While the unit listens at USB everything that comes there may be a part of the dump. So then only questions go out, and the pages' own entries:
  *    no keys (they are refused), no card work, no borrowed memory. The panel goes on being read.
  *  - What this page opened it closes again: the SysEx page by STOP, SAVE/LOAD by LIVE. Where it can't, it says so, and what to press. */
-import { NoAnswer, Refused, type Exchange } from "../../kit/src/core/session.js";
-import { sleep } from "../../kit/src/core/timer.js";
+import { NoAnswer, Refused, type Exchange } from "jtx-panel-kit/core/session";
+import { sleep } from "jtx-panel-kit/core/timer";
 import { Fenced } from "../fence.js";
 import { LostReply, type App, type SysexReport, type Unit } from "../contracts.js";
 import {

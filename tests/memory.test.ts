@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { LostReply, NotWhole } from "../src/contracts.js";
 import { Fence, Fenced, isTouchWord, padOff, padOn, slideX, slideY } from "../src/fence.js";
 import * as at from "../src/map.js";
-import { NoAnswer } from "../kit/src/core/session.js";
+import { NoAnswer } from "jtx-panel-kit/core/session";
 import { LENT, STATE_AT, rig } from "./fake.js";
 
 describe("the fence", () => {

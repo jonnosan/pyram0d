@@ -1,6 +1,6 @@
 /** What each message on the cable means, in words, for the MIDI log. Reads of the screen, the lights and the state are regular reading;
  *  the bulk of card work is one counting line, and of its messages only the head is kept: the rest is what is in somebody's files. */
-import type { Describe, Log, Meaning } from "../../kit/src/core/log.js";
+import type { Describe, Log, Meaning } from "jtx-panel-kit/core/log";
 import { INPUTS, NAME_LEN, NOW_AT, NOW_LEN, OUTPUTS, PAGE, receiving, RECEIVING_LEN, refusal, sending, SENDING_LEN, sentWords, whyNotSaved, type Entry, type Librarian } from "../librarian.js";
 import { panelWord, type PanelWord } from "../keys.js";
 import * as at from "../map.js";

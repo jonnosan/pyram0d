@@ -15,12 +15,12 @@
  *
  *  Rules in force everywhere: no message for a unit is made outside memory.ts; a CALL is never sent twice; card work only while
  *  the transport is stopped; nothing on a card is written over; a file's or the unit's text is shown as text. */
-import type { Keys } from "../kit/src/core/keys.js";
-import type { Log } from "../kit/src/core/log.js";
-import type { MidiPorts, MidiSupport } from "../kit/src/core/midi.js";
-import type { Pixels } from "../kit/src/core/pixels.js";
-import type { Port } from "../kit/src/core/port.js";
-import type { Exchange, Session } from "../kit/src/core/session.js";
+import type { Keys } from "jtx-panel-kit/core/keys";
+import type { Log } from "jtx-panel-kit/core/log";
+import type { MidiPorts, MidiSupport } from "jtx-panel-kit/core/midi";
+import type { Pixels } from "jtx-panel-kit/core/pixels";
+import type { Port } from "jtx-panel-kit/core/port";
+import type { Exchange, Session } from "jtx-panel-kit/core/session";
 import type { Encoder } from "./keys.js";
 import type { Entry, Librarian } from "./librarian.js";
 import type { CardCall } from "./map.js";

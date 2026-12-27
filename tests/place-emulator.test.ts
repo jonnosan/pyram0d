@@ -3,7 +3,7 @@
  *  the M3 half also without PYRAOS_M3. */
 import { existsSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Session } from "../kit/src/core/session.js";
+import { Session } from "jtx-panel-kit/core/session";
 import { cardService } from "../src/card/index.js";
 import { LIVE_FILE, type CardError, type CardService, type Unit } from "../src/contracts.js";
 import { keepName, makeInstallerWith } from "../src/firmware/installer.js";

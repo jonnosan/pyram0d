@@ -12,8 +12,8 @@
  *  card is a small one; `laidOut` makes it another, `fat16` one whose
  *  first folder has a fixed number of entries, of which a name takes some side by side. Before M4 a sector past 4 GB is one at the start of the card: `mistakes` has it. */
 import { vi } from "vitest";
-import type { Port } from "../kit/src/core/port.js";
-import { Session } from "../kit/src/core/session.js";
+import type { Port } from "jtx-panel-kit/core/port";
+import { Session } from "jtx-panel-kit/core/session";
 import type { CardService, Unit } from "../src/contracts.js";
 import { ADDON, ADDON_SIG, BLOCK_OURS, DIR_FIRST, FAT, FILE_FIRST, FILE_NOW, FILE_SIZE, FREE, HEAP, HEAP_LEFT, HEAP_SIZE, HELPER, HELPER_CRC, HELPER_GUARDED, HW_VERSION, MALLOC, OUR_MOUNT, OWN, PAST, REFUSED, STATE, STATE_PTR, VERSION_AT, VOLUME, VOLUME_PTR, type CardCall, type FatCall } from "../src/map.js";
 import { PING, UnitMemory } from "../src/memory.js";

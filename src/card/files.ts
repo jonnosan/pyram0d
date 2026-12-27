@@ -11,8 +11,8 @@
  *  - From M5 on the helper calls nothing while the unit is at the card itself, also while it is still mounting it for SAVE/LOAD; from then on this
  *    job has no card any more (`taken`): it ends, and what it had begun is named. The whole start is one call and the whole end is one, so that
  *    nothing can come in between. M3 and M4 have no such guard. */
-import { NoAnswer, type Exchange } from "../../kit/src/core/session.js";
-import { sleep } from "../../kit/src/core/timer.js";
+import { NoAnswer, type Exchange } from "jtx-panel-kit/core/session";
+import { sleep } from "jtx-panel-kit/core/timer";
 import { CardError, LostReply, MOST_ON_CARD, NotWhole, Restarted, type CardEntry, type CardFault, type CardJob, type CardPath, type Features, type Memory, type OpenCard, type Project } from "../contracts.js";
 import { BLOCK_LEN, CHUNK, DIR_FIRST, FILE_FIRST, FILE_NOW, FILE_SIZE, HEAP, HELPER_RUN, PROJECT_SCREEN, REFUSED, SECTOR, STATE, STATE_PTR, VOLUME_PTR, type CardCall } from "../map.js";
 import { crc32, u32le } from "../protocol.js";

@@ -1,8 +1,8 @@
 /** The page's one source of truth: which unit there is, its card, the open tab, and what to say. The parts are joined here (contracts.ts, `App`). */
-import { guardJobs } from "../kit/src/core/guards.js";
-import type { Log } from "../kit/src/core/log.js";
-import { MidiPorts, midiSupport, requestMidi, type MidiAccessLike, type MidiSupport } from "../kit/src/core/midi.js";
-import { sleep } from "../kit/src/core/timer.js";
+import { guardJobs } from "jtx-panel-kit/core/guards";
+import type { Log } from "jtx-panel-kit/core/log";
+import { MidiPorts, midiSupport, requestMidi, type MidiAccessLike, type MidiSupport } from "jtx-panel-kit/core/midi";
+import { sleep } from "jtx-panel-kit/core/timer";
 import { cardService } from "./card/index.js";
 import type { App, CardService, Demo, DemoOptions, Tab, Unit } from "./contracts.js";
 import { makeDemo } from "./demo/index.js";

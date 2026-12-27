@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NoAnswer, Refused } from "../kit/src/core/session.js";
+import { NoAnswer, Refused } from "jtx-panel-kit/core/session";
 import type { Demo, DemoOptions, Unit } from "../src/contracts.js";
 import { shades } from "../src/demo/draw.js";
 import { makeDemo } from "../src/demo/index.js";
@@ -9,7 +9,7 @@ import { hands } from "../src/panel.js";
 import { decode, encode, type Message } from "../src/protocol.js";
 import { LampReader, SET, type Look } from "../src/unit/lamps.js";
 import { makeUnit, unitOn, type UnitOptions } from "../src/unit/index.js";
-import { MidiPorts, type MidiAccessLike } from "../kit/src/core/midi.js";
+import { MidiPorts, type MidiAccessLike } from "jtx-panel-kit/core/midi";
 
 const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 const units: Unit[] = [];

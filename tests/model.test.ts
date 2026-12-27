@@ -1,14 +1,14 @@
 /** The model with made-up MIDI ports: a demo unit behind them stands for the owner's own Pyramid. And the browser's keys. */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MidiAccessLike } from "../kit/src/core/midi.js";
-import { sleep } from "../kit/src/core/timer.js";
+import type { MidiAccessLike } from "jtx-panel-kit/core/midi";
+import { sleep } from "jtx-panel-kit/core/timer";
 import type { App, Demo } from "../src/contracts.js";
 import { makeDemo } from "../src/demo/index.js";
 import { Desk } from "../src/files/desk.js";
 import { heldKeys } from "../src/held.js";
 import { hiddenJobs, TITLES } from "../src/hidden.js";
 import { keyCode } from "../src/keys.js";
-import { Busy } from "../kit/src/core/busy.js";
+import { Busy } from "jtx-panel-kit/core/busy";
 import { bench, Bench } from "../src/firmware/bench.js";
 import { demoStock, OF_THE_CARD } from "../src/firmware/index.js";
 import { KEPT } from "../src/firmware/kept.js";

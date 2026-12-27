@@ -1,6 +1,6 @@
 /** A long job while the tab is in the background: it goes on, the tab's title says so where it can still be seen, and the page says it when it
  *  is looked at again. */
-import type { Busy } from "../kit/src/core/busy.js";
+import type { Busy } from "jtx-panel-kit/core/busy";
 
 interface Doc {
   title: string;

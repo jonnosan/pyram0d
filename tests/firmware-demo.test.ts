@@ -1,7 +1,7 @@
 /** There and back on the demo unit with the page's own parts: a Pyramid with its original firmware, ours put on with a card reader, back over
  *  USB, and two things that go wrong on the way (row R5). */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Session } from "../kit/src/core/session.js";
+import { Session } from "jtx-panel-kit/core/session";
 import { cardService } from "../src/card/index.js";
 import { LIVE_FILE, type Demo, type Unit } from "../src/contracts.js";
 import { makeDemo } from "../src/demo/index.js";

@@ -1,7 +1,7 @@
 /** The front panel, from panel.json: the controls once, with their codes, names and lights, and where each one is drawn in two layouts
  *  (`wide` as on a computer, `narrow` for a phone). In `at`, a rectangle is left, top, width, height; an encoder is centre x, y, radius. */
-import { keyRules, type Keys, type RawKeyRules, type WheelRule } from "../kit/src/core/keys.js";
-import type { Action, Control, Encoder, Key, PanelData, PanelText, PixelScreen, Touch } from "../kit/src/view/types.js";
+import { keyRules, type Keys, type RawKeyRules, type WheelRule } from "jtx-panel-kit/core/keys";
+import type { Action, Control, Encoder, Key, PanelData, PanelText, PixelScreen, Touch } from "jtx-panel-kit/view/types";
 import { hintOf } from "./keyhelp.js";
 import json from "./panel.json";
 

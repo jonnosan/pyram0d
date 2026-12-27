@@ -1,6 +1,6 @@
 /** What the page says of the card and when it stops saying it; names that aren't kept yet; what each button does. */
 import { describe, expect, it, vi } from "vitest";
-import { Log } from "../kit/src/core/log.js";
+import { Log } from "jtx-panel-kit/core/log";
 import { CardError, featuresOf, type App, type CardFault, type CardService, type PanelState } from "../src/contracts.js";
 import { Desk } from "../src/files/desk.js";
 import { Editor } from "../src/files/editor.js";

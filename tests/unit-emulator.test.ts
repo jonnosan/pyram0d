@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Port } from "../kit/src/core/port.js";
+import type { Port } from "jtx-panel-kit/core/port";
 import type { Unit } from "../src/contracts.js";
 import * as at from "../src/map.js";
 import { makeUnit } from "../src/unit/index.js";

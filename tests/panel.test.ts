@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Keys } from "../kit/src/core/keys.js";
+import { Keys } from "jtx-panel-kit/core/keys";
 import { ENCODERS, KEYS, keyCode, panelWord, turnCode } from "../src/keys.js";
 import { featuresOf } from "../src/contracts.js";
 import { LAMP_BITS } from "../src/map.js";

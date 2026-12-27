@@ -13,8 +13,8 @@
  *    helper isn't in yet there is nothing to prove it by: `borrow` gives up then, frees nothing on a guess, and forgets the block (`stranded`),
  *    since a block that can't be proved would hold up every key and card job after it.
  *  - A POKE has no answer: each one is followed by a read of its first bytes, which also keeps the pace. */
-import { NoAnswer, type Exchange, type Session } from "../kit/src/core/session.js";
-import { sleep } from "../kit/src/core/timer.js";
+import { NoAnswer, type Exchange, type Session } from "jtx-panel-kit/core/session";
+import { sleep } from "jtx-panel-kit/core/timer";
 import { LostReply, NotWhole, Restarted, type Borrowed, type Memory, type MemoryTimes } from "./contracts.js";
 import { Fence, inRam, type Followed } from "./fence.js";
 import { librarian, type Entry, type Librarian } from "./librarian.js";

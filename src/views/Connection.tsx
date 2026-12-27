@@ -1,6 +1,6 @@
 /** What is wrong with the connection, in words, with the way on (row W10). Nothing while all is well. */
 import { useEffect, useReducer } from "preact/hooks";
-import { PortPicker } from "../../kit/src/view/PortPicker.js";
+import { PortPicker } from "jtx-panel-kit/view/PortPicker";
 import type { App } from "../contracts.js";
 import { shown } from "../files/text.js";
 import { traffic } from "../files/traffic.js";

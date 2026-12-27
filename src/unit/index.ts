@@ -11,13 +11,13 @@
  *  twice: the page says to press that key. */
 import type { Features, Lamps, Memory, MemoryTimes, PanelState, Unit, UnitInfo } from "../contracts.js";
 import { featuresOf, LostReply } from "../contracts.js";
-import { Keys } from "../../kit/src/core/keys.js";
-import { Log } from "../../kit/src/core/log.js";
-import type { MidiPorts } from "../../kit/src/core/midi.js";
-import { Pixels } from "../../kit/src/core/pixels.js";
-import { tap, type Port } from "../../kit/src/core/port.js";
-import { NoAnswer, Refused, Session, type Exchange, type Phase, type RunOptions } from "../../kit/src/core/session.js";
-import { sleep } from "../../kit/src/core/timer.js";
+import { Keys } from "jtx-panel-kit/core/keys";
+import { Log } from "jtx-panel-kit/core/log";
+import type { MidiPorts } from "jtx-panel-kit/core/midi";
+import { Pixels } from "jtx-panel-kit/core/pixels";
+import { tap, type Port } from "jtx-panel-kit/core/port";
+import { NoAnswer, Refused, Session, type Exchange, type Phase, type RunOptions } from "jtx-panel-kit/core/session";
+import { sleep } from "jtx-panel-kit/core/timer";
 import { slideX, slideY } from "../fence.js";
 import { keyCode, keyName, pressWord, releaseWord, turnCode, type Encoder } from "../keys.js";
 import { INPUTS, isReceiving, PAGE, receiving, RECEIVING_LEN, STATE_AT } from "../librarian.js";

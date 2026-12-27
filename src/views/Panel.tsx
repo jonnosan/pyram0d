@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from "preact/hooks";
-import type { Pixels } from "../../kit/src/core/pixels.js";
-import { Panel } from "../../kit/src/view/Panel.js";
-import type { PanelData } from "../../kit/src/view/types.js";
+import type { Pixels } from "jtx-panel-kit/core/pixels";
+import { Panel } from "jtx-panel-kit/view/Panel";
+import type { PanelData } from "jtx-panel-kit/view/types";
 import type { App, Unit } from "../contracts.js";
 import { shown } from "../files/text.js";
 import { keyCode } from "../keys.js";

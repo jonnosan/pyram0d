@@ -1,7 +1,7 @@
 /** Sending and catching from the page's side, on the demo unit: every way it can end, answers that get lost, somebody at the unit itself, a page that
  *  was loaded again in the middle, a lead that comes out. After each: no message of the page in a dump, no CALL sent twice, the unit's display put back. */
 import { afterEach, describe, expect, it } from "vitest";
-import { sleep } from "../kit/src/core/timer.js";
+import { sleep } from "jtx-panel-kit/core/timer";
 import type { Demo, Unit } from "../src/contracts.js";
 import { sysexFiles } from "../src/files/index.js";
 import { Shelf, shelf } from "../src/files/shelf.js";

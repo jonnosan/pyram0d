@@ -1,7 +1,7 @@
 /** The page's card code against the real firmware's FatFs, in jtx-studio's emulator (tests/emulator/bridge.py). Needs local files that are in no
  *  public place: without PYRAMID_EMU (that emulator's folder) and PYRAOS_IMAGE (a 4.03-M6 file; M4 does too) it is skipped. Takes minutes. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Session } from "../kit/src/core/session.js";
+import { Session } from "jtx-panel-kit/core/session";
 import { cardService } from "../src/card/index.js";
 import { CardError, type CardService, type Unit } from "../src/contracts.js";
 import { FREE, HEAP_LEFT } from "../src/map.js";

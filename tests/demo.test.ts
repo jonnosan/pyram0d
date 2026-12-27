@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Session, type Exchange } from "../kit/src/core/session.js";
+import { Session, type Exchange } from "jtx-panel-kit/core/session";
 import type { CardPath, DemoOptions } from "../src/contracts.js";
 import { demoPatch, demoPatcher, demoStock } from "../src/firmware/demo.js";
 import { firmwareIn, readCore, readTrack, trackFile } from "../src/demo/files.js";

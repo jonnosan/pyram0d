@@ -1,7 +1,7 @@
 /** Somebody at the unit begins something at the very moment when the page closes its pages, writes a name or throws a dump away, with an answer lost
  *  just before: then the page has to settle first, and what it knew of the unit is old. On the demo unit at its real speed, with the page's own times. */
 import { afterEach, expect, it } from "vitest";
-import { sleep } from "../kit/src/core/timer.js";
+import { sleep } from "jtx-panel-kit/core/timer";
 import { sysexFiles } from "../src/files/index.js";
 import { Traffic } from "../src/files/traffic.js";
 import { madeUpDump } from "../src/demo/pages.js";
