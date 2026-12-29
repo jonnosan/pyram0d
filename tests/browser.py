@@ -219,6 +219,20 @@ def panel(v):
     big.click()
     p.wait_for_timeout(900)
     check("an encoder turned and clicked: the screen changed", picture() != was or turned != was)
+    # a hand that waits first, or drags down and right, turns it or does nothing: it never clicks
+    p.evaluate("(e) => { window.presses = 0; new MutationObserver(() => { if (e.classList.contains('down')) window.presses++ }).observe(e, { attributes: true }) }", big.element_handle())
+    for path in (((0, -30),), ((10, 10), (20, 20))):
+        p.mouse.move(x, y)
+        p.mouse.down()
+        p.wait_for_timeout(700)
+        for dx, dy in path:
+            p.mouse.move(x + dx, y + dy)
+        p.mouse.up()
+        p.wait_for_timeout(500)
+    check("an encoder that is dragged is never pressed", p.evaluate("window.presses") == 0)
+    big.click()
+    p.wait_for_timeout(500)
+    check("one that is clicked is", p.evaluate("window.presses") > 0)
     t = p.locator(".panel .touch")
     t.scroll_into_view_if_needed()
     b = t.bounding_box()
@@ -1342,7 +1356,47 @@ def walk(browser, url, width, height, name, whole=True):
     v.end()
 
 
+def by_hand(b):
+    """The demo unit shows how a SysEx file is sent on a real Pyramid, with a trackpad and nothing else: 2ND + SIGNATURE, pad 1, DATA, its click."""
+    for way in ("dragging after a pause", "two fingers"):
+        v = Visit(b, SITE, 1280, 900, f"by-hand, {way}")
+        p = v.p
+        key = lambda c: p.locator(f'.panel [data-code="{c}"]')
+        picture = lambda: p.evaluate("document.querySelector('.panel .pixels')?.innerHTML ?? ''")
+        p.click("#demo")
+        v.tab("panel")
+        v.until("(document.querySelector('.panel .pixels')?.innerHTML.length ?? 0) > 200")
+        p.click("#stay")
+        for c in (0xB000, 0x7400, 0xB000, 0x9000):  # 2ND stays held, SIGNATURE, 2ND let go, pad 1
+            key(c).click()
+            p.wait_for_timeout(600)
+        v.shot("sysex-list", False)
+        was = picture()
+        box = p.locator(".panel .encoder").first.bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        p.mouse.move(x, y)
+        if way == "two fingers":
+            for _ in range(8):
+                p.mouse.wheel(0, -5)
+                p.wait_for_timeout(16)
+        else:
+            p.mouse.down()
+            p.wait_for_timeout(700)
+            for i in range(1, 4):
+                p.mouse.move(x, y - 3 * i)
+            p.mouse.up()
+        p.wait_for_timeout(700)
+        v.shot("sysex-next", False)
+        check(f"DATA turned by {way}: the list moved, and nothing was sent", picture() != was and "shows its SysEx page" in v.text("#panel-sysex"))
+        p.mouse.click(x, y)
+        check("DATA clicked: it is sent", v.until("/Sending/i.test(document.querySelector('#panel-sysex')?.textContent ?? '')", 3000))
+        v.shot("sysex-goes", False)
+        v.clean()
+        v.end()
+
+
 RUNS = {
+    "by-hand": by_hand,
     "site-1280": lambda b: walk(b, SITE, 1280, 860, "site-1280"),
     "site-390": lambda b: walk(b, SITE, 390, 844, "site-390"),
     "site-768": lambda b: walk(b, SITE, 1366, 768, "site-768", whole=False),
