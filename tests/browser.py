@@ -1370,6 +1370,8 @@ def by_hand(b):
         for c in (0xB000, 0x7400, 0xB000, 0x9000):  # 2ND stays held, SIGNATURE, 2ND let go, pad 1
             key(c).click()
             p.wait_for_timeout(600)
+        p.evaluate("scrollTo(0, 0)")  # "2ND stays held" is below the panel, and going there may have scrolled the dial away
+        p.wait_for_timeout(200)
         v.shot("sysex-list", False)
         was = picture()
         box = p.locator(".panel .encoder").first.bounding_box()
