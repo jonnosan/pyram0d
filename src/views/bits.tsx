@@ -15,7 +15,7 @@ export const Untested = ({ id }: { id: TrialId }) => <Label of={claimOf(TRIALS[i
 export const Out = ({ to, children }: { to: string; children: ComponentChildren }) => <a href={to} target="_blank" rel="noopener noreferrer">{children}</a>;
 const REPO = "jonnosan/pyram0d", GH = "https://github.com/";
 /** For the footer of every tab, and for the links in the text. */
-export const SOURCES = { firmware: `${GH}${REPO}/tree/main/firmware`, page: `${GH}${REPO}`, notes: `${GH}jonnosan/jtx-undocumented-midi-details/tree/main/pyramid` } as const satisfies Sources;
+export const SOURCES = { firmware: `${GH}${REPO}/tree/main/firmware`, page: `${GH}${REPO}`, notes: "https://wiki.jamtronix.com/pyramid/" } as const satisfies Sources;
 export const pageNow = `pyram0d ${__BUILD__}`;
 export const firmwareNow = ({ unit: u }: App) => u ? `${u.kind === "demo" ? "demo unit" : "own unit"}, ${u.info ? `PyraOS ${u.info.version}` : "no answer"}` : "not connected";
 export const reportOf = (app: App): Report => ({ repo: REPO, page: pageNow, firmware: firmwareNow(app) });

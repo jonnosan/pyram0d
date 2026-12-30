@@ -114,7 +114,7 @@ export function HelpView({ app }: { app: App }) {
             <li><Manual>Squarp's Pyramid page</Manual>, with the manual, and <SquarpPage /></li>
             <li><FirmwareSource>The source code of the firmware</FirmwareSource>, and how to build it</li>
             <li><PageSource>The source code of this page</PageSource>, with its install guide</li>
-            <li><Notes>Our technical notes on the Pyramid</Notes></li>
+            <li><Notes>Our technical notes on the Pyramid, on the Jamtronix wiki</Notes></li>
           </ul>
         </section>
         <section class="card" id="help-privacy">
